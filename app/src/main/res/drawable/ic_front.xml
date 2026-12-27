@@ -1,0 +1,11 @@
+<!-- A faceted dumbbell -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <group android:rotation="-28" android:pivotX="54" android:pivotY="54">
+        <path android:fillColor="#1B1E2E" android:pathData="M21,42L29,33L45,33L48,47H60L63,33L79,33L87,42V66L79,75H63L60,61H48L45,75H29L21,66z" />
+        <path android:fillColor="#FDFDF8" android:pathData="M45,50H63V58H45z" />
+        <path android:fillColor="#F4431F" android:pathData="M24,44L30,36H43V54H24z" /><path android:fillColor="#C22F10" android:pathData="M24,54H43V72H30L24,65z" />
+        <path android:fillColor="#FF7A4F" android:pathData="M24,44L30,36L36,54H24z" />
+        <path android:fillColor="#FFC62B" android:pathData="M65,36H78L84,44V54H65z" /><path android:fillColor="#D99A00" android:pathData="M65,54H84V65L78,72H65z" />
+        <path android:fillColor="#FFE28A" android:pathData="M65,36H72L77,54H65z" />
+    </group>
+</vector>

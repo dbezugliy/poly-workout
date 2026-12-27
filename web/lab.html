@@ -1,0 +1,11 @@
+<!doctype html><meta charset="utf-8"><title>Lab</title>
+<style>body{margin:0;background:#888;font:10px sans-serif}#g{display:grid;grid-template-columns:repeat(9,1fr);gap:3px}#g div{background:#9fd4ff}canvas{image-rendering:pixelated;display:block;width:100%}#s{width:300px;height:620px}</style>
+<div id="g"></div><canvas id="s"></canvas>
+<script type="module">
+import { EXERCISES } from './src/exercises.js'
+import * as T from './src/tickets.js'
+import { Stage } from './src/stage.js'
+g.innerHTML = EXERCISES.map(e=>`<div><canvas data-ex="${e.id}"></canvas>${e.id}</div>`).join('')
+if (location.hash==='#stage'){ g.remove(); s.style.cssText='width:100vw;height:100vh'; window.stage=new Stage(s); const l=(n)=>{stage.render(n);requestAnimationFrame(l)};l(0) }
+else { s.remove(); T.mountTickets(document.body); const l=(n)=>{T.tickTickets(n); if(window.frame!=null)document.querySelectorAll('canvas[data-ex]').forEach(c=>{const sh=T.sheets.get(c.dataset.ex);if(!sh)return;const x=c.getContext('2d'),f=window.frame;x.clearRect(0,0,112,112);x.drawImage(sh,(f%6)*112,Math.floor(f/6)*112,112,112,0,0,112,112)});requestAnimationFrame(l)};l(0) }
+</script>
