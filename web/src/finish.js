@@ -12,14 +12,26 @@ function tipped(up, hip, limbs, rest = {}) {
   return out
 }
 
-/** Hips and legs sweep a full circle around the planted hands; each hand lifts as the legs pass over it. */
+/**
+ * A flare. The chest keeps facing the same way while the hips circle the hands: legs in front with the belly up, over one
+ * side, behind with the belly down, over the other side. The legs stay long and wide and swing from the hips. On each
+ * side the upper leg kicks high while the lower one whips through underneath, and the hand on that side lets them pass.
+ */
 function flare(t) {
-  const a = t * TAU, s = Math.sin(a), c = Math.cos(a), droop = 20 * RAD
+  const a = t * TAU, s = Math.sin(a), c = Math.cos(a), side = s * s
+  // Sat low with the legs in front, stretched out level behind, highest over the one straight arm at the sides.
+  const droop = (12 + 17 * c - 4 * side) * RAD
   const out = V(s * Math.cos(droop), -Math.sin(droop), c * Math.cos(droop)), up = out.clone().negate()
-  const top = V(-s * 0.1, 0.6 + 0.04 * Math.abs(s), -c * 0.02), hip = top.clone().addScaledVector(out, 0.43)
-  const foot = (k) => { const b = a + k * 58 * RAD * c; return V(hip.x + Math.sin(b) * 0.72, Math.max(0.16, 0.52 + k * 0.42 * s), hip.z + Math.cos(b) * 0.72) }
-  const hand = (k) => { const lift = Math.max(0, k * s - 0.35) / 0.65; return V(k * (0.2 + lift * 0.22), 0.06 + lift * 0.62, -0.04 - lift * 0.1) }
-  return tipped(up, hip, { hand: hand(1), handR: hand(-1), foot: foot(1), footR: foot(-1), elbow: V(1, 0.2, -0.6), elbowR: V(-1, 0.2, -0.6), knee: V(0, 1, 0), kneeR: V(0, 1, 0) }, { head: -16, toe: 78, toeR: 78 })
+  const top = V(-s * 0.15, 0.53 + 0.13 * side, -0.02 - c * 0.1), hip = top.clone().addScaledVector(out, 0.43)
+  const foot = (k) => {
+    const high = k * Math.sin(a + 0.22)   // the kick leads the hips a little
+    const az = a + k * 60 * RAD * c, el = (high > 0 ? 62 * high ** 1.4 : 24 * high) * RAD + (c > 0 ? 17 : 2) * RAD * c * c
+    const from = hip.clone().add(V(0, k * s * 0.08, 0)), len = 0.832
+    return from.add(V(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)).multiplyScalar(len))
+  }
+  const hand = (k) => { const x = Math.max(0, (k * Math.sin(a - 0.08) - 0.3) / 0.7), lift = x * x * (3 - 2 * x); return V(k * (0.2 + lift * 0.16), 0.06 + lift * 0.98, -0.04 - lift * 0.3) }
+  const pose = tipped(up, hip, { hand: hand(1), handR: hand(-1), foot: foot(1), footR: foot(-1), elbow: V(1, 0.2, -0.8), elbowR: V(-1, 0.2, -0.8), knee: V(), kneeR: V() }, { head: -14 - 14 * c, bend: 8 * c, twist: -10 * s, point: true })
+  return { ...pose, knee: [0.35, 0, 1], kneeR: [-0.35, 0, 1] }
 }
 
 /** Dizzy: the feet stay planted while hips, chest and head sway round, each a little later than the one below. */
@@ -48,7 +60,7 @@ export const FINISHES = {
   puff: { mood: 'strain', face: 'tired', secs: 1.15, y: 0.72, span: [0.6, 0.86], base: { foot: [0.2, 0.09, 0], hand: [0.21, 0.56, 0.12], elbow: [1, 0.1, -0.3], knee: [0.3, 0, 1] }, keys: [[0, { hip: [0, 0.76, -0.22], pitch: 60, bend: 12, head: -18 }], [0.45, { hip: [0, 0.78, -0.2], pitch: 47, bend: 4, head: -34 }], [1, { hip: [0, 0.76, -0.22], pitch: 60, bend: 12, head: -18 }]] },
   out: { mood: 'dazed', gloom: true, face: 'open', secs: 2.6, y: 0.2, span: [0.92, 0.6], polar: 27, arc: [0.25, 0.45], dizzy: true, base: flat, keys: [[0, {}], [1, {}]] },
   wobble: { mood: 'dazed', gloom: true, face: 'worried', secs: 2.6, y: 0.92, span: [0.66, 1.0], fn: wobble },
-  flare: { mood: 'party', face: 'happy', secs: 1.25, y: 0.5, span: [1.05, 0.72], polar: 66, fn: flare },
+  flare: { mood: 'party', face: 'happy', secs: 1.3, fps: 24, y: 0.58, span: [1.2, 0.85], polar: 68, fn: flare },
   bump: { face: 'happy', hit: 0.48, secs: 2.8, y: 0.92, z: GAP / 2, span: [1.12, 1.0], arc: [Math.PI / 2 - 0.2, 0.55], ghost: GAP, base: { elbow: [0.5, -0.3, -1] }, keys: [[0, wait], [0.12, wait], [0.26, mid], [0.38, wind], [0.47, bump], [0.6, bump], [0.72, mid], [0.86, wait], [1, wait]] },
 }
 let last

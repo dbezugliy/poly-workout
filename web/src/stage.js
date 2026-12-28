@@ -193,10 +193,10 @@ export class Stage {
     this.gear?.update(this.rig.hands, t)
   }
   step(force) {
-    const f = Math.floor(this.t * FPS)
+    const rate = (!this.ex && this.clip.fps) || FPS, f = Math.floor(this.t * rate)
     if (!force && f === this.frame) return
     this.frame = f
-    this.pose(((f / FPS) / this.secs) % 1)
+    this.pose((f / rate / this.secs) % 1)
   }
   resize() {
     const w = this.canvas.clientWidth, h = this.canvas.clientHeight

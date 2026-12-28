@@ -438,6 +438,11 @@ export class Rig {
       const a = (i ? p.toeR ?? p.toe : p.toe) * rad, d = V(0, -Math.sin(a), Math.cos(a)), n = V(0, Math.cos(a), Math.sin(a))
       this.shoes[i].position.copy(leg.end)
       this.shoes[i].quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(V(1, 0, 0), n, d))
+      if (p.point) {
+        // Pointed toes: the shoe carries on along the shin, sole to the back of the leg.
+        const z = V().subVectors(leg.end, leg.mid).normalize(), y = V().copy(leg.out).addScaledVector(z, -leg.out.dot(z)).normalize()
+        this.shoes[i].quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(V().crossVectors(y, z), y, z)).multiply(new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0), -0.3))
+      }
       if (p.level) this.shoes[i].quaternion.premultiply(p.tip.q.clone().invert())
     }
   }

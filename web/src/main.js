@@ -177,20 +177,22 @@ function dareSheet() {
   over.innerHTML = `<div class="sheet"><h2>Filter Darebee</h2>${row('Type', 'ty', TYPE)}${row('Difficulty', 'd', LEVEL)}${row('Equipment', 'e', GEAR)}<button class="btn wide" style="margin-top:18px" data-do="close">Show ${findDare(want, query).length}</button></div>`
 }
 const dareLine = (m) => `${TYPE[m.ty]} · ${LEVEL[m.d]}`
+const star = (e, sec) => { const fav = S.isFav(me(), sec.id, e.id); return `<button class="fav ${fav ? 'on' : ''}" aria-pressed="${fav}" aria-label="Favorite ${e.name} for ${sec.name}" data-do="fav:${e.id}">${icon.star}</button>` }
 function dareList() {
   if (!dareReady()) {
     loadDare().then(() => { if (view === 'pick' && dare) relist() }, () => { const n = $('.none', ui); if (n && dare) n.innerHTML = 'Could not reach darebee.com.<br><button class="btn small paper" style="margin-top:12px" data-do="dare-again">Try again</button>' })
     return '<p class="none" role="status">Getting the list from darebee.com…</p>'
   }
-  const d = me().draft, all = findDare(want, query), list = all.slice(0, shown).map(addDare).filter(Boolean)
-  return list.map((e, i) => `<div class="ticket ${d.picks.includes(e.id) ? 'on' : ''}" data-id="${e.id}" style="--g:${GROUPS[e.group].color};--n:${Math.min(i, 9)};--tilt:${[-1.3, 0.9, 0.6, -0.8, 1.2][i % 5]}deg"><button class="tk" aria-pressed="${d.picks.includes(e.id)}" data-do="pick:${e.id}"><div class="pic">${flip(e.id)}</div><div class="nm">${e.name}</div><div class="tag">${dareLine(e.dare)}${doneAgo(e.id) ? `<br>${doneAgo(e.id)}` : ''}</div></button></div>`).join('') + (all.length > shown ? '<p class="none more"></p>' : '') || '<p class="none">No workouts match.</p>'
+  const d = me().draft, sec = secName(d.section), found = findDare(want, query), fav = (x) => S.isFav(me(), sec.id, 'db~' + x.u)
+  const all = [...found.filter(fav), ...found.filter((x) => !fav(x))], list = all.slice(0, shown).map(addDare).filter(Boolean)
+  return list.map((e, i) => `<div class="ticket ${d.picks.includes(e.id) ? 'on' : ''}" data-id="${e.id}" style="--g:${GROUPS[e.group].color};--n:${Math.min(i, 9)};--tilt:${[-1.3, 0.9, 0.6, -0.8, 1.2][i % 5]}deg"><button class="tk" aria-pressed="${d.picks.includes(e.id)}" data-do="pick:${e.id}"><div class="pic">${flip(e.id)}</div><div class="nm">${e.name}</div><div class="tag">${dareLine(e.dare)}${doneAgo(e.id) ? `<br>${doneAgo(e.id)}` : ''}</div></button>${star(e, sec)}</div>`).join('') + (all.length > shown ? '<p class="none more"></p>' : '') || '<p class="none">No workouts match.</p>'
 }
 function ticketList() {
   if (dare) return dareList()
   const p = me(), d = p.draft, sec = secName(d.section), list = S.ticketsFor(p, sec, filter, query)
   return list.map((e, i) => {
-    const at = d.picks.indexOf(e.id), fav = S.isFav(p, sec.id, e.id)
-    return `<div class="ticket ${at >= 0 ? 'on' : ''}" data-id="${e.id}" style="--g:${GROUPS[e.group].color};--n:${Math.min(i, 9)};--tilt:${[-1.3, 0.9, 0.6, -0.8, 1.2][i % 5]}deg"><button class="tk" aria-pressed="${at >= 0}" data-do="pick:${e.id}"><div class="pic">${flip(e.id)}</div><div class="nm">${e.name}</div><div class="tag">${doneAgo(e.id) || 'Not done yet'}</div></button><button class="fav ${fav ? 'on' : ''}" aria-pressed="${fav}" aria-label="Favorite ${e.name} for ${sec.name}" data-do="fav:${e.id}">${icon.star}</button></div>`
+    const at = d.picks.indexOf(e.id)
+    return `<div class="ticket ${at >= 0 ? 'on' : ''}" data-id="${e.id}" style="--g:${GROUPS[e.group].color};--n:${Math.min(i, 9)};--tilt:${[-1.3, 0.9, 0.6, -0.8, 1.2][i % 5]}deg"><button class="tk" aria-pressed="${at >= 0}" data-do="pick:${e.id}"><div class="pic">${flip(e.id)}</div><div class="nm">${e.name}</div><div class="tag">${doneAgo(e.id) || 'Not done yet'}</div></button>${star(e, sec)}</div>`
   }).join('') || '<p class="none">No workouts match.</p>'
 }
 function weightList() {
@@ -231,10 +233,10 @@ function setupCard(k, i) {
   const p = me(), ex = BY_ID[k.ex], w = S.isWeighted(k.ex), last = S.lastTime(p, k.ex), types = typesOf(k.ex)
   const rounds = ex.rounds, quick = rounds ? [] : w ? [[12, '12'], [8, '8'], ...(p.w[k.ex]?.useMax ? [[1, 'MAX']] : [])] : ex.timed ? [[30, '30s'], [45, '45s'], [60, '60s']] : [[10, '10'], [15, '15'], [20, '20']]
   const line = (name, f, val, unit) => `<div class="step"><span>${name}</span><button class="btn sky" data-do="set:${i}:${f}:-1" aria-label="Less ${name}">−</button><button class="num" data-do="type:${i}:${f}" aria-label="Type ${name}">${val}${unit ? ` <small>${unit}</small>` : ''}</button><button class="btn sky" data-do="set:${i}:${f}:1" aria-label="More ${name}">+</button></div>`
-  return `<div class="card ${setup.length === 1 ? 'solo' : ''}" style="--n:${i};--g:${g(k.ex)}"><div class="row"><div class="thumb">${flip(k.ex)}</div><div class="grow"><h3>${ex.name}</h3><div class="chips" style="margin-top:8px">${quick.map(([r, t]) => `<button class="${!k.fail && k.reps === r ? 'on' : ''}" data-do="reps:${i}:${r}">${t}</button>`).join('')}${rounds ? `<p>${dareLine(ex.dare)}</p>` : `<button class="${k.fail ? 'on' : ''}" data-do="fail:${i}">Failure</button>`}</div></div></div>
+  return `<div class="card ${setup.length === 1 ? 'solo' : ''}" style="--n:${i};--g:${g(k.ex)}"><div class="row"><div class="thumb">${flip(k.ex)}</div><div class="grow"><h3>${ex.name}</h3><div class="chips" style="margin-top:8px">${quick.map(([r, t]) => `<button class="${k.reps === r ? 'on' : ''}" data-do="reps:${i}:${r}">${t}</button>`).join('')}${rounds ? `<p>${dareLine(ex.dare)}</p>` : ''}</div></div></div>
     ${types.length ? `<div class="chips slide" style="margin-top:10px">${types.map((t) => `<button class="${t.id === k.ex ? 'on' : ''}" data-do="kind:${i}:${t.id}">${t.type}</button>`).join('')}</div>` : ''}
     ${last ? `<p style="margin-top:8px">Last time: ${S.amount({ ex: k.ex, sets: last.sets })}</p>` : ''}
-    ${rounds ? `<div class="chips" style="margin-top:10px">${[[3, 'Level 1'], [5, 'Level 2'], [7, 'Level 3']].map(([n, t]) => `<button class="${k.n === n ? 'on' : ''}" data-do="rounds:${i}:${n}">${t}</button>`).join('')}</div><button class="btn small sun wide" style="margin-top:10px" data-do="card:${k.ex}">See the card</button>` : k.fail ? `<div class="step"><span>${ex.timed ? 'Time' : 'Reps'}</span><span class="num until">Until failure</span></div>` : line(ex.timed ? 'Time' : 'Reps', 'reps', k.reps, ex.timed ? 'sec' : '')}${line(rounds ? 'Rounds' : 'Sets', 'n', k.n)}${w ? line(ex.ladder ? 'Start at' : 'Weight', 'lb', k.lb ?? '?', 'lb') : ''}</div>`
+    ${rounds ? `<div class="chips" style="margin-top:10px">${[[3, 'Level 1'], [5, 'Level 2'], [7, 'Level 3']].map(([n, t]) => `<button class="${k.n === n ? 'on' : ''}" data-do="rounds:${i}:${n}">${t}</button>`).join('')}</div><button class="btn small sun wide" style="margin-top:10px" data-do="card:${k.ex}">See the card</button>` : line(ex.timed ? 'Time' : 'Reps', 'reps', k.reps, ex.timed ? 'sec' : '')}${line(rounds ? 'Rounds' : 'Sets', 'n', k.n)}${w ? line(ex.ladder ? 'Start at' : 'Weight', 'lb', k.lb ?? '?', 'lb') : ''}</div>`
 }
 function dayCards(days) {
   const when = new Date(day + 'T12:00').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })
@@ -420,7 +422,7 @@ function connect() {
 }
 function drawBuddy() { const box = $('#bud', ui); if (box) { box.innerHTML = buddyStrip(); layLive() } if ($('.buddies', over)) buddySheet(true) }
 const tell = (m) => { const p = me(); return p?.buddy && link ? link.send({ ...m, id: p.id, name: p.name }) : false }
-const tellNow = (list, section, lifting) => tell({ k: 'now', section, lifting, list: list.map((k) => ({ ex: k.ex, n: k.n ?? k.sets.length, reps: k.reps ?? k.sets[0].reps, fail: !!k.fail, ...(BY_ID[k.ex].dare ? { dare: BY_ID[k.ex].dare } : {}) })) })
+const tellNow = (list, section, lifting) => tell({ k: 'now', section, lifting, list: list.map((k) => ({ ex: k.ex, n: k.n ?? k.sets.length, reps: k.reps ?? k.sets[0].reps, ...(BY_ID[k.ex].dare ? { dare: BY_ID[k.ex].dare } : {}) })) })
 function buddySheet(quiet) {
   const b = me().buddy, people = b ? Object.values(b.people) : []
   const typed = $('#code')?.value ?? ''
@@ -447,7 +449,7 @@ const actions = {
     const d = p.draft, root = (k) => BY_ID[k.ex].of ?? k.ex
     d.extra = Math.max(d.extra ?? 0, +(/^extra(\d)$/.exec(now.section)?.[1] ?? 0)); now.list.forEach((k) => S.keepDare(state, k.ex))
     d.section = now.section; d.picks = [...new Set(now.list.map(root))]
-    setup = now.list.map((k) => ({ ...S.makePick(p, k.ex, k.n, true), n: k.n, reps: k.reps, fail: !!k.fail, lb: S.suggest(p, k.ex, k.reps) }))
+    setup = now.list.map((k) => ({ ...S.makePick(p, k.ex, k.n, true), n: k.n, reps: k.reps, lb: S.suggest(p, k.ex, k.reps) }))
     filter = 'all'; query = ''; save(); go('setup')
   },
   strava() { over.innerHTML = `<div class="sheet"><h2>Connect Strava</h2><p>Strava shares your runs with your phone's Health Connect, and this app reads them from there. It's free and needs no password.</p><ol><li>In the Strava app, open Settings and connect <b>Health Connect</b>.</li><li>Come back, tap the button below and allow exercise and distance.</li></ol><button class="btn wide" style="margin-top:16px" data-do="runs">Allow access</button><button class="link" data-do="close">Not now</button></div>` },
@@ -483,7 +485,7 @@ const actions = {
   wfilter(k) { wfilter = k; wquery = ''; swapChips(k); relist() },
   fav(id) {
     const p = me(), sec = secName(p.draft.section)
-    S.toggleFav(p, sec.id, id); save(); buzz(15); relist()
+    S.toggleFav(p, sec.id, id); S.keepDare(state, id); save(); buzz(15); relist()
     const on = S.isFav(p, sec.id, id); toast(on ? `Favorite for ${sec.name}` : 'Removed from favorites')
     if (on) burst($(`.ticket[data-id="${id}"] .fav`), ['#ffc62b', '#ffffff'], 10)
   },
@@ -500,8 +502,7 @@ const actions = {
   },
   confirm() { const p = me(), sec = secName(p.draft.section); setup = p.draft.picks.map((id) => S.makePick(p, id, sec.sets)); tellNow(setup, sec.id, false); go('setup') },
   rounds(i, n) { setup[i].n = +n; recard(+i, 'n') },
-  fail(i) { const k = setup[i]; k.fail = !k.fail; recard(+i, 'reps') },
-  reps(i, r) { const k = setup[i]; k.fail = false; k.reps = +r; k.lb = S.suggest(me(), k.ex, k.reps) ?? k.lb; recard(+i) },
+  reps(i, r) { const k = setup[i]; k.reps = +r; k.lb = S.suggest(me(), k.ex, k.reps) ?? k.lb; recard(+i) },
   kind(i, id) { setup[i] = { ...S.makePick(me(), id, setup[i].n, true), n: setup[i].n }; recard(+i) },
   set(i, f, dir) {
     const k = setup[i]

@@ -166,13 +166,13 @@ test('sets can be added and taken away during a workout', () => {
   assert.ok(S.resize(L, -1)); assert.equal(L.s, 1); assert.ok(S.resize(L, -1)); assert.equal(L.s, 0); assert.ok(!S.resize(L, -1)); assert.equal(k.sets.length, 1)
   for (let i = 0; i < 11; i++) assert.ok(S.resize(L, 1)); assert.ok(!S.resize(L, 1))
 })
-test('sets until failure can be planned, counted and repeated', () => {
+test('sets go to failure only during a workout, and the next plan starts from plain reps', () => {
   const p = S.newProfile('A'); p.draft = S.newDraft(); S.startLive(p, [{ ex: 'bench', n: 3, reps: 12, fail: true, lb: 100 }])
-  const L = p.draft.live, k = L.list[0]; assert.equal(S.amount(k), '3 × until failure · 100 lb')
+  const L = p.draft.live, k = L.list[0]; assert.ok(k.sets.every((x) => !x.fail)); for (const i of [0, 1, 2]) S.setFail(p, k, i); assert.equal(S.amount(k), '3 × until failure · 100 lb')
   S.editSet(k, 0, 'reps', 17); S.setFail(p, k, 2); assert.deepEqual(k.sets.map((s) => [s.reps, !!s.fail]), [[17, true], [0, true], [12, false]])
   S.setFail(p, k, 2); S.resize(L, 1); assert.deepEqual([k.sets[3].fail, k.sets[3].reps], [true, 0]); assert.equal(S.amount(k), '100×17, 100×failure, 100×failure, 100×failure')
   S.finishLive(p, true); S.completeWorkout(p); assert.equal(S.current(p, 'bench', '12'), 100)
-  const again = S.makePick(p, 'bench', 4); assert.deepEqual([again.fail, again.lb, again.reps], [true, 100, 17])
+  const again = S.makePick(p, 'bench', 4); assert.deepEqual([again.fail, again.lb, again.reps], [undefined, 100, 12])
 })
 test('an untouched gray shirt turns white and a chosen color stays', () => {
   assert.equal(updateLook({ shape: 0, top: '#a3a9b4', shoe: '#111111' }).top, '#ffffff')
@@ -203,10 +203,10 @@ test('sections can be added before wrapping up, and an unused one taken away', (
 test('Darebee workouts count in rounds, survive a restart and are checked', () => {
   const m = { u: 'payload-workout', t: 'Payload Workout', f: 'full-body', ty: 'strength', d: 'hard', e: 'bells' }, e = addDare(m)
   assert.equal(e.name, 'Payload'); assert.deepEqual(muscles(e.id)[0].slice(0, 2), ['quads', 'abs'])
-  const state = S.clean(null), p = S.newProfile('A'); state.profiles.push(p); state.active = p.id; S.keepDare(state, e.id); S.keepDare(state, e.id)
+  const state = S.clean(null), p = S.newProfile('A'); state.profiles.push(p); state.active = p.id; S.toggleFav(p, 'main', e.id); S.keepDare(state, e.id); S.keepDare(state, e.id)
   p.draft = S.newDraft(); S.startLive(p, [S.makePick(p, e.id, 5, true)]); S.finishLive(p, true); S.completeWorkout(p)
   assert.equal(S.amount(p.sessions[0].items[0]), '5 rounds'); assert.ok(!p.w[e.id])
-  const saved = JSON.parse(JSON.stringify(state)); delete BY_ID[e.id]; S.clean(saved); assert.equal(saved.dare.length, 1); assert.equal(BY_ID[e.id].name, 'Payload')
+  const saved = JSON.parse(JSON.stringify(state)); delete BY_ID[e.id]; S.clean(saved); assert.equal(saved.dare.length, 1); assert.equal(BY_ID[e.id].name, 'Payload'); assert.ok(S.isFav(saved.profiles[0], 'main', e.id))
   assert.equal(addDare({ u: '../x', t: 'x' }), null); assert.ok(!addDare({ u: 'odd', t: '<img src=x>' }).name.includes('<'))
   assert.deepEqual(findDare({ f: 'abs', ty: 'all', d: 'all', e: 'bar' }, 'core', [{ t: 'Core Bar', f: 'abs', e: 'none', em: ['bar'] }, { t: 'Core', f: 'abs', e: 'none' }]).map((x) => x.t), ['Core Bar'])
 })
@@ -225,4 +225,17 @@ test('last done covers every version of an exercise, and reads by the calendar',
   p.sessions = [{ start: at(20), items: [{ ex: 'pushups', sets: [] }] }, { start: at(3), items: [{ ex: 'pushclose', sets: [] }] }]
   assert.equal(S.lastDone(p, 'pushups'), at(3))
   assert.deepEqual([now, now - 2 * 36e5, at(3), at(20), at(90)].map((t) => S.ago(t, now)), ['Today', 'Yesterday', '3 days ago', '2 weeks ago', '2 months ago'])
+})
+test('the flare keeps both legs long, off the floor, and always one hand down', async () => {
+  const rig = new Rig(GRAY), N = 48, all = []
+  for (let i = 0; i < N; i++) {
+    const p = FINISHES.flare.fn(i / N); rig.apply(p, i / N); rig.group.updateMatrixWorld(true)
+    const room = (v) => rig.body.localToWorld(v.clone())
+    const feet = rig.shoes.map((s) => room(s.position)), hands = rig.hands.map(room); all.push(feet)
+    assert.ok(feet.every((f) => f.y > 0.12), `foot in the floor at ${i}`)
+    assert.ok(Math.min(...hands.map((h) => h.y)) < 0.09, `no hand down at ${i}`)
+    for (const f of [p.foot, p.footR]) assert.ok(Math.hypot(...f) > 0.76, `bent leg at ${i}`)
+    assert.ok(feet[0].distanceTo(feet[1]) > 0.9, `legs closed at ${i}`)
+  }
+  all.forEach((f, i) => f.forEach((x, k) => assert.ok(x.distanceTo(all[(i + 1) % N][k]) < 0.3, `foot jumps at ${i}`)))
 })

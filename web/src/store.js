@@ -113,18 +113,18 @@ export function lastTime(p, id) {
 export function makePick(p, id, n, exact = false) {
   if (!exact) id = p.types[id] ?? id
   const ex = BY_ID[id], last = lastTime(p, id)
-  const reps = last?.sets[0]?.reps || ex.reps || 12
-  const fail = !!last?.sets[0]?.fail
-  return { ex: id, n: ex.rounds && !exact ? last?.sets.length ?? 3 : ex.ladder ?? n, reps, fail, lb: (fail && last.sets[0].lb) || suggest(p, id, reps) }
+  // Going to failure is decided during the workout, so it never carries over to the next plan.
+  const was = last?.sets.find((s) => !s.fail && s.reps), reps = was?.reps ?? ex.reps ?? 12
+  return { ex: id, n: ex.rounds && !exact ? last?.sets.length ?? 3 : ex.ladder ?? n, reps, lb: (last && !was && last.sets[0].lb) || suggest(p, id, reps) }
 }
 /** Weight to start from: your number for that rep range, or empty if you have none yet. */
 export function suggest(p, id, reps) {
   if (!isWeighted(id)) return 0
   return current(p, id, slotFor(reps) ?? '8') ?? lastTime(p, id)?.sets[0]?.lb ?? null
 }
-/** Weights for each set. A set to failure has fail set, and 0 reps until someone types in how many it was.
+/** Weights for each set.
  * A ladder climbs by 5 lb to the middle and comes back down. */
-export const plan = (k) => Array.from({ length: k.n }, (_, i) => ({ lb: k.lb && BY_ID[k.ex].ladder ? k.lb + Math.min(i, k.n - 1 - i) * STEP : k.lb, reps: k.fail ? 0 : k.reps, done: false, ...(k.fail ? { fail: true } : {}) }))
+export const plan = (k) => Array.from({ length: k.n }, (_, i) => ({ lb: k.lb && BY_ID[k.ex].ladder ? k.lb + Math.min(i, k.n - 1 - i) * STEP : k.lb, reps: k.reps, done: false }))
 
 // ---- lifting
 export function startLive(p, picks, now = Date.now()) {
@@ -140,7 +140,7 @@ export function editSet(k, i, field, v) {
   k.sets[i][field] = v
   if (field === 'lb' && !BY_ID[k.ex].ladder) for (let j = i + 1; j < k.sets.length && !k.sets[j].done && k.sets[j].lb === old; j++) k.sets[j].lb = v
 }
-/** Turns "until failure" on or off for one set. */
+/** Turns "until failure" on or off for one set. Such a set has 0 reps until someone types in how many it was. */
 export function setFail(p, k, i) {
   const s = k.sets[i]
   if (s.fail) { delete s.fail; s.reps ||= k.sets.find((x) => !x.fail && x.reps)?.reps ?? makePick(p, k.ex, 1, true).reps } else { s.fail = true; s.reps = 0 }
