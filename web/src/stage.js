@@ -101,7 +101,7 @@ export class Stage {
     this.ex = ex; this.secs = ex.secs; this.t = 0
     this.place(ex.station, STATIONS[ex.station].facing ? ex.gear.cable.z + 0.02 : 0,
       // A single cable runs from one side column, so stand in front of that one.
-      STATIONS[ex.station].facing && (ex.gear.cable.mid || ex.gear.cable.one || ex.gear.cable.split) ? 0.72 - ex.gear.cable.x : 0)
+      ex.gear.cable && (ex.gear.cable.mid || ex.gear.cable.one || ex.gear.cable.split) ? 0.72 - ex.gear.cable.x : 0)
     this.setGear(new Gear(ex, { inRoom: true }))
     this.room.spare.visible = !(ex.gear.bench || ex.gear.cross)
     this.room.bands.visible = ex.station !== 'smith' && !STATIONS[ex.station].facing
@@ -120,10 +120,16 @@ export class Stage {
   /** Distance at which the whole movement fits, whatever the screen shape. */
   distance() {
     const v = (this.cam.fov * Math.PI) / 360, h = Math.atan(Math.tan(v) * this.cam.aspect)
-    return Math.max(this.near, (this.span[0] * 1.12) / Math.sin(h), (this.span[1] * 1.8) / Math.tan(v) + this.span[0] * 0.5)
+    return Math.max(this.near, (this.span[0] * 1.12) / Math.sin(h), (this.span[1] * (this.fit ?? 1.8)) / Math.tan(v) + this.span[0] * 0.5)
   }
   /** Moves the picture up by a share of the screen, to clear the controls. */
-  lift(k) { this.up = k; this.w = 0 }
+  lift(k) { this.up = k; this.w = 0; this.fit = 1.8 }
+  /** Fits the lifter between two heights, given as shares of the screen from the top. */
+  between(a, b) {
+    const up = 0.5 - (a + b) / 2
+    if (Math.abs(up - this.up) > 0.004) this.lift(up)
+    this.fit = Math.min(3, Math.max(1.8, 1 / Math.max(0.1, b - a)))
+  }
   pose(t) {
     const [src, k] = this.ex ? clipAt(this.ex, t) : [this.clip, t]
     this.rig.apply(liveliness(src.base, src.keys, k))

@@ -55,7 +55,7 @@ const screens = {
       <input class="find" type="search" data-in="q" autocomplete="off" placeholder="Search workouts" aria-label="Search workouts" value="${esc(query)}">
       ${chips('filter', filter, 'For you')}
       <div class="scroll"><div class="tickets stagger" id="list">${ticketList()}</div></div>
-      <div class="dock"><button class="btn wide" id="confirm" data-do="confirm" ${n ? '' : 'disabled'}>${confirmText(n, sec)}</button></div></div>`
+      <div class="dock"><button class="btn wide" id="confirm" data-do="confirm" ${n ? '' : 'disabled'}>${confirmText(n)}</button></div></div>`
   },
   setup() {
     const d = me().draft, sec = secName(d.section)
@@ -171,7 +171,7 @@ function weightList() {
   return `<div class="wrow head"><span></span><span></span><span>12</span><span>8</span><span>${list.some((e) => p.w[e.id]?.useMax) ? 'MAX' : ''}</span></div>` + list.map((e) => `<button class="wrow" data-do="weight:${e.id}">${lift(e.id)}<span>${e.name}</span>${S.isWeighted(e.id) ? cell(e.id, '12') + cell(e.id, '8') + (p.w[e.id]?.useMax ? cell(e.id, 'max') : '<span></span>') : `<span class="span">${S.current(p, e.id, 'best') ? `Best ${S.current(p, e.id, 'best')} ${e.timed ? 'sec' : 'reps'}` : '–'}</span>`}</button>`).join('')
 }
 
-const confirmText = (n, sec) => (n ? (sec.max > 1 ? `Confirm ${n} of ${sec.max}` : 'Confirm') : 'Pick a ticket')
+const confirmText = (n) => (n ? `Confirm ${n}` : 'Pick a ticket')
 function itemRow(k) {
   const ex = BY_ID[k.ex]; if (!ex) return ''
   return `<div class="item">${lift(k.ex)}<div class="grow" style="flex:1">${ex.name}<br><span>${S.amount(k)}</span></div>${k.up > 0 ? `<span class="up">+${k.up} ${S.isWeighted(k.ex) ? 'lb' : ex.timed ? 'sec' : 'reps'}</span>` : ''}</div>`
@@ -215,7 +215,14 @@ function show(next) {
   if (next in onStage) { stage.setLook(next === 'person' || next === 'creator' ? form.char : me().char); next === 'review' ? stage.idle('cheer', 'Workout', 'Cleared') : stage.idle('idle', form && !me() ? 'Gym' : me()?.name); if (next === 'creator') aim() }
   if (next === 'live') { stage.setLook(me().char); playLive() }
   globalThis.Native?.keepOn(next === 'live')
-  paint()
+  paint(); layLive()
+}
+/** Keeps the current exercise's name in sight, and the lifter in the space between the names and the sets. */
+function layLive() {
+  if (view !== 'live') return
+  const on = $('.combo .on', ui), top = $('.combo', ui) ?? $('h1', ui), h = ui.clientHeight || innerHeight
+  stage.between((top.offsetTop + top.offsetHeight) / h, $('.last', ui).offsetTop / h)
+  if (on) on.parentElement.scrollLeft = on.offsetLeft - (on.parentElement.clientWidth - on.offsetWidth) / 2
 }
 function playLive() {
   const L = me().draft.live, k = L.list[L.i]
@@ -230,6 +237,7 @@ function refresh() {
   paint()
   ui.querySelectorAll('.stagger, .in').forEach((e) => e.classList.remove('stagger', 'in'))
   if (y) $('.scroll', ui).scrollTop = y
+  layLive()
 }
 function toast(t) { $('.toast')?.remove(); const d = document.createElement('div'); d.className = 'toast'; d.setAttribute('role', 'status'); d.textContent = t; document.body.append(d); setTimeout(() => d.remove(), 1500) }
 function ask(title, text, yes, act) { over.innerHTML = `<div class="sheet"><h2>${title}</h2><p>${text}</p><div class="row" style="margin-top:16px"><button class="btn paper grow" data-do="close">Keep it</button><button class="btn grow" data-do="${act}">${yes}</button></div></div>` }
@@ -338,7 +346,7 @@ function connect() {
     drawBuddy()
   }, drawBuddy)
 }
-function drawBuddy() { const box = $('#bud', ui); if (box) box.innerHTML = buddyStrip(); if ($('.buddies', over)) buddySheet(true) }
+function drawBuddy() { const box = $('#bud', ui); if (box) { box.innerHTML = buddyStrip(); layLive() } if ($('.buddies', over)) buddySheet(true) }
 const tell = (m) => { const p = me(); return p?.buddy && link ? link.send({ ...m, id: p.id, name: p.name }) : false }
 const tellNow = (list, section, lifting) => tell({ k: 'now', section, lifting, list: list.map((k) => ({ ex: k.ex, n: k.n ?? k.sets.length, reps: k.reps ?? k.sets[0].reps })) })
 function buddySheet(quiet) {
@@ -394,13 +402,12 @@ const actions = {
   },
   zoompick(id) { actions.close(); actions.pick(id, null, $(`.ticket[data-id="${id}"]`)) },
   pick(id, _, el) {
-    const d = me().draft, sec = secName(d.section)
-    if (!S.togglePick(d, id)) { thump($('#confirm'), 0.6); toast(`${sec.max} is the limit`); return }
-    save()
+    const d = me().draft
+    S.togglePick(d, id); save()
     ui.querySelectorAll('.ticket').forEach((t) => {
       const at = d.picks.indexOf(t.dataset.id); t.classList.toggle('on', at >= 0); $('.tk', t).setAttribute('aria-pressed', at >= 0)
     })
-    const c = $('#confirm'); c.disabled = !d.picks.length; c.textContent = confirmText(d.picks.length, sec)
+    const c = $('#confirm'); c.disabled = !d.picks.length; c.textContent = confirmText(d.picks.length)
     if (d.picks.includes(id)) { buzz(18); thump(c); burst($('.pic', el), [g(id), '#ffc62b', '#ffffff'], 10) }
   },
   confirm() { const p = me(), sec = secName(p.draft.section); setup = p.draft.picks.map((id) => S.makePick(p, id, sec.sets)); tellNow(setup, sec.id, false); go('setup') },

@@ -46,7 +46,7 @@ test('a new weight carries to later sets until one was changed or done', () => {
   S.editSet(k, 3, 'reps', 10); assert.deepEqual(k.sets.map((s) => s.reps), [12, 12, 12, 10])
 })
 test('ticking walks through a superset round by round', () => {
-  const p = S.newProfile('A'); p.draft = S.newDraft(); S.startLive(p, ['curl', 'dips'].map((ex) => ({ ex, n: 2, reps: 12, lb: 0 })))
+  const p = S.newProfile('A'); p.draft = S.newDraft(); p.draft.section = 'super'; S.startLive(p, ['curl', 'dips'].map((ex) => ({ ex, n: 2, reps: 12, lb: 0 })))
   const L = p.draft.live, seen = []
   do seen.push([L.i, L.s].join()); while (S.tick(L))
   assert.deepEqual(seen, ['0,0', '1,0', '0,1', '1,1']); assert.equal(S.unticked(L), 0)
@@ -139,10 +139,18 @@ test('buddy messages are readable only with the same code, and are checked', asy
   const a = await B.keysFor(code), b = await B.keysFor(code), c = await B.keysFor(B.newCode()), text = await B.seal(a.key, { hey: 1 })
   assert.equal(a.topic, b.topic); assert.deepEqual(await B.unseal(b.key, text), { hey: 1 }); assert.equal(await B.unseal(c.key, text), null)
   const msg = { k: 'now', id: 'x', name: 'Sam', t: Date.now(), section: 'main', list: [{ ex: 'constructor' }, { ex: 'bench', n: 99, reps: 'a', lb: 500 }, { ex: 'squat' }] }
-  assert.deepEqual(B.readMessage(msg).list, [{ ex: 'bench', n: 12, reps: 1 }]); assert.equal(B.readMessage({ ...msg, section: 'zz' }), null); assert.equal(B.readMessage({ k: 'hi' }), null)
+  assert.deepEqual(B.readMessage(msg).list, [{ ex: 'bench', n: 12, reps: 1 }, { ex: 'squat', n: 1, reps: 1 }]); assert.equal(B.readMessage({ ...msg, section: 'zz' }), null); assert.equal(B.readMessage({ k: 'hi' }), null)
 })
 test('broker packets survive being split and joined', async () => {
   const { packet, packets } = await import('../src/buddy.js'), big = packet(0x31, Array(300).fill(7)), all = [...big, ...packet(0xd0, []), ...big]
   const a = packets(Uint8Array.from(all.slice(0, 310))); assert.deepEqual(a.out.map((p) => [p.type, p.body.length]), [[3, 300], [13, 0]])
   const b = packets(Uint8Array.from([...a.rest, ...all.slice(310)])); assert.deepEqual(b.out.map((p) => p.body.length), [300]); assert.equal(b.rest.length, 0)
+})
+test('any number can be picked in every section', () => {
+  for (const s of SECTIONS) { const d = S.newDraft(); d.section = s.id; for (const e of ['bench', 'squat', 'row', 'curl', 'dips']) S.togglePick(d, e); S.togglePick(d, 'row'); assert.deepEqual(d.picks, ['bench', 'squat', 'curl', 'dips']) }
+})
+test('two main lifts run one after the other', () => {
+  const p = S.newProfile('A'); p.draft = S.newDraft(); S.startLive(p, ['bench', 'squat'].map((ex) => ({ ex, n: 2, reps: 12, lb: 100 })))
+  const L = p.draft.live, seen = []; do seen.push(`${L.i}${L.s}`); while (S.tick(L))
+  assert.deepEqual(seen, ['00', '01', '10', '11'])
 })

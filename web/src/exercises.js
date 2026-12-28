@@ -65,6 +65,7 @@ export const EXERCISES = [
   // ---- Cables
   E('latpull', 'Lat Pulldown', 'back', 'mse', 1, 'cable', { bench: { angle: 0, z: 0.3 }, bar: 'wide', cable: { x: 0.72, y: 2.0, z: 0.5 } }, { hip: [0, 0.53, 0], pitch: -10, head: -8, foot: [0.2, 0.09, 0.36], knee: [0.3, 1, 0.5], elbow: [0.8, -1, -0.2] }, rep({ hand: [0.4, 1.42, 0.12] }, { hand: [0.4, 1.02, 0.14] }), { az: 140 }),
   E('triceppd', 'Tricep Pulldown', 'triceps', 'sf', 1, 'cable', { bar: 'short', cable: { x: 0, y: 2.0, z: 0.72, mid: true } }, { pitch: 12, elbow: [0.3, -0.2, -1] }, rep({ hand: [0.1, 1.18, 0.33] }, { hand: [0.12, 0.84, 0.24] }), { az: 65 }),
+  E('cabletri', 'Cable Overhead Triceps', 'triceps', 'sf', 1, 'smith', { bar: 'short', cable: { x: 0, y: 0.25, z: -0.02, mid: true } }, { hip: [0, 0.87, 0.5], pitch: 12, foot: [0.13, 0.09, 0.62], footR: [-0.13, 0.1, 0.3], toeR: 10, elbow: [0.5, 0.5, 1] }, rep({ hand: [0.1, 1.88, 0.68] }, { hand: [0.1, 1.6, 0.3] }), { az: 72 }),
   E('uprow', 'Upright Cable Row', 'shoulders', 'sf', 1, 'cable', { bar: 'short', cable: { x: 0, y: 0.22, z: 0.72, mid: true } }, { elbow: [1, 0.6, 0] }, rep({ hand: [0.12, 0.86, 0.17] }, { hand: [0.12, 1.26, 0.18] }), { az: 35 }),
   E('cablerow', 'Single Cable Row', 'back', 'sf', 1, 'cable', { cable: { x: 0.12, y: 1.05, z: 1.15, one: true }, handle: true }, { hip: [0, 0.84, 0], pitch: 14, foot: [0.13, 0.1, -0.24], toe: 12, footR: [-0.13, 0.09, 0.24], toeR: 0, handR: [-0.2, 0.92, 0.16], elbow: [0.4, -0.3, -1] }, rep({ hand: [0.14, 1.12, 0.56], twist: -8 }, { hand: [0.22, 1.04, 0.1], twist: 14 }), { az: 55 }),
   E('cablefly', 'Cable Fly, Chest Level', 'chest', 'sf', 1, 'smith', { cable: { x: 0.72, y: 1.25, z: -0.02 }, handle: true }, { hip: [0, 0.87, 0.5], pitch: 12, foot: [0.13, 0.09, 0.62], footR: [-0.13, 0.1, 0.3], toeR: 10, elbow: [0.8, 0.2, -0.6] }, rep({ hand: [0.6, 1.25, 0.56] }, { hand: [0.06, 1.18, 1.0] }), { az: 32 }),
@@ -143,7 +144,7 @@ export const typesOf = (id) => { const root = BY_ID[id].of ?? id, all = EXERCISE
 export const MUSCLES = { chest: 'chest', shoulders: 'shoulders', rear: 'rear delts', biceps: 'biceps', triceps: 'triceps', forearms: 'forearms', abs: 'abs', obliques: 'obliques', lats: 'lats', traps: 'traps', lower: 'lower back', glutes: 'glutes', quads: 'quads', hams: 'hamstrings', calves: 'calves' }
 const TRAINS = {
   bench: 'chest|triceps,shoulders', incline: 'chest,shoulders|triceps', shoulder: 'shoulders|triceps,traps', squat: 'quads,glutes|abs,hams', backsquat: 'quads,glutes|hams,lower', deadlift: 'glutes,hams,lower|quads,traps,lats,forearms', row: 'lats,traps|rear,biceps,lower', rdl: 'hams,glutes|lower,forearms', rdlwide: 'glutes,hams|lower,quads',
-  latpull: 'lats|biceps,rear', triceppd: 'triceps|forearms', uprow: 'shoulders,traps|biceps', cablerow: 'lats,traps|biceps,rear', cablefly: 'chest|shoulders', flylow: 'chest,shoulders|biceps', flyhigh: 'chest|shoulders,triceps', facepull: 'rear,traps|biceps', cablecurl: 'biceps|forearms',
+  latpull: 'lats|biceps,rear', triceppd: 'triceps|forearms', cabletri: 'triceps|abs', uprow: 'shoulders,traps|biceps', cablerow: 'lats,traps|biceps,rear', cablefly: 'chest|shoulders', flylow: 'chest,shoulders|biceps', flyhigh: 'chest|shoulders,triceps', facepull: 'rear,traps|biceps', cablecurl: 'biceps|forearms',
   dbbench: 'chest|triceps,shoulders', dbfly: 'chest|shoulders', arnold: 'shoulders|triceps', preacher: 'biceps|forearms', dips: 'triceps|chest,shoulders', incpush: 'chest|triceps,shoulders',
   lateral: 'shoulders|traps', front: 'shoulders|chest', tricepext: 'triceps|', curl: 'biceps|forearms', hammer: 'biceps,forearms|', goblet: 'quads,glutes|abs', swing: 'glutes,hams|lower,shoulders', lunge: 'quads,glutes|hams,calves', floorrow: 'lats,traps|rear,biceps',
   pushups: 'chest|triceps,shoulders,abs', pushclose: 'triceps,chest|shoulders', pushdiamond: 'triceps|chest,shoulders', pushcommando: 'triceps,abs|chest,shoulders', pushwide: 'chest|shoulders,triceps', vups: 'abs|quads', hollow: 'abs,lower|glutes', wiper: 'obliques,abs|', situps: 'abs|obliques', kneein: 'abs|quads', twist: 'obliques|abs', legraise: 'abs|quads', plank: 'abs|shoulders,obliques', abwheel: 'abs|lats,shoulders', bridge: 'glutes|hams,lower',
@@ -153,11 +154,12 @@ const TRAINS = {
 /** [main muscles, helping muscles] */
 export const muscles = (id) => TRAINS[id].split('|').map((x) => x.split(',').filter(Boolean))
 
+// straight: with several picks, all sets of one come before the next. Otherwise they alternate.
 export const SECTIONS = [
-  { id: 'main', name: 'Main Set', key: 'm', max: 1, sets: 4, hint: 'Pick your big lift' },
-  { id: 'second', name: 'Second Set', key: 'e', max: 1, sets: 4, hint: 'Pick your second lift' },
-  { id: 'super', name: 'Superset', key: 's', max: 3, sets: 4, hint: 'Pick up to 3, back to back' },
-  { id: 'finisher', name: 'Finisher', key: 'f', max: 3, sets: 3, hint: 'Pick up to 3 and empty the tank' },
+  { id: 'main', name: 'Main Set', key: 'm', straight: true, sets: 4, hint: 'Pick your big lift' },
+  { id: 'second', name: 'Second Set', key: 'e', straight: true, sets: 4, hint: 'Pick your second lift' },
+  { id: 'super', name: 'Superset', key: 's', sets: 4, hint: 'Pick a few, back to back' },
+  { id: 'finisher', name: 'Finisher', key: 'f', sets: 3, hint: 'Empty the tank' },
 ]
 
 // Hands that just hang at the sides while the hips move: keep them level with the shoulders.

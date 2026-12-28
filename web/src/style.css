@@ -103,7 +103,7 @@ svg { display: block; fill: currentColor; }
 .hud h1 { font-size: clamp(26px, 8.4vw, 38px); paint-order: stroke; -webkit-text-stroke: 8px var(--ink); margin: 8px 0; animation: drop .7s var(--spring); }
 .finish { display: grid; grid-template-columns: 76px 1fr 76px; gap: 8px; }
 .finish .btn { min-height: 78px; padding-inline: 6px; } .finish .pm { font-size: 34px; }
-.combo { display: flex; gap: 6px; } .combo button { flex: 1; min-height: 48px; padding: 4px 8px; font-size: 14px; line-height: 1.1; background: #1b1e2ec7; color: #fff; clip-path: polygon(7px 0, 100% 0, calc(100% - 7px) 100%, 0 100%); transition: transform .5s var(--spring); }
+.combo { position: relative; display: flex; gap: 6px; margin: 0 -6px; padding: 3px 6px; overflow-x: auto; scrollbar-width: none; } .combo button { flex: 1 0 29%; min-height: 48px; padding: 4px 8px; font-size: 14px; line-height: 1.1; background: #1b1e2ec7; color: #fff; clip-path: polygon(7px 0, 100% 0, calc(100% - 7px) 100%, 0 100%); transition: transform .5s var(--spring); }
 .combo .on { background: var(--sun); color: var(--ink); transform: scale(1.04); }
 
 /* lists and calendar */

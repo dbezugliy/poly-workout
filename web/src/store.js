@@ -51,12 +51,7 @@ export function setDate(p, id, slot, i, key) {
 // ---- choosing
 export const newDraft = (now = Date.now()) => ({ start: now, section: SECTIONS[0].id, picks: [], done: [], items: [], live: null })
 export function togglePick(draft, id) {
-  const max = SECTIONS.find((s) => s.id === draft.section).max
-  if (draft.picks.includes(id)) draft.picks = draft.picks.filter((x) => x !== id)
-  else if (max === 1) draft.picks = [id]
-  else if (draft.picks.length < max) draft.picks = [...draft.picks, id]
-  else return false
-  return true
+  draft.picks = draft.picks.includes(id) ? draft.picks.filter((x) => x !== id) : [...draft.picks, id]
 }
 export const isFav = (p, section, id) => !!p.favs[section]?.includes(id)
 export function toggleFav(p, section, id) {
@@ -122,10 +117,19 @@ export function editSet(k, i, field, v) {
   k.sets[i][field] = v
   if (field === 'lb' && !BY_ID[k.ex].ladder) for (let j = i + 1; j < k.sets.length && !k.sets[j].done && k.sets[j].lb === old; j++) k.sets[j].lb = v
 }
-/** Ticks a set off and moves to what comes next: the next superset move, or the next round. */
+/** Ticks a set off and moves to what comes next: the next superset move or round, or the next set of a straight lift. */
 export function tick(live) {
   const k = live.list[live.i]
   k.sets[live.s].done = true
+  if (SECTIONS.find((s) => s.id === live.section)?.straight) {
+    const s = k.sets.findIndex((x) => !x.done)
+    if (s >= 0) { live.s = s; return true }
+    for (let step = 1; step < live.list.length; step++) {
+      const i = (live.i + step) % live.list.length, open = live.list[i].sets.findIndex((x) => !x.done)
+      if (open >= 0) { live.i = i; live.s = open; return true }
+    }
+    return false
+  }
   const n = live.list.length, rounds = Math.max(...live.list.map((x) => x.sets.length))
   for (let step = 1; step <= n * rounds; step++) {
     const at = live.s * n + live.i + step, i = at % n, s = Math.floor(at / n) % rounds
