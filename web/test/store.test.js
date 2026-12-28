@@ -1,3 +1,6 @@
+import { Rig, poseAt } from '../src/rig.js'
+import { GRAY } from '../src/rig-look.js'
+import { addDare, findDare } from '../src/dare.js'
 import { FINISHES, pickFinish } from '../src/finish.js'
 import { updateLook } from '../src/rig-look.js'
 import test from 'node:test'
@@ -188,4 +191,31 @@ test('the finish animation changes every time', () => {
   const seen = new Set(); let was
   for (let i = 0; i < 200; i++) { const k = pickFinish(); assert.notEqual(k, was); was = k; seen.add(k) }
   assert.equal(seen.size, Object.keys(FINISHES).length)
+})
+test('sections can be added before wrapping up, and an unused one taken away', () => {
+  const p = S.newProfile('A'); const d = (p.draft = S.newDraft())
+  assert.ok(S.addSection(d)); assert.equal(d.section, 'extra1'); assert.equal(S.sections(d).at(-1).name, 'Extra 1')
+  assert.equal(S.ticketsFor(p, S.sections(d).at(-1), 'all', '').length, EXERCISES.filter((e) => !e.of).length)
+  S.toggleFav(p, 'extra1', 'bench'); assert.ok(S.isFav(p, 'extra2', 'bench'))
+  S.startLive(p, [{ ex: 'bench', n: 1, reps: 12, lb: 100 }]); assert.equal(S.finishLive(p, true), 'main')
+  assert.ok(S.addSection(d)); assert.equal(d.section, 'extra2'); S.dropSection(d); assert.equal(d.extra, 1); assert.equal(d.section, 'main')
+})
+test('Darebee workouts count in rounds, survive a restart and are checked', () => {
+  const m = { u: 'payload-workout', t: 'Payload Workout', f: 'full-body', ty: 'strength', d: 'hard', e: 'bells' }, e = addDare(m)
+  assert.equal(e.name, 'Payload'); assert.deepEqual(muscles(e.id)[0].slice(0, 2), ['quads', 'abs'])
+  const state = S.clean(null), p = S.newProfile('A'); state.profiles.push(p); state.active = p.id; S.keepDare(state, e.id); S.keepDare(state, e.id)
+  p.draft = S.newDraft(); S.startLive(p, [S.makePick(p, e.id, 5, true)]); S.finishLive(p, true); S.completeWorkout(p)
+  assert.equal(S.amount(p.sessions[0].items[0]), '5 rounds'); assert.ok(!p.w[e.id])
+  const saved = JSON.parse(JSON.stringify(state)); delete BY_ID[e.id]; S.clean(saved); assert.equal(saved.dare.length, 1); assert.equal(BY_ID[e.id].name, 'Payload')
+  assert.equal(addDare({ u: '../x', t: 'x' }), null); assert.ok(!addDare({ u: 'odd', t: '<img src=x>' }).name.includes('<'))
+  assert.deepEqual(findDare({ f: 'abs', ty: 'all', d: 'all', e: 'bar' }, 'core', [{ t: 'Core Bar', f: 'abs', e: 'none', em: ['bar'] }, { t: 'Core', f: 'abs', e: 'none' }]).map((x) => x.t), ['Core Bar'])
+})
+test('every finish keeps the whole lifter: no part ends up at an invalid place or angle', () => {
+  const g = new Proxy({}, { get: (t, k) => t[k] ?? (() => ({ addColorStop() {} })), set: () => true })
+  globalThis.document ??= { createElement: () => ({ getContext: () => g }) }
+  const rig = new Rig(GRAY)
+  for (const [name, f] of Object.entries(FINISHES)) for (let i = 0; i < 12; i++) {
+    rig.apply(f.fn ? f.fn(i / 12) : poseAt(f.base, f.keys, i / 12), i / 12)
+    rig.group.traverse((o) => assert.ok([...o.position, ...o.quaternion].every(Number.isFinite), `${name} at ${i}/12`))
+  }
 })

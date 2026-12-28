@@ -86,6 +86,18 @@ function limbRings(root, ik, spec) {
 const LEG = [[-0.1, 0.1, 0.1], [0.12, 0.112, 0.112], [0.5, 0.108, 0.108], [0.56, 0.076, 0.08], [0.9, 0.06, 0.062], [1.05, 0.056, 0.06], [1.2, 0.064, 0.07], [1.42, 0.066, 0.076], [1.5, 0.066, 0.074], [1.58, 0.064, 0.07], [1.66, 0.062, 0.066], [1.74, 0.062, 0.064], [1.95, 0.066, 0.07]]
 const ARM = [[-0.05, 0.05], [0.12, 0.074], [0.4, 0.07], [0.45, 0.05], [0.88, 0.041], [1.05, 0.041], [1.25, 0.047], [1.72, 0.036], [1.73, 0.046], [1.93, 0.046]]
 
+/** Passing expressions: other eyes and mouth for a moment. Numbers past the ones you can choose are only used here. */
+export const FACES = { happy: { eyes: 6, mouth: 3 }, tired: { eyes: 7, mouth: 5 }, strain: { eyes: 7, mouth: 6 }, grit: { mouth: 6 }, shock: { eyes: 2, mouth: 5 }, angry: { eyes: 4, mouth: 7 }, worried: { eyes: 8, mouth: 7 }, open: { mouth: 5 } }
+function gloomTexture() {
+  const c = document.createElement('canvas'); c.width = 48; c.height = 24
+  const g = c.getContext('2d')
+  const shade = g.createLinearGradient(0, 0, 0, 24); shade.addColorStop(0, 'rgba(70,90,200,.28)'); shade.addColorStop(1, 'rgba(70,90,200,0)')
+  g.fillStyle = shade; g.fillRect(0, 0, 48, 24)
+  g.fillStyle = '#2f57e8'; [13, 19, 15, 22, 17, 21, 14, 20, 12].forEach((h, i) => g.fillRect(5 + i * 4.5, 0, 2, h))
+  const t = new THREE.CanvasTexture(c); t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; t.colorSpace = THREE.SRGBColorSpace
+  return t
+}
+let gloomMap
 function faceTexture(look) {
   const c = document.createElement('canvas')
   c.width = 48; c.height = 32
@@ -102,6 +114,10 @@ function faceTexture(look) {
     e(K, 8, 9, 4, 2); e(K, 11, 10, 8, 2); e(W, 10, 12, 8, 4); e(iris, 13, 12, 4, 4); e(K, 14, 12, 2, 4); e(K, 8, 4, 4, 2); e(K, 11, 5, 4, 2); e(K, 14, 6, 5, 2)
   }, (e) => { e(iris, 12, 11, 4, 5); e(K, 12, 12, 4, 4); e(W, 12, 11, 1, 1) }, (e) => {
     e(K, 9, 13, 2, 2); e(K, 10, 11, 3, 2); e(K, 13, 10, 3, 2); e(K, 15, 11, 3, 2); e(K, 17, 13, 2, 2); e(K, 10, 5, 7, 1)
+  }, (e) => {
+    e(K, 9, 8, 3, 2); e(K, 12, 10, 3, 2); e(K, 15, 12, 4, 2); e(K, 12, 14, 3, 2); e(K, 9, 16, 3, 2)
+  }, (e) => {
+    e(K, 9, 10, 10, 1); e(W, 10, 11, 8, 6); e(iris, 12, 12, 4, 4); e(K, 13, 13, 2, 2); e(K, 9, 7, 3, 1); e(K, 12, 6, 3, 1); e(K, 15, 5, 4, 1)
   }][look.eyes] ?? (() => {})
   for (const m of [0, 1]) {
     eye((color, x, y, w, h) => px(color, m ? 48 - x - w : x, y, w, h))
@@ -109,7 +125,8 @@ function faceTexture(look) {
   }
   const lip = '#7a3426'
   ;[() => {}, () => { px(lip, 21, 24, 6, 1); px(lip, 20, 23, 1, 1) }, () => { px(lip, 20, 24, 8, 1); px(lip, 19, 23, 1, 1); px(lip, 28, 23, 1, 1) },
-    () => { px(lip, 18, 22, 12, 5); px(W, 19, 23, 10, 2); px('#c8505a', 21, 26, 6, 1) }, () => px(lip, 20, 24, 8, 1), () => { px(lip, 21, 22, 6, 5); px('#c8505a', 22, 25, 4, 2) }][look.mouth]?.()
+    () => { px(lip, 18, 22, 12, 5); px(W, 19, 23, 10, 2); px('#c8505a', 21, 26, 6, 1) }, () => px(lip, 20, 24, 8, 1), () => { px(lip, 21, 22, 6, 5); px('#c8505a', 22, 25, 4, 2) },
+    () => { px(lip, 18, 21, 12, 6); px(W, 19, 22, 10, 4); for (const x of [21, 24, 27]) px(lip, x, 22, 1, 4); px(lip, 19, 24, 10, 1) }, () => { px(lip, 20, 23, 8, 1); px(lip, 19, 24, 1, 2); px(lip, 28, 24, 1, 2) }][look.mouth]?.()
   const t = new THREE.CanvasTexture(c)
   t.magFilter = t.minFilter = THREE.NearestFilter
   t.generateMipmaps = false
@@ -156,7 +173,7 @@ function buildHead(look) {
   const on = (t, p, r) => headPoint(t, p, r, shape)
   const skull = new THREE.Mesh(patch(-PI, PI, -PI / 2, PI / 2, 10, 8, 1, shape), new THREE.MeshLambertMaterial({ color: look.skin, emissive: look.skin, emissiveIntensity: 0.16, flatShading: true, side: THREE.DoubleSide }))
   const face = new THREE.Mesh(patch(-1.05, 1.05, -0.78, 0.55, 8, 6, 1.02, shape), new THREE.MeshBasicMaterial({ map: faceTexture(look), transparent: true, alphaTest: 0.2, side: THREE.DoubleSide }))
-  head.add(skull, face)
+  head.add(skull, face); head.userData = { face, shape }
   for (const s of [-1, 1]) { const ear = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.055, 0.04), skull.material); ear.position.set(s * 0.148 * shape.w, -0.01, 0); head.add(ear) }
 
   // ---- hair: pieces are collected, then joined into one mesh
@@ -301,6 +318,8 @@ export class Rig {
     const mat = flat()
     const L = look
     this.look = L
+    for (const k in this.maps ?? {}) this.maps[k].dispose()
+    this.maps = {}; const worn = this.worn, gloomy = !!this.lines; this.worn = this.lines = null
     const tank = L.topStyle === 1, long = L.topStyle === 2, pants = L.bottomStyle === 1
     this.torso = new Tube(8, [L.bottom, L.bottom, L.bottom, L.top, L.top, L.top, L.top, L.skin, L.skin], mat)
     const sock = L.skin === GRAY.skin ? '#cdd1d8' : '#f4f2ea'
@@ -325,6 +344,24 @@ export class Rig {
     this.body.add(this.torso.mesh, this.head, ...this.legs.map((t) => t.mesh), ...this.arms.map((t) => t.mesh), ...this.fists, ...this.shoes)
     if (this.see < 1) this.body.traverse((o) => { if (o.isMesh) { o.material = o.material.clone(); Object.assign(o.material, { transparent: true, opacity: this.see, side: THREE.FrontSide }); o.castShadow = false } })
     if (this.swirls) { this.swirls = null; this.dizzy(true) }
+    if (worn) this.express(worn)
+    if (gloomy) this.gloom(true)
+  }
+  /** Puts on one of FACES, or the person's own face again. A blank face stays blank. */
+  express(name) {
+    if (name === this.worn) return
+    this.worn = name
+    const { face } = this.head.userData, L = this.look, f = FACES[name] ?? {}
+    this.maps.own ??= face.material.map
+    face.material.map = !f || !name ? this.maps.own : (this.maps[name] ??= faceTexture({ ...L, eyes: L.eyes ? f.eyes ?? L.eyes : 0, mouth: L.mouth ? f.mouth ?? L.mouth : 0 }))
+  }
+  /** Blue lines down the forehead: this one hurts. */
+  gloom(on) {
+    if (!on) { if (this.lines) this.head.remove(this.lines); this.lines = null; return }
+    if (this.lines) return
+    this.lines = new THREE.Mesh(patch(-0.95, 0.95, -0.12, 0.8, 8, 5, 1.045, this.head.userData.shape), new THREE.MeshBasicMaterial({ map: (gloomMap ??= gloomTexture()), transparent: true, depthTest: false, depthWrite: false }))   // over the fringe, and only from the front
+    this.lines.renderOrder = 19
+    this.head.add(this.lines)
   }
   /** Swirls over the eyes, for when it was all too much. */
   dizzy(on) {
@@ -398,9 +435,10 @@ export class Rig {
       const H = V().copy(hip).addScaledVector(pelvis.x, s * 0.082).addScaledVector(pelvis.u, -0.02)
       const leg = solve(H, V(...(i ? p.footR : p.foot)), THIGH, SHIN, V(...(i ? p.kneeR : p.knee)))
       this.legs[i].update(limbRings(H, leg, this.legSpec))
-      const a = (i ? p.toeR : p.toe) * rad, d = V(0, -Math.sin(a), Math.cos(a)), n = V(0, Math.cos(a), Math.sin(a))
+      const a = (i ? p.toeR ?? p.toe : p.toe) * rad, d = V(0, -Math.sin(a), Math.cos(a)), n = V(0, Math.cos(a), Math.sin(a))
       this.shoes[i].position.copy(leg.end)
       this.shoes[i].quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(V(1, 0, 0), n, d))
+      if (p.level) this.shoes[i].quaternion.premultiply(p.tip.q.clone().invert())
     }
   }
   /** Points used to frame the camera. */

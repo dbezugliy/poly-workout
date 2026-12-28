@@ -292,9 +292,42 @@ export function buildRoom() {
   }
   drawScreen('GYM', "LET'S GO", '#18a0ff')
 
-  return { root, walls, spare, bands, drawScreen, size: { W, D, H }, cull(cam) {
+  const air = atmosphere(); root.add(air.group)
+  return { root, air, walls, spare, bands, drawScreen, size: { W, D, H }, cull(cam) {
     walls.north.visible = cam.z > 0.15; walls.south.visible = cam.z < D - 0.15
     walls.west.visible = cam.x > 0.15; walls.east.visible = cam.x < W - 0.15
+  } }
+}
+
+/** Sunlight falling in through the windows, and dust hanging in it. */
+function atmosphere() {
+  const group = new THREE.Group(), pos = [], col = [], tint = new THREE.Color('#ffbf57')
+  const quad = (a, b, c, d, ka, kb) => { for (const [p, k] of [[a, ka], [b, ka], [c, kb], [a, ka], [c, kb], [d, kb]]) { pos.push(p.x, p.y, p.z); col.push(tint.r * k, tint.g * k, tint.b * k) } }
+  const at = (x, y, dir, l) => new THREE.Vector3(x, y, 0.06).addScaledVector(dir, l)
+  for (const [x, w, lean] of [[2.35, 0.95, -0.3], [9.7, 0.6, -0.8], [11.4, 0.6, -0.8]]) {
+    const dir = new THREE.Vector3(lean, -0.62, 1)
+    // The window bars split the light into four beams.
+    for (const [x0, x1] of [[x - w / 2, x - 0.03], [x + 0.03, x + w / 2]]) for (const [y0, y1] of [[1.12, 1.59], [1.65, 2.12]]) {
+      const end = (y) => (y - 0.035) / 0.62, A = at(x0, y1, dir, 0), B = at(x1, y1, dir, 0), C = at(x1, y0, dir, 0), D2 = at(x0, y0, dir, 0)
+      const a = at(x0, y1, dir, end(y1)), b = at(x1, y1, dir, end(y1)), c = at(x1, y0, dir, end(y0)), d = at(x0, y0, dir, end(y0))
+      quad(A, B, b, a, 0.2, 0.03); quad(D2, C, c, d, 0.2, 0.03); quad(A, D2, d, a, 0.2, 0.03); quad(B, C, c, b, 0.2, 0.03)
+      quad(a, b, c, d, 0.42, 0.42)
+    }
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3))
+  const add = { transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending }
+  group.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, ...add })))
+  const N = 150, S = [5.4, 2.4, 5.4], seed = Float32Array.from({ length: N * 4 }, Math.random), p = new Float32Array(N * 3)
+  const dust = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(p, 3)), new THREE.PointsMaterial({ color: '#ffe2a0', size: 0.013, opacity: 0.8, ...add }))
+  dust.frustumCulled = false; group.add(dust)
+  return { group, drift(t, focus) {
+    // The cloud follows the camera's subject, but each speck keeps its place in the room and wraps round at the edges.
+    const base = [focus.x - S[0] / 2, 0.05, focus.z - S[2] / 2]
+    for (let i = 0; i < N; i++) {
+      const s = seed[i * 4 + 3] * 6.283, v = [seed[i * 4] * S[0] + t * 0.05 + Math.sin(t * 0.5 + s) * 0.09, seed[i * 4 + 1] * S[1] - t * 0.028 + Math.sin(t * 0.37 + s * 2) * 0.06, seed[i * 4 + 2] * S[2] + Math.cos(t * 0.43 + s) * 0.09]
+      for (let k = 0; k < 3; k++) p[i * 3 + k] = base[k] + ((((v[k] - base[k]) % S[k]) + S[k]) % S[k])
+    }
+    dust.geometry.attributes.position.needsUpdate = true
   } }
 }
 

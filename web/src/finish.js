@@ -22,16 +22,15 @@ function flare(t) {
   return tipped(up, hip, { hand: hand(1), handR: hand(-1), foot: foot(1), footR: foot(-1), elbow: V(1, 0.2, -0.6), elbowR: V(-1, 0.2, -0.6), knee: V(0, 1, 0), kneeR: V(0, 1, 0) }, { head: -16, toe: 78, toeR: 78 })
 }
 
-/** Barely upright: the body circles over the feet, which shuffle to keep up. */
+/** Dizzy: the feet stay planted while hips, chest and head sway round, each a little later than the one below. */
 function wobble(t) {
-  const a = t * TAU, x = Math.sin(a), z = Math.cos(a), step = (p) => Math.max(0, Math.sin(a * 2 + p)) * 0.09
-  const hip = V(x * 0.13, 0.84 + Math.abs(x) * 0.02, z * 0.05), up = V(x * 0.3 + Math.sin(a * 2) * 0.05, 1, 0.12 + z * 0.24)
-  const sh = hip.clone().addScaledVector(up.clone().normalize(), 0.43), late = Math.sin(a - 0.9) * 0.13
+  const a = t * TAU, x = Math.sin(a), z = Math.cos(a)
+  const hip = V(x * 0.075, 0.845, z * 0.035 - 0.01), up = V(Math.sin(a - 0.5) * 0.24, 1, 0.1 + Math.cos(a - 0.5) * 0.17)
+  const sh = hip.clone().addScaledVector(up.clone().normalize(), 0.43), late = Math.sin(a - 1.2) * 0.1, swing = Math.cos(a - 1.2) * 0.09
   return tipped(up, hip, {
-    hand: V(sh.x + 0.27 + late, sh.y - 0.4 + Math.max(0, -x) * 0.2, sh.z + 0.08), handR: V(sh.x - 0.27 + late, sh.y - 0.4 + Math.max(0, x) * 0.2, sh.z + 0.08),
-    foot: V(0.15 + x * 0.05, 0.09 + step(0), 0.03 - z * 0.05), footR: V(-0.15 + x * 0.05, 0.09 + step(Math.PI), 0.03 + z * 0.05),
-    elbow: V(0.5, 0, -1), elbowR: V(-0.5, 0, -1), knee: V(0.15, 0, 1), kneeR: V(-0.15, 0, 1),
-  }, { head: 18 + Math.sin(a + 1) * 16 })
+    hand: V(sh.x + 0.25 + late, sh.y - 0.46, sh.z + 0.05 + swing), handR: V(sh.x - 0.25 + late, sh.y - 0.46, sh.z + 0.05 - swing),
+    foot: V(0.15, 0.09, 0.02), footR: V(-0.15, 0.09, 0.0), elbow: V(0.4, 0, -1), elbowR: V(-0.4, 0, -1), knee: V(0.2, 0, 1), kneeR: V(-0.2, 0, 1),
+  }, { head: 10 + Math.sin(a - 1) * 20, level: true })
 }
 
 const crouch = { hip: [0, 0.78, -0.05], pitch: 14, hand: [0.4, 1.2, 0.2], foot: [0.17, 0.09, 0] }
@@ -45,12 +44,12 @@ const wind = { ...mid, hip: [0, 0.87, 0.34], pitch: 2, handR: [-0.3, 1.12, 0.2],
 const bump = { ...wind, hip: [0, 0.87, 0.4], pitch: 7, twist: 14, hand: [0.25, 0.95, 0.3], handR: [0, 1.24, GAP / 2 - 0.075] }
 
 export const FINISHES = {
-  cheer: { secs: 0.9, y: 1.05, span: [0.62, 1.15], base: { elbow: [1, 0, 0.2] }, keys: [[0, crouch], [0.45, { hip: [0, 1.1, 0], pitch: -6, head: -12, hand: [0.36, 1.98, 0], foot: [0.2, 0.36, -0.1], toe: 40 }], [1, crouch]] },
-  puff: { secs: 1.15, y: 0.72, span: [0.6, 0.86], base: { foot: [0.2, 0.09, 0], hand: [0.21, 0.56, 0.12], elbow: [1, 0.1, -0.3], knee: [0.3, 0, 1] }, keys: [[0, { hip: [0, 0.76, -0.22], pitch: 60, bend: 12, head: -18 }], [0.45, { hip: [0, 0.78, -0.2], pitch: 47, bend: 4, head: -34 }], [1, { hip: [0, 0.76, -0.22], pitch: 60, bend: 12, head: -18 }]] },
-  out: { secs: 2.6, y: 0.2, span: [0.92, 0.6], polar: 27, arc: [0.25, 0.45], dizzy: true, base: flat, keys: [[0, {}], [1, {}]] },
-  wobble: { secs: 2.1, y: 0.92, span: [0.66, 1.0], fn: wobble },
-  flare: { secs: 1.25, y: 0.5, span: [1.05, 0.72], polar: 66, fn: flare },
-  bump: { secs: 2.8, y: 0.92, z: GAP / 2, span: [1.12, 1.0], arc: [Math.PI / 2 - 0.2, 0.55], ghost: GAP, base: { elbow: [0.5, -0.3, -1] }, keys: [[0, wait], [0.12, wait], [0.26, mid], [0.38, wind], [0.47, bump], [0.6, bump], [0.72, mid], [0.86, wait], [1, wait]] },
+  cheer: { mood: 'party', face: 'happy', secs: 0.9, y: 1.05, span: [0.62, 1.15], base: { elbow: [1, 0, 0.2] }, keys: [[0, crouch], [0.45, { hip: [0, 1.1, 0], pitch: -6, head: -12, hand: [0.36, 1.98, 0], foot: [0.2, 0.36, -0.1], toe: 40 }], [1, crouch]] },
+  puff: { mood: 'strain', face: 'tired', secs: 1.15, y: 0.72, span: [0.6, 0.86], base: { foot: [0.2, 0.09, 0], hand: [0.21, 0.56, 0.12], elbow: [1, 0.1, -0.3], knee: [0.3, 0, 1] }, keys: [[0, { hip: [0, 0.76, -0.22], pitch: 60, bend: 12, head: -18 }], [0.45, { hip: [0, 0.78, -0.2], pitch: 47, bend: 4, head: -34 }], [1, { hip: [0, 0.76, -0.22], pitch: 60, bend: 12, head: -18 }]] },
+  out: { mood: 'dazed', gloom: true, face: 'open', secs: 2.6, y: 0.2, span: [0.92, 0.6], polar: 27, arc: [0.25, 0.45], dizzy: true, base: flat, keys: [[0, {}], [1, {}]] },
+  wobble: { mood: 'dazed', gloom: true, face: 'worried', secs: 2.6, y: 0.92, span: [0.66, 1.0], fn: wobble },
+  flare: { mood: 'party', face: 'happy', secs: 1.25, y: 0.5, span: [1.05, 0.72], polar: 66, fn: flare },
+  bump: { face: 'happy', hit: 0.48, secs: 2.8, y: 0.92, z: GAP / 2, span: [1.12, 1.0], arc: [Math.PI / 2 - 0.2, 0.55], ghost: GAP, base: { elbow: [0.5, -0.3, -1] }, keys: [[0, wait], [0.12, wait], [0.26, mid], [0.38, wind], [0.47, bump], [0.6, bump], [0.72, mid], [0.86, wait], [1, wait]] },
 }
 let last
 /** Any of them, but never the same one twice in a row. */

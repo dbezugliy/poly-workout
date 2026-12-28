@@ -143,6 +143,7 @@ export const typesOf = (id) => { const root = BY_ID[id].of ?? id, all = EXERCISE
 
 export const MUSCLES = { chest: 'chest', shoulders: 'shoulders', rear: 'rear delts', biceps: 'biceps', triceps: 'triceps', forearms: 'forearms', abs: 'abs', obliques: 'obliques', lats: 'lats', traps: 'traps', lower: 'lower back', glutes: 'glutes', quads: 'quads', hams: 'hamstrings', calves: 'calves' }
 const TRAINS = {
+  '~full-body': 'quads,abs,chest,glutes|shoulders,triceps,hams,calves,obliques', '~upper-body': 'chest,shoulders,triceps|biceps,lats,abs,traps', '~lower-body': 'quads,glutes,hams,calves|abs', '~abs': 'abs,obliques|lower,quads',
   bench: 'chest|triceps,shoulders', incline: 'chest,shoulders|triceps', shoulder: 'shoulders|triceps,traps', squat: 'quads,glutes|abs,hams', backsquat: 'quads,glutes|hams,lower', deadlift: 'glutes,hams,lower|quads,traps,lats,forearms', row: 'lats,traps|rear,biceps,lower', rdl: 'hams,glutes|lower,forearms', rdlwide: 'glutes,hams|lower,quads',
   latpull: 'lats|biceps,rear', triceppd: 'triceps|forearms', cabletri: 'triceps|abs', uprow: 'shoulders,traps|biceps', cablerow: 'lats,traps|biceps,rear', cablefly: 'chest|shoulders', flylow: 'chest,shoulders|biceps', flyhigh: 'chest|shoulders,triceps', facepull: 'rear,traps|biceps', cablecurl: 'biceps|forearms',
   dbbench: 'chest|triceps,shoulders', dbfly: 'chest|shoulders', arnold: 'shoulders|triceps', preacher: 'biceps|forearms', dips: 'triceps|chest,shoulders', incpush: 'chest|triceps,shoulders',
@@ -152,7 +153,7 @@ const TRAINS = {
   calf: 'calves|', stepup: 'quads,glutes|hams,calves', stairrun: 'quads,calves|glutes', stairway: 'biceps|forearms', wallsit: 'quads|glutes,calves',
 }
 /** [main muscles, helping muscles] */
-export const muscles = (id) => TRAINS[id].split('|').map((x) => x.split(',').filter(Boolean))
+export const muscles = (id) => (TRAINS[id] ?? TRAINS[BY_ID[id].back]).split('|').map((x) => x.split(',').filter(Boolean))
 
 // straight: with several picks, all sets of one come before the next. Otherwise they alternate.
 export const SECTIONS = [
@@ -161,6 +162,8 @@ export const SECTIONS = [
   { id: 'super', name: 'Superset', key: 's', sets: 4 },
   { id: 'finisher', name: 'Finisher', key: 'f', sets: 3 },
 ]
+/** Any section by id. Added ones are called extra1, extra2 and so on. */
+export const sectionOf = (id) => SECTIONS.find((s) => s.id === id) ?? (/^extra[1-9]$/.test(id) ? { id, name: `Extra ${id.slice(5)}`, key: 'x', straight: true, sets: 4 } : undefined)
 
 // Hands that just hang at the sides while the hips move: keep them level with the shoulders.
 const stepup = BY_ID.stepup

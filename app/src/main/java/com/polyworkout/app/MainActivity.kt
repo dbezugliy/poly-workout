@@ -27,9 +27,14 @@ import kotlin.math.roundToInt
 
 private const val HOST = "appassets.androidplatform.net"
 
-/** Shows the bundled screens from assets/web. No page is loaded from the internet, which is used only for workout buddies' messages. */
+/**
+ * Shows the bundled screens from assets/web. The internet is used for workout buddies' messages, Darebee's list of
+ * workouts, and showing a Darebee page as it is, in a view of its own that cannot reach the app.
+ */
 class MainActivity : ComponentActivity() {
     private lateinit var web: WebView
+    private lateinit var root: FrameLayout
+    private var card: Card? = null
     private val runs = Runs(this) { json -> if (::web.isInitialized) web.evaluateJavascript("window.gotRuns && gotRuns($json)", null) }
     @Volatile private var top = 0
     @Volatile private var bottom = 0
@@ -60,7 +65,7 @@ class MainActivity : ComponentActivity() {
             addJavascriptInterface(Bridge(), "Native")
         }
         WebView.setWebContentsDebuggingEnabled(applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0)
-        val root = FrameLayout(this).apply { setBackgroundColor(Color.rgb(0xFD, 0xFD, 0xF8)); addView(web, MATCH_PARENT, MATCH_PARENT) }
+        root = FrameLayout(this).apply { setBackgroundColor(Color.rgb(0xFD, 0xFD, 0xF8)); addView(web, MATCH_PARENT, MATCH_PARENT) }
         setContentView(root)
 
         ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
@@ -70,18 +75,29 @@ class MainActivity : ComponentActivity() {
             top = (bars.top / d).roundToInt()
             bottom = if (keyboard > 0) 0 else (bars.bottom / d).roundToInt()
             v.setPadding(0, 0, 0, keyboard)
+            card?.inset(bars.top, if (keyboard > 0) 0 else bars.bottom)
+            this.bars = bars.top to bars.bottom
             web.evaluateJavascript("window.setInsets && setInsets($top, $bottom)", null)
             WindowInsetsCompat.CONSUMED
         }
         onBackPressedDispatcher.addCallback(this) {
+            card?.let { if (!it.back()) closeCard(); return@addCallback }
             web.evaluateJavascript("!!(window.goBack && goBack())") { handled -> if (handled != "true") moveTaskToBack(true) }
         }
         web.loadUrl("https://$HOST/assets/web/index.html")
     }
 
-    override fun onPause() { web.onPause(); super.onPause() }
-    override fun onResume() { super.onResume(); web.onResume() }
-    override fun onDestroy() { (web.parent as? FrameLayout)?.removeView(web); web.destroy(); super.onDestroy() }
+    private var bars = 0 to 0
+    private fun openCard(name: String) {
+        if (card != null) return
+        card = Card(this, name) { closeCard() }.also { it.inset(bars.first, bars.second); root.addView(it, MATCH_PARENT, MATCH_PARENT) }
+        web.onPause()
+    }
+    private fun closeCard() { card?.let { root.removeView(it); it.end() }; card = null; web.onResume() }
+
+    override fun onPause() { card?.pause(); web.onPause(); super.onPause() }
+    override fun onResume() { super.onResume(); if (card == null) web.onResume() else card?.resume() }
+    override fun onDestroy() { card?.let { root.removeView(it); it.end() }; card = null; (web.parent as? FrameLayout)?.removeView(web); web.destroy(); super.onDestroy() }
 
     /** What the page may ask of the phone. Called from the page's own thread. */
     inner class Bridge {
@@ -105,6 +121,9 @@ class MainActivity : ComponentActivity() {
 
         /** Reads recent activities and answers through window.gotRuns. May ask for access only when told to. */
         @JavascriptInterface fun runs(ask: Boolean) = runOnUiThread { runs.read(ask) }
+
+        /** Opens a workout's own page on darebee.com. */
+        @JavascriptInterface fun card(name: String) { if (Regex("[a-z0-9-]{1,90}").matches(name)) runOnUiThread { openCard(name) } }
 
         @JavascriptInterface fun top() = top
         @JavascriptInterface fun bottom() = bottom
