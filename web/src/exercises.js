@@ -86,6 +86,14 @@ const kneesUp = (() => {
   return [[0, a], [0.08, a], [0.27, up], [0.5, b], [0.58, b], [0.77, dn], [1, a]]
 })()
 
+/**
+ * A side plank on the left forearm, head to the lifter's left. The feet stay stacked and the elbow stays down; h is how high the hips are.
+ * All points are in the room; lean tips the body over to match.
+ */
+const sidePlank = (h = 0.37, more = {}) => {
+  const ax = -0.7, ay = 0.14, sy = 0.475, x = ax + Math.sqrt(0.86 ** 2 - (h - ay) ** 2), sx = x + Math.sqrt(0.43 ** 2 - (sy - h) ** 2)
+  return { hip: [x, h, 0], lean: Math.atan2(sx - x, sy - h) / R, hand: [0.57, 0.05, 0.25], elbow: [0.1, -1, -0.15], foot: [ax, 0.075, 0.015], footR: [ax + 0.01, 0.205, -0.015], knee: [0, 0, 1], kneeR: [0, 0, 1], toe: 0, thigh: null, shin: null, thighR: null, shinR: null, up: null, fore: null, upR: null, foreR: null, handR: [x + 0.03, h + 0.17, 0.06], elbowR: [0.1, 1, -0.5], ...more }
+}
 const E = (id, name, group, cats, weighted, station, gear, base, keys, extra = {}) => ({ id, name, group, cats, weighted, station, gear, base: { ...TALL, ...base }, keys, secs: 2.2, az: 40, el: 12, ...extra })
 /** Down to b and back to a, for moves given bone by bone. */
 const curlKeys = (a = 34, b = 146) => rep({ fore: dir(a, 3) }, { fore: dir(b, -3) }, 0.4)
@@ -189,6 +197,21 @@ export const EXERCISES = [
     return [[0, wide], [0.25, over(1)], [0.5, wide], [0.75, over(-1)], [1, wide]] })(), { az: 38, el: 26, secs: 1.6, reps: 30 }),
   E('candlestick', 'Candlesticks', 'core', 'sf', 0, 'mats', {}, { ...supine, sh: [0, 0.135, -0.43], hand: [0.27, 0.06, 0.06] }, [[0, legs(95)], [0.26, { pitch: -92, ...legs(170) }], [0.44, { pitch: -168, bend: 66, ...legs(181) }], [0.56, { pitch: -168, bend: 66, ...legs(181) }], [0.74, { pitch: -92, ...legs(170) }], [0.96, legs(95)], [1, legs(95)]], { az: 72, el: 10, secs: 3.4, reps: 12 }),
   E('plank', 'Plank', 'core', 'sf', 0, 'mats', {}, forearm, hold({}, board(0.342, -1.24)), { az: 66, el: 16, reps: 60, timed: true }),
+  E('sideplank', 'Side Plank', 'core', 'sf', 0, 'mats', {}, sidePlank(), hold({}, sidePlank(0.385)), { az: 14, el: 14, reps: 30, timed: true, swap: true, secs: 5 }),
+  E('sidehip', 'Side Plank Hip Raises', 'core', 'sf', 0, 'mats', {}, sidePlank(), rep(sidePlank(0.42), sidePlank(0.18)), { az: 14, el: 14, reps: 12, swap: true, secs: 4.8 }),
+  // The top arm reaches for the ceiling, then threads through under the chest while the hips stay up.
+  E('siderotate', 'Side Plank Rotation', 'core', 'sf', 0, 'mats', {}, sidePlank(), (() => {
+    const up = sidePlank(0.39, { handR: [0.5, 1.14, -0.04], elbowR: [1, 0, -0.3], twist: -6 }), out = sidePlank(0.4, { handR: [0.42, 0.55, 0.58], elbowR: [0.4, 0.6, 0.5], twist: 30, head: 6 }), under = sidePlank(0.41, { handR: [0.3, 0.17, -0.12], elbowR: [0.3, 0.3, 1], twist: 66, head: 14 })
+    return [[0, up], [0.26, out], [0.44, under], [0.54, under], [0.72, out], [0.95, up], [1, up]]
+  })(), { az: 20, el: 14, reps: 10, swap: true, secs: 6 }),
+  E('sideleg', 'Side Plank Leg Raises', 'core', 'sf', 0, 'mats', {}, sidePlank(), (() => {
+    const leg = (a) => { const p = [-Math.cos(a * R), Math.sin(a * R), 0]; return sidePlank(0.39, { thighR: p, shinR: p, ankle: 0 }) }
+    return rep(leg(-13), leg(27))
+  })(), { az: 14, el: 14, reps: 12, swap: true, secs: 4.4 }),
+  // Top elbow and top knee meet over the waist.
+  E('sidecrunch', 'Side Plank Crunch', 'core', 'sf', 0, 'mats', {}, sidePlank(), rep(
+    sidePlank(0.39, { upR: [0.25, 0.96, 0.05], foreR: [0.8, -0.58, -0.05], thighR: [-0.97, -0.22, 0], shinR: [-0.97, -0.22, 0], ankle: 5 }),
+    sidePlank(0.4, { upR: [-0.8, 0.12, 0.58], foreR: [0.78, 0.45, 0.42], thighR: [0.36, 0.42, 0.83], shinR: [-0.72, -0.52, 0.45], ankle: 15, twist: 10, head: 12 })), { az: 20, el: 14, reps: 12, swap: true, secs: 4.4 }),
   E('abwheel', 'Ab Wheel', 'core', 'sf', 0, 'mats', { wheel: true }, { foot: [0.1, 0.1, -0.66], toe: 85, knee: [0, -1, 0.6], elbow: [0.5, 0.2, -0.4], reach: 1 }, rep({ hip: [0, 0.5, -0.28], pitch: 74, head: 5, hand: [0.1, 0.12, 0.2] }, { hip: [0, 0.34, 0.06], pitch: 87, head: -10, hand: [0.1, 0.12, 0.93] }), { az: 72, reps: 12 }),
   E('bridge', 'Glute Bridge', 'legs', 'sf', 0, 'mats', {}, { ...supine, sh: [0, 0.135, -0.43], hand: [0.27, 0.06, 0.05], foot: [0.13, 0.09, 0.4], toe: 0 }, rep({}, { pitch: -131, bend: 22, head: 20 }), { az: 72, reps: 15 }),
   E('climbers', 'Mountain Climbers', 'cardio', 'sf', 0, 'mats', {}, plankTop, (() => { const back = plankTop.foot, a = { footR: [-0.09, 0.19, -0.5], toeR: 50, kneeR: [0, -0.4, 1] }, b = { foot: [0.09, 0.19, -0.5], toe: 50, knee: [0, -0.4, 1], footR: [-back[0], back[1], back[2]], toeR: 72, kneeR: [0, -1, 0.2] }; return [[0, a], [0.5, b], [1, a]] })(), { az: 62, el: 16, secs: 1, reps: 30 }),
@@ -231,6 +254,7 @@ const TRAINS = {
   pushups: 'chest|triceps,shoulders,abs', pushclose: 'triceps,chest|shoulders', pushdiamond: 'triceps|chest,shoulders', pushcommando: 'triceps,abs|chest,shoulders', pushwide: 'chest|shoulders,triceps', vups: 'abs|quads', hollow: 'abs,lower|glutes,quads', wiper: 'obliques,abs|', situps: 'abs|obliques,quads', kneein: 'abs|quads', twist: 'obliques,abs|quads', legraise: 'abs|quads,obliques', plank: 'abs|shoulders,obliques', abwheel: 'abs|lats,shoulders', bridge: 'glutes|hams,lower',
   curl21: 'biceps|forearms', curlone: 'biceps|forearms', cablefront: 'shoulders|chest', cablelat: 'shoulders|traps', punch: 'chest,shoulders|triceps,obliques,abs', cablekick: 'glutes|obliques', cableext: 'quads|abs',
   airsquat: 'quads,glutes|hams,abs', toetouch: 'abs|obliques',
+  sideplank: 'obliques|abs,glutes,shoulders', sidehip: 'obliques|glutes,abs,shoulders', siderotate: 'obliques|shoulders,lats,abs,glutes', sideleg: 'obliques,glutes|abs,shoulders', sidecrunch: 'obliques,abs|glutes,shoulders,quads',
   benchcrunch: 'abs|obliques,lats', benchsquat: 'quads,glutes|hams,abs', splitsquat: 'quads,glutes|hams,calves', jumpsquat: 'quads,glutes|hams,calves', lungejump: 'quads,glutes|hams,calves', butterfly: 'abs|obliques', flutter: 'abs|quads,obliques', scissor: 'abs|obliques,quads', candlestick: 'abs|obliques,quads',
   climbers: 'abs,quads|shoulders,obliques', burpees: 'quads,chest|shoulders,abs,calves', jumprope: 'calves|quads,shoulders,forearms', jacks: 'calves,shoulders|quads,glutes', highknees: 'quads,abs|calves,hams', situpladder: 'abs,obliques|quads', pullups: 'lats|biceps,rear,traps', chinups: 'lats,biceps|rear,traps', hangknee: 'abs|obliques,quads,forearms',
   calf: 'calves|', stepup: 'quads,glutes|hams,calves', stairrun: 'quads,calves|glutes', stairway: 'biceps|forearms', wallsit: 'quads|glutes,calves',
@@ -258,6 +282,7 @@ function otherSide(ex) {
       for (const f of ['hand', 'elbow', 'foot', 'knee', 'up', 'fore', 'thigh', 'shin']) if (p[f] !== undefined || p[f + 'R'] !== undefined) { o[f] = p[f + 'R'] === undefined ? p[f] : m(p[f + 'R']); o[f + 'R'] = m(p[f]) }
       o.toe = p.toeR ?? p.toe ?? 0; o.toeR = p.toe ?? 0
       if (p.hip) o.hip = m(p.hip)
+      if (p.lean) o.lean = -p.lean
       return o
     }
     flipped.set(ex, { base: {}, keys: ex.keys.map(([t, k]) => [t, flip(k)]) })

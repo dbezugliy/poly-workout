@@ -1,5 +1,5 @@
 // What can be changed about a lifter.
-export const HAIR = ['Bald', 'Spiky', 'Buzz', 'Mohawk', 'Ponytail', 'Long', 'Big curls', 'Flow']
+export const HAIR = ['Bald', 'Spiky', 'Buzz', 'Mohawk', 'Ponytail', 'Long', 'Big curls', 'Flow', 'Short curls', 'Wavy', 'Bob', 'Curtains', 'Side part', 'Undercut', 'Messy fringe', 'Mullet', 'Top bun', 'Space buns', 'Braids', 'Locs']
 export const TOPS = ['Tee', 'Tank', 'Long sleeve'], BOTTOMS = ['Shorts', 'Pants']
 export const SHAPES = ['Oval', 'Round', 'Square', 'Long', 'Heart', 'Chiseled']
 export const EYES = ['None', 'Classic', 'Wide', 'Sleepy', 'Fierce', 'Dots', 'Happy']

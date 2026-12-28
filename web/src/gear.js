@@ -7,7 +7,7 @@ const mat = (c) => (cache[c] ??= new THREE.MeshLambertMaterial({ color: c, flatS
 const box = (w, h, d, c) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(c)); m.castShadow = true; return m }
 const cyl = (r, h, c, n = 8, r2 = r) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r2, r, h, n), mat(c)); m.castShadow = true; return m }
 const at = (m, x, y, z, rx = 0, ry = 0, rz = 0) => { m.position.set(x, y, z); m.rotation.set(rx, ry, rz); return m }
-const group = (...m) => { const g = new THREE.Group(); g.add(...m); return g }
+const group = (...m) => { const g = new THREE.Group(); if (m.length) g.add(...m); return g }
 
 const PAD = '#23252f', STEEL = '#c9d0d8', FRAME = '#383c4a', PLATE = '#9aa3a6', RED = '#f4431f'
 

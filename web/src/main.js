@@ -136,7 +136,7 @@ const screens = {
 
 // ---------------------------------------------------------------- character creator
 const PARTS = [['head', 'Head'], ['face', 'Face'], ['hair', 'Hair'], ['top', 'Top'], ['bottom', 'Legs'], ['body', 'Body']]
-const styles = (name, f, list) => `<label>${name}</label><div class="chips">${list.map((t, i) => `<button class="${form.char[f] === i ? 'on' : ''}" data-do="style:${f}:${i}">${t}</button>`).join('')}</div>`
+const styles = (name, f, list) => `<label>${name}</label><div class="chips ${list.length > 9 ? 'two' : ''}">${list.map((t, i) => `<button class="${form.char[f] === i ? 'on' : ''}" data-do="style:${f}:${i}">${t}</button>`).join('')}</div>`
 const slider = (name, f, max) => `<label class="size">${name}<input type="range" min="-1" max="${max}" step="0.1" value="${form.char[f]}" data-in="size:${f}"></label>`
 const HUES = `linear-gradient(90deg,${Array.from({ length: 13 }, (_, i) => fromHsl((i / 12) % 1, 0.85, 0.52)).join(',')})`
 const shades = (t) => `linear-gradient(90deg,${[0.08, 0.3, 0.5, 0.7, 0.94].map((l) => fromHsl(t.h, t.s, l)).join(',')})`

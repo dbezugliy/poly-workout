@@ -1,6 +1,6 @@
 // The low poly lifter. Limbs and torso are tubes of rings that are rebuilt every pose, so joints never gap.
 import * as THREE from 'three'
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { hair, OVER_EARS } from './hair.js'
 
 import { GRAY } from './rig-look.js'
 import { STAND } from './pose.js'
@@ -181,82 +181,9 @@ function buildHead(look) {
   const skull = new THREE.Mesh(patch(-PI, PI, -PI / 2, PI / 2, 10, 8, 1, shape), new THREE.MeshLambertMaterial({ color: look.skin, emissive: look.skin, emissiveIntensity: 0.16, flatShading: true, side: THREE.DoubleSide }))
   const face = new THREE.Mesh(patch(-1.05, 1.05, -0.78, 0.55, 8, 6, 1.02, shape), new THREE.MeshBasicMaterial({ map: faceTexture(look), transparent: true, alphaTest: 0.2, side: THREE.DoubleSide }))
   head.add(skull, face); head.userData = { face, shape }
-  for (const s of [-1, 1]) { const ear = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.055, 0.04), skull.material); ear.position.set(s * 0.148 * shape.w, -0.01, 0); head.add(ear) }
+  if (!OVER_EARS.includes(look.style)) for (const s of [-1, 1]) { const ear = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.055, 0.04), skull.material); ear.position.set(s * 0.148 * shape.w, -0.01, 0); head.add(ear) }
 
-  // ---- hair: pieces are collected, then joined into one mesh
-  const bits = []
-  const piece = (g, m) => { g = g.index ? g.toNonIndexed() : g; g.deleteAttribute('uv'); if (m) g.applyMatrix4(m); bits.push(g) }
-  /** A tapering strand from a to b. */
-  const strand = (a, b, r0, r1 = 0.004, flatten = 0.6) => {
-    const d = V().subVectors(b, a), len = d.length(), g = new THREE.CylinderGeometry(r1, r0, len, 5, 1); g.scale(1, 1, flatten); g.translate(0, len / 2, 0)
-    const y = d.normalize(), mid = V().addVectors(a, b).normalize(), x = V().crossVectors(y, mid).normalize(), z = V().crossVectors(x, y)
-    piece(g, new THREE.Matrix4().makeBasis(x, y, z).setPosition(a))
-  }
-  const lock = (t, p, len, rad, droop, out = 0.9) => {
-    const a = on(t, p, out), d = on(t, p).normalize().add(V(0, droop, 0)).normalize()
-    strand(a, V().copy(a).addScaledVector(d, len), rad, 0.001, 1)
-  }
-  const cap = (p0, r, side = 0.75, front = 0.42) => { piece(patch(side, 2 * PI - side, p0, PI / 2, 9, 4, r, shape)); piece(patch(-side - 0.05, side + 0.05, front, PI / 2, 6, 3, r, shape)) }
-  const blob = (r, x, y, z, sx = 1, sy = 1, sz = 1, rx = 0, ry = 0) => piece(new THREE.IcosahedronGeometry(r, 0), new THREE.Matrix4().compose(V(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, 0)), V(sx, sy, sz)))
-  /** Hair hanging from the crown, all the way round the back, with uneven ends. */
-  const curtain = (t0, t1, n, len, flare, tuck = 0) => {
-    const rows = 5, grid = []
-    for (let j = 0; j <= rows; j++) for (let i = 0; i <= n; i++) {
-      const t = t0 + ((t1 - t0) * i) / n, k = j / rows, fold = i % 2 ? 1.035 : 0.985
-      if (!j) { grid.push(on(t, 0.45, 1.12)); continue }
-      const q = V(Math.sin(t) * 0.148 * shape.w, 0, Math.cos(t) * 0.148).multiplyScalar(1.13 * fold * (1 + flare * Math.sin(k * PI * 0.62) - tuck * k * k))
-      q.y = 0.045 - k * (len + (j === rows ? (i % 2 ? 0.035 : -0.012) + (i % 3) * 0.012 : 0))
-      grid.push(q)
-    }
-    const pos = [], w = n + 1
-    for (let j = 0; j < rows; j++) for (let i = 0; i < n; i++) for (const [a, b] of [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]) pos.push(...grid[(j + b) * w + i + a].toArray())
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); piece(g)
-  }
-  ;[() => {}, () => {
-    cap(-0.45, 1.12)
-    for (let i = 0; i < 9; i++) lock(1 + (i / 8) * (2 * PI - 2), 0.05 + (i % 2) * 0.25, 0.17, 0.065, -0.7)
-    for (let i = 0; i < 7; i++) lock(i * 0.9, 0.95, 0.17, 0.07, 0.15)
-    for (const t of [-0.75, -0.35, 0.1, 0.5]) lock(t, 0.62, 0.15, 0.05, -1.5, 1.05)
-  }, () => cap(-0.1, 1.05), () => {
-    for (let i = 0; i < 9; i++) { const a = -0.75 + i * 0.27; blob(0.05, 0, Math.cos(a) * 0.19, 0.02 - Math.sin(a) * 0.17, 0.55, 1.7, 1, -a) }
-  }, () => {
-    // Pulled back to a tie on the skull, with the tail falling from it.
-    cap(-0.5, 1.09, 1.25, 0.5)
-    for (const t of [-0.75, -0.4, 0, 0.4, 0.75]) strand(on(t, 0.5, 1.04), V(t * 0.05, 0.17, -0.08), 0.045, 0.02)
-    for (const s of [-1, 1]) strand(on(s * 1.25, 0.05, 1.06), V(s * 0.02, 0.085, -0.17), 0.05, 0.02)
-    ;[[0.075, -0.2, 0.05], [0.035, -0.245, 0.062], [-0.035, -0.265, 0.062], [-0.105, -0.262, 0.056], [-0.17, -0.245, 0.046], [-0.225, -0.225, 0.032]].forEach(([y, z, r], i) => blob(r, 0, y, z, 0.95, 1.25, 0.85, 0.15, i))
-  }, () => {
-    cap(-0.2, 1.1)
-    curtain(1.02, 2 * PI - 1.02, 14, 0.33, 0.1)
-    // a centre part, sweeping down each side of the face
-    for (const s of [-1, 1]) for (let i = 0; i < 3; i++) strand(on(s * (0.06 + i * 0.12), 0.95 - i * 0.1, 1.1), on(s * (0.95 + i * 0.1), 0.02 - i * 0.12, 1.16), 0.045, 0.02, 0.5)
-    for (const s of [-1, 1]) strand(on(s * 0.98, 0.1, 1.14), V(s * 0.128, -0.24, 0.07), 0.034, 0.006)
-  }, () => {
-    // Big loose curls: parted in the middle, widest at the ears, down to the jaw.
-    cap(-0.5, 1.12)
-    let i = 0
-    for (const [p, n, out, r] of [[1.35, 4, 1.2, 0.055], [0.98, 9, 1.24, 0.058], [0.58, 13, 1.3, 0.06], [0.16, 14, 1.42, 0.064], [-0.25, 14, 1.5, 0.062], [-0.62, 13, 1.46, 0.055]]) for (let k = 0; k < n; k++) {
-      const t = -PI + ((k + (i % 2) * 0.5) / n) * 2 * PI, a = Math.abs(t); i++
-      if ((p < 0.5 && a < 0.92) || (p < 0.9 && a < 0.34) || (p < -0.5 && a < 1.15)) continue
-      const q = V(Math.sin(t) * Math.cos(p) * 0.15 * shape.w, Math.sin(p) * 0.165, Math.cos(t) * Math.cos(p) * 0.14).multiplyScalar(out * (1 + ((i * 7) % 5) * 0.018))
-      blob(r * (0.88 + ((i * 3) % 4) * 0.08), q.x, q.y, q.z, 1, 1, 1, i, i * 2)
-    }
-    for (const s of [-1, 1]) { blob(0.045, s * 0.075, 0.125, 0.125, 1.2, 0.9, 0.8, 1, s); blob(0.042, s * 0.118, 0.085, 0.118, 1, 1.1, 0.8, 2, s) }
-  }, () => {
-    // Medium length, pushed back off the forehead and down to the nape, with a few strands falling loose.
-    cap(-0.4, 1.09, 1.3, 0.6)
-    const back = [[-0.95, 0.34], [-0.7, 0.5], [-0.46, 0.58], [-0.22, 0.6], [0.04, 0.57], [0.3, 0.58], [0.56, 0.54], [0.8, 0.44], [1.0, 0.32]]
-    back.forEach(([t, p], i) => {
-      const up = (i % 2) * 0.012 - t * t * 0.045
-      const path = [on(t, p, 1.03), V(t * 0.115, 0.183 + up, 0.075), V(t * 0.125, 0.2 + up, 0.0), V(t * 0.13, 0.165 + up, -0.07), V(t * 0.12, 0.07, -0.135)]
-      path.slice(1).forEach((q, k) => strand(path[k], q, [0.026, 0.033, 0.035, 0.032][k], [0.033, 0.035, 0.032, 0.018][k], 0.7))
-    })
-    for (const s of [-1, 1]) for (let i = 0; i < 3; i++) strand(on(s * (1.12 + i * 0.1), 0.42 - i * 0.14, 1.07), on(s * (2.1 + i * 0.12), 0.0 - i * 0.12, 1.15), 0.036, 0.02)
-    curtain(1.72, 2 * PI - 1.72, 9, 0.2, 0.08, 0.16)
-    strand(on(-0.55, 0.52, 1.06), on(-0.74, -0.02, 1.13), 0.017, 0.003); strand(on(-0.66, 0.48, 1.06), on(-0.9, 0.02, 1.14), 0.02, 0.003); strand(on(-0.45, 0.54, 1.06), on(-0.62, 0.16, 1.12), 0.012, 0.002)
-  }][look.style ?? 0]?.()
-  if (bits.length) head.add(new THREE.Mesh(mergeGeometries(bits.map((g) => { const c = new THREE.BufferGeometry(); c.setAttribute('position', g.attributes.position); c.computeVertexNormals(); return c })), new THREE.MeshLambertMaterial({ color: look.hair, flatShading: true, side: THREE.DoubleSide })))
-  if (look.style === 4) { const tie = new THREE.Mesh(new THREE.TorusGeometry(0.032, 0.014, 5, 8), solid(look.accent)); tie.position.set(0, 0.08, -0.178); tie.rotation.x = -0.5; head.add(tie) }
+  for (const m of hair(look, shape, on, patch)) head.add(m)
 
   if (look.glasses) {
     const m = solid(look.glassesColor), w = shape.w, add = (g, x, y, z, ry = 0) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.rotation.y = ry; head.add(o); return o }
@@ -310,6 +237,13 @@ export function poseAt(base, keys, t) {
   if (A.sh && B.sh) o.sh = A.sh.map((v, n) => v + (B.sh[n] - v) * k)
   // Nothing sinks through the floor when a move overshoots.
   if (!o.roll) for (const f of ['hand', 'handR', 'foot', 'footR']) o[f][1] = Math.max(o[f][1], Math.min(A[f][1], B[f][1]))
+  if (A.lean || B.lean) {
+    // Lying on one side: everything above was given in the room, so turn it into the tilted body's own directions.
+    const a = -((A.lean ?? 0) + ((B.lean ?? 0) - (A.lean ?? 0)) * k) * Math.PI / 180, q = new THREE.Quaternion().setFromAxisAngle(V(0, 0, 1), a), back = q.clone().invert(), hip = V(...o.hip)
+    for (const f of ['hand', 'handR', 'foot', 'footR']) o[f] = V(...o[f]).sub(hip).applyQuaternion(back).toArray()
+    for (const f of ['elbow', 'elbowR', 'knee', 'kneeR', ...DIRS, ...DIRS.map((d) => d + 'R')]) if (o[f]) o[f] = V(...o[f]).applyQuaternion(back).toArray()
+    o.hip = [0, 0, 0]; o.tip = { q, at: hip }
+  }
   return o
 }
 

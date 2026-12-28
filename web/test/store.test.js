@@ -235,9 +235,9 @@ test('the flare keeps both legs long, off the floor, and always one hand down', 
   all.forEach((f, i) => f.forEach((x, k) => assert.ok(x.distanceTo(all[(i + 1) % N][k]) < 0.3, `foot jumps at ${i}`)))
 })
 test('a character from another phone is checked', async () => {
-  const { safeLook, GRAY } = await import('../src/rig-look.js'), B = await import('../src/buddy.js')
+  const { safeLook, GRAY, HAIR } = await import('../src/rig-look.js'), B = await import('../src/buddy.js')
   const l = safeLook({ hair: 'red;x', skin: '#aabbcc', chest: 99, style: 50, eyes: 'x', extra: 1 })
-  assert.equal(l.hair, GRAY.hair); assert.equal(l.skin, '#aabbcc'); assert.equal(l.chest, 2.5); assert.equal(l.style, 7); assert.equal(l.eyes, 0); assert.equal(l.extra, undefined)
+  assert.equal(l.hair, GRAY.hair); assert.equal(l.skin, '#aabbcc'); assert.equal(l.chest, 2.5); assert.equal(l.style, HAIR.length - 1); assert.equal(l.eyes, 0); assert.equal(l.extra, undefined)
   assert.deepEqual(safeLook(null), GRAY)
   assert.equal(B.readMessage({ k: 'hi', id: 'x', name: 'Sam', t: 1 }).look, undefined)
 })
@@ -288,4 +288,14 @@ test('files from before the gallery get an empty one, and a paused workout gets 
   const p = S.newProfile('A'); p.draft = S.newDraft(); delete p.seen; delete p.draft.luck
   const q = S.clean({ v: 3, active: p.id, profiles: [p] }).profiles[0]
   assert.deepEqual(q.seen, {}); assert.ok(q.draft.luck >= 0 && q.draft.luck < 1)
+})
+test('every hairstyle builds, on every face shape', async () => {
+  const { HAIR, SHAPES } = await import('../src/rig-look.js'), seen = new Set()
+  for (let style = 0; style < HAIR.length; style++) for (let shape = 0; shape < SHAPES.length; shape++) {
+    const rig = new Rig({ ...GRAY, style, shape }); let n = 0
+    rig.head.traverse((o) => { const p = o.geometry?.attributes.position; if (!p) return; n += p.count; for (const v of p.array) assert.ok(Number.isFinite(v), `${HAIR[style]} on ${SHAPES[shape]}`) })
+    assert.ok(n < 30000, `${HAIR[style]} is too heavy: ${n}`)
+    if (!shape) seen.add(n)
+  }
+  assert.equal(new Set(HAIR).size, HAIR.length); assert.ok(seen.size > HAIR.length - 3)
 })
