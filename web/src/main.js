@@ -233,8 +233,10 @@ const colorFor = { home: '#18a0ff', weights: '#f4431f', calendar: '#1fb8a6', cre
 const go = (next) => { wipe(colorFor[next], () => show(next), from) }
 /** Redraw without replaying the entrance, keeping the scroll position. */
 function refresh() {
-  const y = $('.scroll', ui)?.scrollTop
+  const y = $('.scroll', ui)?.scrollTop, title = $('h1', ui)?.textContent
   paint()
+  // The title only drops in when it names something new.
+  const h1 = $('h1', ui); if (h1 && h1.textContent === title) h1.style.animation = 'none'
   ui.querySelectorAll('.stagger, .in').forEach((e) => e.classList.remove('stagger', 'in'))
   if (y) $('.scroll', ui).scrollTop = y
   layLive()
