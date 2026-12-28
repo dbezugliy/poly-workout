@@ -3,9 +3,10 @@ import '@fontsource/chakra-petch/latin-600.css'
 import './style.css'
 import * as S from './store.js'
 import { EXERCISES, BY_ID, GROUPS, SECTIONS, MUSCLES, muscles, typesOf } from './exercises.js'
-import { GRAY, HAIR, TOPS, BOTTOMS, SIZES } from './rig-look.js'
+import { GRAY, HAIR, TOPS, BOTTOMS, SIZES, SHAPES, EYES, MOUTHS, GLASSES, toHsl, fromHsl, skinAt, skinPos } from './rig-look.js'
+import { Link, newCode, cleanCode, showCode } from './buddy.js'
 import { Stage } from './stage.js'
-import { mountTickets, tickTickets, setTicketLook } from './tickets.js'
+import { mountTickets, tickTickets, setTicketLook, dropBig } from './tickets.js'
 import { wipe, burst, thump, buzz } from './motion.js'
 
 const $ = (s, r = document) => r.querySelector(s)
@@ -25,20 +26,22 @@ const icon = {
   calendar: '<svg viewBox="0 0 24 24"><path d="M2 5l4-1V1h3v3h6V1h3v3l4 1v4H2zM2 11h20l-1 12H3zM7 14l3 5 7-6-7 9z" fill-rule="evenodd"/></svg>',
   crew: '<svg viewBox="0 0 24 24"><path d="M8 2l5 3-1 6-4 2-4-2-1-6zM1 22l2-7 5-1 5 1 2 7zM17 5l4 2-1 5-3 1-2-1 1-5zM16 14l5 1 2 7h-6z"/></svg>',
   star: '<svg viewBox="0 0 24 24"><path d="M12 1l3.2 7.2 7.8.8-5.800 5.300 1.600 7.700L12 18l-6.800 4 1.600-7.700L1 9l7.800-.8z"/></svg>',
-  turn: '<svg viewBox="0 0 24 24"><path d="M3 9l6-6v4h6l6 5-3 3-4-4H9v4zM21 16l-6 6v-4H9l-4-4 2-2 3 2h5v-4z"/></svg>',
+  buddy: '<svg viewBox="0 0 24 24"><path d="M7 2l4 2 0 5-4 2-4-2 0-5zM17 2l4 2 0 5-4 2-4-2 0-5zM1 22l1-7 5-2 5 3 5-3 5 2 1 7z"/></svg>',
+  run: '<svg viewBox="0 0 24 24"><path d="M14 1l4 2-1 4-4 0-1-4zM6 8l6-2 4 3 4 1-1 3-5-1-1 3 4 3-1 6h-3l0-5-5-3-3 5-6 1 0-3 4-1 4-8-2 0-3 3-2-2z"/></svg>',
   tick: '<svg viewBox="0 0 24 24"><path d="M2 13l4-4 4 4L19 3l3 4-12 14z"/></svg>',
   back: '<svg width="22" height="22" viewBox="0 0 24 24"><path d="M15 2l5 4-7 6 7 6-5 4L3 12z"/></svg>',
 }
 
 const stage = new Stage($('#stage'))
-let view = 'home', stageOn = true, filter = 'all', wfilter = 'all', query = '', wquery = '', setup = null, form = null, part = 'skin', month = null, day = null, sheet = null, pad = null
+let view = 'home', stageOn = true, filter = 'all', wfilter = 'all', query = '', wquery = '', setup = null, form = null, part = 'head', month = null, day = null, sheet = null, pad = null
 
 // ---------------------------------------------------------------- screens
 const screens = {
   home() {
     const p = me(), days = S.byDay(p), now = new Date(), d = p.draft
     const week = Array.from({ length: 7 }, (_, i) => { const x = new Date(now.getFullYear(), now.getMonth(), now.getDate() - now.getDay() + i, 12); return `<div class="${days[S.dayKey(x)] ? 'hit' : ''} ${i === now.getDay() ? 'today' : ''}">${'SMTWTFS'[i]}</div>` }).join('')
-    return `<div class="screen in"><button class="who mid" data-do="go:crew">${gem(p.char)}${esc(p.name)}</button><div class="space"></div>
+    return `<div class="screen in"><div class="top"><span></span><button class="who mid" data-do="go:crew">${gem(p.char)}${esc(p.name)}</button>${buddyButton()}</div><div class="space"></div>
+      <div id="bud">${buddyStrip()}</div>
       <div class="week" aria-label="This week">${week}</div>
       ${d ? `<button class="btn big sun wide" data-do="resume"><span class="bob">Resume workout</span></button><button class="btn small ink wide" style="margin-top:8px" data-do="ask-discard">Discard it</button>`
         : `<button class="btn big wide" data-do="start"><span class="bob">Start new workout</span></button>`}</div>`
@@ -46,7 +49,8 @@ const screens = {
   pick() {
     const d = me().draft, sec = secName(d.section)
     const n = d.picks.length
-    return `<div class="screen solid full"><div class="row"><button class="btn back paper" data-do="go:home" aria-label="Back">${icon.back}</button><div class="grow"><h2 class="title">${sec.name}</h2><p class="sub">${sec.hint}</p></div>${d.items.length ? '<button class="btn small ink" data-do="review">Wrap up</button>' : ''}</div>
+    return `<div class="screen solid full"><div class="row"><button class="btn back paper" data-do="go:home" aria-label="Back">${icon.back}</button><div class="grow"><h2 class="title">${sec.name}</h2><p class="sub" id="hint">${pickHint(sec)}</p></div>${d.items.length ? '<button class="btn small ink" data-do="review">Wrap up</button>' : ''}${buddyButton()}</div>
+      <div id="bud">${buddyStrip()}</div>
       <div class="sections">${SECTIONS.map((s) => `<button class="${s.id === d.section ? 'on' : ''} ${d.done.includes(s.id) ? 'done' : ''}" data-do="section:${s.id}">${s.name}</button>`).join('')}</div>
       <input class="find" type="search" data-in="q" autocomplete="off" placeholder="Search workouts" aria-label="Search workouts" value="${esc(query)}">
       ${chips('filter', filter, 'For you')}
@@ -62,6 +66,7 @@ const screens = {
   live() {
     const L = me().draft.live, k = L.list[L.i], ex = BY_ID[k.ex], w = S.isWeighted(k.ex), last = S.lastTime(me(), k.ex), unit = ex.timed ? 'sec' : 'reps'
     return `<div class="screen hud full" style="padding-bottom:calc(var(--bottom) + 14px)"><div class="row"><span class="plate">${secName(L.section).name}</span><span class="plate num" id="clock">0:00</span></div>
+      <div id="bud">${buddyStrip()}</div>
       <h1>${ex.name}</h1>${L.list.length > 1 ? `<div class="combo">${L.list.map((x, i) => `<button class="${i === L.i ? 'on' : ''} ${x.sets.every((q) => q.done) ? 'done' : ''}" data-do="show:${i}">${BY_ID[x.ex].name}</button>`).join('')}</div>` : ''}
       <div class="space"></div>
       <p class="plate last">${last ? `Last time, ${shortDate(last.t)}` : 'First time doing this one'}</p>
@@ -82,12 +87,12 @@ const screens = {
     month ??= [now.getFullYear(), now.getMonth()]
     day ??= S.dayKey(now)
     const [y, m] = month, cells = S.monthCells(y, m), hits = cells.filter((c) => c && days[c]).length
-    const top = (list) => { const n = {}; list.flatMap((s) => s.items).forEach((k) => { const q = BY_ID[k.ex]?.group; if (q) n[q] = (n[q] ?? 0) + 1 }); return GROUPS[Object.entries(n).sort((a, b) => b[1] - a[1])[0]?.[0]]?.color ?? '#f4431f' }
+    const top = (list) => { const n = {}; list.flatMap((s) => s.items).forEach((k) => { const q = BY_ID[k.ex]?.group; if (q) n[q] = (n[q] ?? 0) + 1 }); return GROUPS[Object.entries(n).sort((a, b) => b[1] - a[1])[0]?.[0]]?.color ?? GROUPS.cardio.color }
     return `<div class="screen solid"><h2 class="title" style="margin-bottom:12px">Calendar</h2><div class="scroll stagger" style="padding-top:0">
       <div class="stats"><div><span class="num">${hits}</span>this month</div><div><span class="num">${Object.keys(days).length}</span>days total</div><div><span class="num">${weekRun(days)}</span>weeks in a row</div></div>
       <div class="card" style="--n:1"><div class="row" style="margin-bottom:10px"><button class="btn back sky" data-do="month:-1" aria-label="Previous month">${icon.back}</button><h3 class="grow" style="text-align:center">${new Date(y, m, 1).toLocaleString('en-US', { month: 'long' })}<br><small>${y}</small></h3><button class="btn back sky" data-do="month:1" aria-label="Next month"><span style="transform:scaleX(-1)">${icon.back}</span></button></div>
         <div class="cal">${[...'SMTWTFS'].map((x) => `<b>${x}</b>`).join('')}${cells.map((c, i) => (c ? `<button class="day ${days[c] ? 'hit' : ''} ${c === S.dayKey(now) ? 'today' : ''} ${c === day ? 'sel' : ''}" style="--n:${i};${days[c] ? `--g:${top(days[c])}` : ''}" data-do="day:${c}">${+c.slice(8)}</button>` : '<span></span>')).join('')}</div></div>
-      <div id="day" style="--n:2">${dayCards(days)}</div></div></div>`
+      <div id="day" style="--n:2">${dayCards(days)}</div><div id="strava" style="--n:3">${stravaCard()}</div></div></div>`
   },
   weights() {
     return `<div class="screen solid"><h2 class="title" style="margin-bottom:10px">Weights</h2>
@@ -115,26 +120,34 @@ const screens = {
 }
 
 // ---------------------------------------------------------------- character creator
-const PARTS = [['skin', 'Face'], ['hair', 'Hair'], ['top', 'Top'], ['bottom', 'Legs'], ['body', 'Body']]
-const COLORS = {
-  skin: ['#fbe0cb', '#f0c49c', '#dda877', '#c98a5e', '#a56a43', '#7d5138', '#54362a', '#b9bec7'],
-  hair: ['#23181c', '#4a2f22', '#8a5a34', '#d9a441', '#e8622c', '#c9ccd4', '#3f5bd6', '#ec4b8f'],
-  cloth: ['#f2f0e6', '#2b2d3a', '#f4431f', '#ff8a1f', '#ffc62b', '#3f9b3a', '#1fb8a6', '#18a0ff', '#3a3fa8', '#8b5cf0', '#ec4b8f', '#a3a9b4'],
-}
-const swatches = (name, f, list) => `<label>${name}</label><div class="swatches">${list.map((c) => `<button class="${form.char[f] === c ? 'on' : ''}" style="--c:${c}" data-do="tint:${f}:${c}" aria-label="${name} ${c}" aria-pressed="${form.char[f] === c}"></button>`).join('')}</div>`
+const PARTS = [['head', 'Head'], ['face', 'Face'], ['hair', 'Hair'], ['top', 'Top'], ['bottom', 'Legs'], ['body', 'Body']]
 const styles = (name, f, list) => `<label>${name}</label><div class="chips">${list.map((t, i) => `<button class="${form.char[f] === i ? 'on' : ''}" data-do="style:${f}:${i}">${t}</button>`).join('')}</div>`
-const slider = (name, f) => `<label class="size">${name}<input type="range" min="-1" max="1" step="0.1" value="${form.char[f]}" data-in="size:${f}"></label>`
+const slider = (name, f, max) => `<label class="size">${name}<input type="range" min="-1" max="${max}" step="0.1" value="${form.char[f]}" data-in="size:${f}"></label>`
+const HUES = `linear-gradient(90deg,${Array.from({ length: 13 }, (_, i) => fromHsl((i / 12) % 1, 0.85, 0.52)).join(',')})`
+const shades = (t) => `linear-gradient(90deg,${[0.08, 0.3, 0.5, 0.7, 0.94].map((l) => fromHsl(t.h, t.s, l)).join(',')})`
+// Remembers hue while a color is dragged through gray, white or black.
+const tone = (f) => { const [h, sat, l] = toHsl(form.char[f]), t = form.tones[f]; return t && t.hex === form.char[f] ? t : (form.tones[f] = { h, s: sat, l, hex: form.char[f] }) }
+/** A few everyday colors, then one slider for any color and one for how light it is. */
+const paint2 = (name, f, quick) => { const t = tone(f); return `<label>${name}</label><div class="mix" data-mix="${f}"><div class="swatches">${quick.map((c) => `<button class="${form.char[f] === c ? 'on' : ''}" style="--c:${c}" data-do="tint:${f}:${c}" aria-label="${name} ${c}"></button>`).join('')}</div><input type="range" class="hue" style="--track:${HUES};--c:${form.char[f]}" min="0" max="0.999" step="0.001" value="${t.h}" data-in="hue:${f}" aria-label="${name}, color"><input type="range" class="hue shade" style="--track:${shades(t)};--c:${form.char[f]}" min="0.06" max="0.95" step="0.005" value="${t.l}" data-in="shade:${f}" aria-label="${name}, light or dark"></div>` }
+const PLAIN = ['#1f2029', '#8b919c', '#f2f0e6'], NATURAL = ['#1d1719', '#3d2a22', '#6b4630', '#9c6f45', '#dcb565', '#c9ccd4']
 const makerPart = () => ({
-  skin: () => swatches('Skin', 'skin', COLORS.skin) + slider('Chin', 'chin'),
-  hair: () => styles('Hairstyle', 'style', HAIR) + swatches('Hair color', 'hair', COLORS.hair),
-  top: () => styles('Top', 'topStyle', TOPS) + swatches('Top color', 'top', COLORS.cloth) + swatches('Trim', 'accent', COLORS.cloth),
-  bottom: () => styles('Bottoms', 'bottomStyle', BOTTOMS) + swatches('Bottoms color', 'bottom', COLORS.cloth) + swatches('Shoes', 'shoe', COLORS.cloth),
-  body: () => `<div class="sizes">${Object.entries(SIZES).map(([k, t]) => slider(t, k)).join('')}</div>`,
+  head: () => `<label>Skin<input type="range" class="hue" style="--track:linear-gradient(90deg,${[0, 0.2, 0.4, 0.6, 0.8, 1].map(skinAt).join(',')});--c:${form.char.skin}" min="0" max="1" step="0.01" value="${skinPos(form.char.skin)}" data-in="skin"></label>` + styles('Face shape', 'shape', SHAPES) + styles('Glasses', 'glasses', GLASSES) + (form.char.glasses ? paint2('Frame color', 'glassesColor', PLAIN) : ''),
+  face: () => styles('Eyes', 'eyes', EYES) + (form.char.eyes ? paint2('Eye color', 'eyeColor', ['#2a1d18', '#5a4636', '#8a6a3c']) : '') + styles('Mouth', 'mouth', MOUTHS) + styles('Blush', 'blush', ['Off', 'On']),
+  hair: () => styles('Hairstyle', 'style', HAIR) + paint2('Hair color', 'hair', NATURAL),
+  top: () => styles('Top', 'topStyle', TOPS) + paint2('Top color', 'top', PLAIN) + paint2('Trim', 'accent', PLAIN),
+  bottom: () => styles('Bottoms', 'bottomStyle', BOTTOMS) + paint2('Bottoms color', 'bottom', PLAIN) + paint2('Shoes', 'shoe', PLAIN),
+  body: () => `<div class="sizes">${Object.entries(SIZES).map(([k, [t, max]]) => slider(t, k, max)).join('')}</div>`,
 })[part]()
+/** Follows a color slider without redrawing it under the finger. */
+function mixed(f) {
+  const box = $(`[data-mix="${f}"]`), t = form.tones[f]; if (!box) return
+  box.querySelectorAll('.hue').forEach((x) => x.style.setProperty('--c', t.hex)); $('.shade', box).style.setProperty('--track', shades(t)); $('.shade', box).value = t.l
+  box.querySelectorAll('.swatches button').forEach((b) => b.classList.remove('on')); relook()
+}
 let lookDue = false
 /** Rebuilds the model at most once a frame, so sliders stay smooth. */
 function relook() { if (lookDue) return; lookDue = true; requestAnimationFrame(() => { lookDue = false; if (form) stage.setLook(form.char) }) }
-const aim = () => stage.look(part === 'skin' || part === 'hair' ? 'face' : 'body')
+const aim = () => stage.look(part === 'head' || part === 'face' || part === 'hair' ? 'face' : 'body')
 
 // ---------------------------------------------------------------- pieces
 const chips = (act, on, all) => `<div class="chips slide">${[['all', all], ...Object.entries(GROUPS).map(([k, v]) => [k, v.name])].map(([k, t]) => `<button class="${on === k ? 'on' : ''}" data-do="${act}:${k}">${t}</button>`).join('')}</div>`
@@ -142,13 +155,13 @@ const shortDate = (t) => new Date(t).toLocaleDateString('en-US', { month: 'short
 /** A picture you can swipe over to see the muscles. */
 function flip(id) {
   const [main, help] = muscles(id), names = (l) => l.map((m) => MUSCLES[m]).join(', ')
-  return `<div class="flip"><div class="face"><canvas data-ex="${id}"></canvas></div><div class="face rear"><canvas data-ex="m:${id}"></canvas><p><b>${names(main)}</b>${help.length ? ` <span>${names(help)}</span>` : ''}</p></div></div>`
+  return `<div class="flip" data-id="${id}"><div class="face"><canvas data-ex="${id}"></canvas></div><div class="face rear"><canvas data-ex="m:${id}"></canvas><p><b>${names(main)}</b>${help.length ? ` <span>${names(help)}</span>` : ''}</p></div></div>`
 }
 function ticketList() {
   const p = me(), d = p.draft, sec = secName(d.section), list = S.ticketsFor(p, sec, filter, query)
   return list.map((e, i) => {
     const at = d.picks.indexOf(e.id), fav = S.isFav(p, sec.id, e.id)
-    return `<div class="ticket ${at >= 0 ? 'on' : ''}" data-id="${e.id}" style="--g:${GROUPS[e.group].color};--n:${Math.min(i, 9)};--tilt:${[-1.3, 0.9, 0.6, -0.8, 1.2][i % 5]}deg"><button class="tk" aria-pressed="${at >= 0}" data-do="pick:${e.id}"><div class="pic">${flip(e.id)}</div><div class="nm">${e.name}</div></button><button class="fav ${fav ? 'on' : ''}" aria-pressed="${fav}" aria-label="Favorite ${e.name} for ${sec.name}" data-do="fav:${e.id}">${icon.star}</button><button class="turn" aria-label="Show muscles for ${e.name}" data-do="turn">${icon.turn}</button>${at >= 0 ? stamp(at, sec) : ''}</div>`
+    return `<div class="ticket ${at >= 0 ? 'on' : ''}" data-id="${e.id}" style="--g:${GROUPS[e.group].color};--n:${Math.min(i, 9)};--tilt:${[-1.3, 0.9, 0.6, -0.8, 1.2][i % 5]}deg"><button class="tk" aria-pressed="${at >= 0}" data-do="pick:${e.id}"><div class="pic">${flip(e.id)}</div><div class="nm">${e.name}</div></button><button class="fav ${fav ? 'on' : ''}" aria-pressed="${fav}" aria-label="Favorite ${e.name} for ${sec.name}" data-do="fav:${e.id}">${icon.star}</button></div>`
   }).join('') || '<p class="none">No workouts match.</p>'
 }
 function weightList() {
@@ -158,7 +171,6 @@ function weightList() {
   return `<div class="wrow head"><span></span><span></span><span>12</span><span>8</span><span>${list.some((e) => p.w[e.id]?.useMax) ? 'MAX' : ''}</span></div>` + list.map((e) => `<button class="wrow" data-do="weight:${e.id}">${lift(e.id)}<span>${e.name}</span>${S.isWeighted(e.id) ? cell(e.id, '12') + cell(e.id, '8') + (p.w[e.id]?.useMax ? cell(e.id, 'max') : '<span></span>') : `<span class="span">${S.current(p, e.id, 'best') ? `Best ${S.current(p, e.id, 'best')} ${e.timed ? 'sec' : 'reps'}` : '–'}</span>`}</button>`).join('')
 }
 
-const stamp = (at, sec) => `<div class="stamp">${sec.max > 1 ? at + 1 : '✓'}</div>`
 const confirmText = (n, sec) => (n ? (sec.max > 1 ? `Confirm ${n} of ${sec.max}` : 'Confirm') : 'Pick a ticket')
 function itemRow(k) {
   const ex = BY_ID[k.ex]; if (!ex) return ''
@@ -177,7 +189,7 @@ function dayCards(days) {
   const when = new Date(day + 'T12:00').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })
   const list = days[day] ?? []
   if (!list.length) return `<div class="card"><h3>${when}</h3><p style="margin-top:6px">No workout on this day.</p></div>`
-  return list.map((s) => `<div class="card"><h3>${when}</h3><p style="margin:4px 0 6px">${new Date(s.start).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}, ${Math.max(1, Math.round((s.end - s.start) / 60000))} min</p>${s.items.map((k, i) => `${i === 0 || s.items[i - 1].section !== k.section ? `<p style="color:#4a5870;margin-top:6px">${secName(k.section)?.name ?? ''}</p>` : ''}${itemRow(k)}`).join('')}<button class="link" data-do="ask-drop:${s.id}">Delete this session</button></div>`).join('')
+  return list.map((s) => s.run ? `<div class="card"><h3>${when}</h3><div class="item"><span class="badge">${icon.run}</span><div class="grow" style="flex:1">${esc(s.title || s.type)}<br><span>${[miles(s.metres), `${Math.max(1, Math.round((s.end - s.start) / 60000))} min`, pace(s)].filter(Boolean).join(' · ')}</span></div></div><p>${new Date(s.start).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}, from Strava</p></div>` : `<div class="card"><h3>${when}</h3><p style="margin:4px 0 6px">${new Date(s.start).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}, ${Math.max(1, Math.round((s.end - s.start) / 60000))} min</p>${s.items.map((k, i) => `${i === 0 || s.items[i - 1].section !== k.section ? `<p style="color:#4a5870;margin-top:6px">${secName(k.section)?.name ?? ''}</p>` : ''}${itemRow(k)}`).join('')}<button class="link" data-do="ask-drop:${s.id}">Delete this session</button></div>`).join('')
 }
 function weekRun(days) {
   const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - d.getDay())
@@ -241,10 +253,11 @@ function focusSheet(id, slot, at) {
   const p = me(), slots = S.slotsOf(p, id).filter((s) => S.current(p, id, s))
   slot = slots.includes(slot) ? slot : slots[0]
   const h = S.histOf(p, id, slot), u = unitOf(id), i = at == null ? h.length - 1 : +at, big = Math.max(1, ...h.slice(1).map((x, j) => x.v - h[j].v))
-  const cur = h[i], next = h[i + 1]
+  const cur = h[i], next = h[i + 1], lim = S.dateLimits(p, id, slot, i)
   const say = next ? `You were at <b>${cur.v} ${u}</b> from ${longDate(cur.t)} until ${longDate(next.t)}, when you reached ${next.v} ${u}.` : `You reached <b>${cur.v} ${u}</b> on ${longDate(cur.t)}. This is where you are now.`
   over.innerHTML = `<div class="sheet focus"><h2>${BY_ID[id].name}</h2><div class="chips">${slots.map((s) => `<button class="${s === slot ? 'on' : ''}" data-do="focus:${id}:${s}">${SLOT[s]}</button>`).join('')}</div>
     <p class="say" role="status">${say}</p>
+    <label class="when">Reached on<input type="date" data-in="date:${id}:${slot}:${i}" value="${S.dayKey(cur.t)}" min="${lim.min}" max="${lim.max}"></label>
     <div class="tower">${h.map((x, j) => `<button class="${j === i ? 'on' : ''} ${j ? '' : 'first'}" style="--c:${BARS[j % 6]};--n:${j};--h:${j ? 40 + ((x.v - h[j - 1].v) / big) * 44 : 110}px" data-do="focus:${id}:${slot}:${j}" aria-pressed="${j === i}"><span class="num">${x.v}</span><small>${j ? `+${Math.round((x.v - h[j - 1].v) * 10) / 10}` : 'start'}</small></button>`).reverse().join('')}</div>
     <button class="btn wide" style="margin-top:14px" data-do="weight:${id}">Back</button></div>`
 }
@@ -257,14 +270,112 @@ function drawPad(first) {
 }
 const still = (sel) => over.querySelectorAll(sel).forEach((e) => (e.style.animation = 'none'))
 
+/** A workout held up to the light: large, and still swipeable. */
+function holdUp(id, canPick) {
+  const [main, help] = muscles(id), names = (l) => l.map((m) => MUSCLES[m]).join(', '), on = canPick && me().draft?.picks.includes(id)
+  over.innerHTML = `<div class="zoom" style="--g:${g(id)}"><div class="flip" data-id="${id}"><div class="face"><canvas data-ex="b:${id}"></canvas></div><div class="face rear"><canvas data-ex="b:m:${id}"></canvas></div></div>
+    <h2>${BY_ID[id].name}</h2><p><i style="--c:#f0230f"></i>${names(main)}${help.length ? `<br><i style="--c:#ff9c8a"></i>${names(help)}` : ''}</p><p class="tip">Swipe to turn it over</p>
+    <div class="row"><button class="btn paper grow" data-do="close">Close</button>${canPick ? `<button class="btn grow" data-do="zoompick:${id}">${on ? 'Remove' : 'Select'}</button>` : ''}</div></div>`
+  mountTickets(over); buzz(25)
+}
+function pickHint(sec) {
+  const h = filter === 'all' && !query ? S.habits(me()).group : null
+  return h ? `${new Date().toLocaleDateString('en-US', { weekday: 'long' })}s are often ${GROUPS[h].name.toLowerCase()}` : sec.hint
+}
+
+// ---------------------------------------------------------------- runs, from Strava by way of Health Connect
+const phone = () => typeof globalThis.Native?.runs === 'function'
+function stravaCard() {
+  const p = me(); if (!phone()) return ''
+  return p.strava ? `<div class="card row"><span class="grow">Strava is connected</span><button class="btn small sky" data-do="runs">Refresh</button></div>` : '<button class="btn small sun wide" data-do="strava">Connect Strava</button>'
+}
+const miles = (m) => (m ? `${(m / 1609.344).toFixed(2)} mi` : '')
+const pace = (r) => { if (r.type !== 'Run' || !(r.metres > 200)) return ''; const s = Math.round((r.end - r.start) / 1000 / (r.metres / 1609.344)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} /mi` }
+let runsAsked = 0, runsLoud = false
+/** Called by the phone with recent activities, or with a reason why not. */
+window.gotRuns = (r) => {
+  const p = me(), loud = runsLoud; runsLoud = false; if (!p) return
+  if (r.error) {
+    if (loud) toast({ missing: 'Install Health Connect first', denied: 'Access was not allowed' }[r.error] ?? 'Could not read activities')
+    if (r.error === 'denied' && p.strava) { p.strava = false; save(); if (view === 'calendar') refresh() }
+    return
+  }
+  const before = JSON.stringify(p.runs), first = !p.strava
+  p.strava = true; S.mergeRuns(p, r.list, r.since); save()
+  if (loud) toast(p.runs.length ? `${p.runs.length} ${p.runs.length === 1 ? 'activity' : 'activities'} on your calendar` : 'Connected. No activities yet')
+  if ((first || JSON.stringify(p.runs) !== before) && ['calendar', 'home'].includes(view) && !over.innerHTML) refresh()
+}
+const syncRuns = () => { if (phone() && me()?.strava && Date.now() - runsAsked > 60000) { runsAsked = Date.now(); Native.runs(false) } }
+
+// ---------------------------------------------------------------- workout buddies
+let link = null, buds = {}
+const FRESH = 3 * 36e5
+const latest = () => Object.values(buds).filter((b) => b.now && Date.now() - b.now.t < FRESH).sort((a, b) => b.now.t - a.now.t)[0]
+const buddyButton = () => `<button class="who bud ${me().buddy ? 'on' : ''}" data-do="buddy" aria-label="Workout buddies">${icon.buddy}</button>`
+function buddyStrip() {
+  const b = me()?.buddy && latest(); if (!b) return ''
+  const what = b.now.list.map((k) => BY_ID[k.ex].name).join(' + ')
+  return `<div class="strip"><span class="grow"><b>${esc(b.name)}</b> ${b.now.lifting ? 'is doing' : 'picked'} ${what}</span>${view === 'live' ? '' : `<button data-do="join:${esc(b.id)}">Join</button>`}</div>`
+}
+function connect() {
+  link?.close(); link = null; buds = {}
+  const p = me(); if (!p?.buddy) return
+  link = new Link(p.buddy.code, (m) => {
+    if (m.id === p.id) return
+    const isNew = !p.buddy.people[m.id], live = Date.now() - m.t < 60000, b = (buds[m.id] ??= { id: m.id }), past = m.t <= (b.t ?? 0)
+    if (past) return
+    b.t = m.t; b.name = m.name
+    if (m.k === 'bye') { delete p.buddy.people[m.id]; delete buds[m.id] } else p.buddy.people[m.id] = m.name
+    if (m.k === 'now') b.now = m
+    if (m.k === 'done') b.now = null
+    save()
+    if (isNew && m.k === 'hi' && live) tell({ k: 'hi' })
+    if (live) {
+      if (m.k === 'now' && view === 'live') { toast(`${m.name}: ${BY_ID[m.list[0].ex].name}`); buzz(20) }
+      if (m.k === 'done') toast(`${m.name} finished`)
+      if (isNew && m.k !== 'bye') { toast(`${m.name} is connected`); buzz(40) }
+    }
+    drawBuddy()
+  }, drawBuddy)
+}
+function drawBuddy() { const box = $('#bud', ui); if (box) box.innerHTML = buddyStrip(); if ($('.buddies', over)) buddySheet(true) }
+const tell = (m) => { const p = me(); return p?.buddy && link ? link.send({ ...m, id: p.id, name: p.name }) : false }
+const tellNow = (list, section, lifting) => tell({ k: 'now', section, lifting, list: list.map((k) => ({ ex: k.ex, n: k.n ?? k.sets.length, reps: k.reps ?? k.sets[0].reps })) })
+function buddySheet(quiet) {
+  const b = me().buddy, people = b ? Object.values(b.people) : []
+  const typed = $('#code')?.value ?? ''
+  over.innerHTML = b ? `<div class="sheet buddies"><h2>Workout buddies</h2><p>Your friend opens this same button on their phone and types in this code.</p><div class="readout num" style="font-size:26px;margin-top:12px">${showCode(b.code)}</div>
+      <p>${people.length ? `Connected with <b>${people.map(esc).join(', ')}</b>.` : 'Waiting for your friend.'} ${link?.up ? '' : 'Trying to get online.'}</p><p style="margin-top:8px">When either of you picks a workout, the other sees it and can tap Join. Weights stay private.</p>
+      <button class="btn wide" style="margin-top:16px" data-do="close">Done</button><button class="link" data-do="unbuddy">Disconnect</button></div>`
+    : `<div class="sheet buddies"><h2>Workout buddies</h2><p>Link phones with a friend to see each other's workouts as you pick them. Weights stay private.</p><button class="btn wide" style="margin:16px 0 6px" data-do="host">Get a code</button>
+      <label for="code">Or type your friend's code</label><div class="row"><input id="code" class="grow" maxlength="14" autocomplete="off" autocapitalize="characters" placeholder="ABCDE-FGHJK" value="${esc(typed)}"><button class="btn small sky" data-do="enter">Link</button></div>
+      <p style="margin-top:14px;font-size:14px">Uses the internet through HiveMQ, a free public message service. Your name and workout are encrypted with the code before they leave your phone.</p></div>`
+  if (quiet) still('.sheet')
+}
+function pair(code) { me().buddy = { code, people: {} }; save(); connect(); tell({ k: 'hi' }); buddySheet(true) }
+
 // ---------------------------------------------------------------- actions
 const actions = {
+  buddy: () => buddySheet(),
+  host: () => pair(newCode()),
+  enter() { const c = cleanCode($('#code').value); if (!c) { thump($('#code')); toast('Check the code'); return } document.activeElement?.blur(); pair(c) },
+  unbuddy() { const old = link; tell({ k: 'bye' }); link = null; me().buddy = null; buds = {}; save(); setTimeout(() => old?.close(), 3000); over.innerHTML = ''; refresh() },
+  join(id) {
+    const p = me(), now = buds[id]?.now; if (!now) return
+    p.draft ??= S.newDraft()
+    const d = p.draft, root = (k) => BY_ID[k.ex].of ?? k.ex
+    d.section = now.section; d.picks = [...new Set(now.list.map(root))]
+    setup = now.list.map((k) => ({ ...S.makePick(p, k.ex, k.n, true), n: k.n, reps: k.reps, lb: S.suggest(p, k.ex, k.reps) }))
+    filter = 'all'; query = ''; save(); go('setup')
+  },
+  strava() { over.innerHTML = `<div class="sheet"><h2>Connect Strava</h2><p>Strava shares your runs with your phone's Health Connect, and this app reads them from there. It's free and needs no password.</p><ol><li>In the Strava app, open Settings and connect <b>Health Connect</b>.</li><li>Come back, tap the button below and allow exercise and distance.</li></ol><button class="btn wide" style="margin-top:16px" data-do="runs">Allow access</button><button class="link" data-do="close">Not now</button></div>` },
+  runs() { over.innerHTML = ''; runsLoud = true; runsAsked = Date.now(); Native.runs(true) },
   go: (v) => { if (v !== view) go(v) },
   start() { const p = me(); p.draft = S.newDraft(); filter = 'all'; query = ''; save(); go('pick') },
   resume() { const d = me().draft; go(d.live ? 'live' : SECTIONS.every((s) => d.done.includes(s.id)) ? 'review' : 'pick') },
   'ask-discard': () => ask('Discard workout?', 'What you did in it so far will not be saved.', 'Discard', 'discard'),
-  discard() { me().draft = null; save(); over.innerHTML = ''; refresh() },
-  close() { const back = pad?.back; pad = null; over.innerHTML = ''; if (back) return back(); sheet = null; if (view === 'weights') refresh() },
+  discard() { tell({ k: 'done' }); me().draft = null; save(); over.innerHTML = ''; refresh() },
+  close() { dropBig(); const back = pad?.back; pad = null; over.innerHTML = ''; if (back) return back(); sheet = null; if (view === 'weights') refresh() },
   key(k) {
     if (pad.fresh && k !== 'del') pad.text = ''
     pad.fresh = false
@@ -281,20 +392,18 @@ const actions = {
     const on = S.isFav(p, sec.id, id); toast(on ? `Favorite for ${sec.name}` : 'Removed from favorites')
     if (on) burst($(`.ticket[data-id="${id}"] .fav`), ['#ffc62b', '#ffffff'], 10)
   },
-  turn(_, __, el) { turnOver($('.flip', el.closest('.ticket, .card'))) },
+  zoompick(id) { actions.close(); actions.pick(id, null, $(`.ticket[data-id="${id}"]`)) },
   pick(id, _, el) {
     const d = me().draft, sec = secName(d.section)
     if (!S.togglePick(d, id)) { thump($('#confirm'), 0.6); toast(`${sec.max} is the limit`); return }
     save()
     ui.querySelectorAll('.ticket').forEach((t) => {
       const at = d.picks.indexOf(t.dataset.id); t.classList.toggle('on', at >= 0); $('.tk', t).setAttribute('aria-pressed', at >= 0)
-      const old = $('.stamp', t), text = sec.max > 1 ? at + 1 : '✓'
-      if (at < 0) old?.remove(); else if (!old) t.insertAdjacentHTML('beforeend', stamp(at, sec)); else old.textContent = text
     })
     const c = $('#confirm'); c.disabled = !d.picks.length; c.textContent = confirmText(d.picks.length, sec)
     if (d.picks.includes(id)) { buzz(18); thump(c); burst($('.pic', el), [g(id), '#ffc62b', '#ffffff'], 10) }
   },
-  confirm() { const p = me(), sec = secName(p.draft.section); setup = p.draft.picks.map((id) => S.makePick(p, id, sec.sets)); go('setup') },
+  confirm() { const p = me(), sec = secName(p.draft.section); setup = p.draft.picks.map((id) => S.makePick(p, id, sec.sets)); tellNow(setup, sec.id, false); go('setup') },
   reps(i, r) { const k = setup[i]; k.reps = +r; k.lb = S.suggest(me(), k.ex, k.reps) ?? k.lb; recard(+i) },
   kind(i, id) { setup[i] = { ...S.makePick(me(), id, setup[i].n, true), n: setup[i].n }; recard(+i) },
   set(i, f, dir) {
@@ -303,7 +412,7 @@ const actions = {
     change(k, f, k[f] + dir * (f === 'lb' ? S.STEP : f === 'reps' && BY_ID[k.ex].timed ? 5 : 1)); recard(+i, f)
   },
   type(i, f) { const k = setup[i]; askNumber({ lb: 'Weight', reps: BY_ID[k.ex].timed ? 'Time' : 'Reps', n: 'Sets' }[f], { lb: 'lb', reps: BY_ID[k.ex].timed ? 'sec' : 'reps', n: 'sets' }[f], k[f], (v) => change(k, f, v), () => recard(+i, f)) },
-  live() { S.startLive(me(), setup); save(); buzz(30); go('live') },
+  live() { tellNow(setup, me().draft.section, true); S.startLive(me(), setup); save(); buzz(30); go('live') },
   show(i) { const L = me().draft.live; L.i = +i; toOpenSet(L); save(); playLive(); stage.pop(); refresh() },
   cell(i, f) {
     const L = me().draft.live, k = L.list[L.i], timed = BY_ID[k.ex].timed
@@ -337,7 +446,7 @@ const actions = {
   done(which) { const next = S.finishLive(me(), which === 'all'); over.innerHTML = ''; filter = 'all'; query = ''; save(); buzz(40); burst($('[data-do=finish]'), undefined, 22); setTimeout(() => go(next ? 'pick' : 'review'), 160) },
   review: () => go('review'),
   more() { const d = me().draft; d.section = SECTIONS.find((s) => !d.done.includes(s.id))?.id ?? 'finisher'; d.picks = []; filter = 'all'; query = ''; save(); go('pick') },
-  complete(_, __, el) { const s = S.completeWorkout(me()); save(); buzz(70); burst(el, undefined, 30); month = null; day = s && S.dayKey(s.start); if (s) { const d = new Date(s.start); month = [d.getFullYear(), d.getMonth()] } setTimeout(() => { go('calendar'); toast('Workout saved') }, 260) },
+  complete(_, __, el) { const s = S.completeWorkout(me()); tell({ k: 'done' }); save(); buzz(70); burst(el, undefined, 30); month = null; day = s && S.dayKey(s.start); if (s) { const d = new Date(s.start); month = [d.getFullYear(), d.getMonth()] } setTimeout(() => { go('calendar'); toast('Workout saved') }, 260) },
   month(d) { const x = new Date(month[0], month[1] + +d, 1); month = [x.getFullYear(), x.getMonth()]; refresh(); thump($('.cal'), 0.35) },
   day(k) { day = k; ui.querySelectorAll('.day').forEach((b) => b.classList.toggle('sel', b.dataset.do === 'day:' + k)); const box = $('#day'); box.innerHTML = dayCards(S.byDay(me())); mountTickets(box); thump(box, 0.25) },
   'ask-drop': (id) => ask('Delete this session?', 'It will be removed from your calendar for good.', 'Delete', 'drop:' + id),
@@ -352,10 +461,10 @@ const actions = {
   wtype(id, slot) { askNumber(SLOT[slot], unitOf(id), S.current(me(), id, slot), (v) => setWeight(id, slot, v), () => { weightSheet(id); still('.sheet') }) },
   'use-max'(id) { const p = me(), w = (p.w[id] ??= {}); w.useMax = !w.useMax; save(); weightSheet(id); still('.sheet, .bars i'); buzz(12) },
   focus(id, slot, at) { focusSheet(id, slot, typeof at === 'string' ? at : null); if (typeof at === 'string') { still('.sheet, .tower button'); thump($('.tower .on'), 0.6); buzz(10) } },
-  be(id) { state.active = id; save(); setTicketLook(me().char); stage.setLook(me().char); stage.pop(); refresh(); toast(`${me().name} is up`) },
-  'new-person'() { form = { name: '', char: { ...GRAY } }; go('person') },
-  edit(id) { const p = state.profiles.find((x) => x.id === id); form = { id, name: p.name, char: { ...p.char } }; go('person') },
-  creator() { if (!named()) return; part = 'skin'; go('creator') },
+  be(id) { state.active = id; save(); connect(); runsAsked = 0; syncRuns(); setTicketLook(me().char); stage.setLook(me().char); stage.pop(); refresh(); toast(`${me().name} is up`) },
+  'new-person'() { form = { name: '', char: { ...GRAY }, tones: {} }; go('person') },
+  edit(id) { const p = state.profiles.find((x) => x.id === id); form = { id, name: p.name, char: { ...p.char }, tones: {} }; go('person') },
+  creator() { if (!named()) return; part = 'head'; go('creator') },
   part(k) { part = k; ui.querySelectorAll('.maker > .chips button').forEach((b) => b.classList.toggle('on', b.dataset.do === 'part:' + k)); $('#maker').innerHTML = makerPart(); aim(); stage.pop() },
   tint(f, c) { form.char[f] = c; remake(f) },
   style(f, i) { form.char[f] = +i; remake(f); stage.pop() },
@@ -364,13 +473,13 @@ const actions = {
     const { id, name, char } = form
     if (id) Object.assign(state.profiles.find((p) => p.id === id), { name: name.trim(), char })
     else { const p = S.newProfile(name, char); state.profiles.push(p); state.active = p.id }
-    save(); setTicketLook(me().char); go(id ? 'crew' : 'home')
+    save(); setTicketLook(me().char); if (!id) connect(); go(id ? 'crew' : 'home')
   },
   'ask-remove': (id) => ask('Delete this person?', 'Their weights and every saved workout go with them.', 'Delete', 'remove:' + id),
-  remove(id) { state.profiles = state.profiles.filter((p) => p.id !== id); if (state.active === id) state.active = state.profiles[0].id; save(); setTicketLook(me().char); over.innerHTML = ''; go('crew') },
+  remove(id) { state.profiles = state.profiles.filter((p) => p.id !== id); if (state.active === id) state.active = state.profiles[0].id; save(); connect(); setTicketLook(me().char); over.innerHTML = ''; go('crew') },
 }
 function named() { if (form.name.trim()) { document.activeElement?.blur(); return true } thump($('#name')); $('#name')?.focus(); return false }
-function remake() { const y = [...ui.querySelectorAll('#maker .chips')].map((c) => c.scrollLeft); $('#maker').innerHTML = makerPart(); ui.querySelectorAll('#maker .chips').forEach((c, i) => (c.scrollLeft = y[i])); relook(); buzz(8) }
+function remake() { const top = $('#maker').scrollTop, y = [...ui.querySelectorAll('#maker .chips')].map((c) => c.scrollLeft); $('#maker').innerHTML = makerPart(); ui.querySelectorAll('#maker .chips').forEach((c, i) => (c.scrollLeft = y[i])); $('#maker').scrollTop = top; relook(); buzz(8) }
 function change(k, f, v) {
   if (v == null) { if (f === 'lb') k.lb = null; return }
   if (f === 'n') k.n = Math.max(1, Math.min(12, Math.round(v)))
@@ -383,7 +492,7 @@ function setWeight(id, slot, v) {
   S.setCurrent(me(), id, slot, v)
 }
 function toOpenSet(L) { const q = L.list[L.i].sets, i = q.findIndex((x) => !x.done); L.s = i < 0 ? q.length - 1 : i }
-function relist() { const box = $('#list'); box.classList.remove('stagger'); box.innerHTML = view === 'pick' ? ticketList() : weightList(); mountTickets(box) }
+function relist() { const box = $('#list'); box.classList.remove('stagger'); box.innerHTML = view === 'pick' ? ticketList() : weightList(); if (view === 'pick') $('#hint').textContent = pickHint(secName(me().draft.section)); mountTickets(box) }
 function swapChips(k) { const f = $('.find', ui); f.value = ''; ui.querySelectorAll('.chips.slide button').forEach((b) => b.classList.toggle('on', b.dataset.do.endsWith(':' + k))); $('.scroll', ui).scrollTop = 0 }
 function turnOver(el) { if (!el) return; el.classList.toggle('over'); buzz(12) }
 function recard(i, f) {
@@ -396,24 +505,47 @@ function recard(i, f) {
 }
 
 // Swipe a picture sideways to turn it over.
-let swipe = null, swiped = 0
-document.addEventListener('pointerdown', (e) => { const el = e.target.closest('.flip'); swipe = el && { el, x: e.clientX, y: e.clientY } })
+let swipe = null, swiped = 0, hold = 0, held = false
+document.addEventListener('pointerdown', (e) => {
+  const el = e.target.closest('.flip'), card = e.target.closest('.ticket, .thumb')
+  held = false; clearTimeout(hold); swipe = null
+  if (e.target.closest('.fav')) return
+  if (el || card) swipe = { el, x: e.clientX, y: e.clientY }
+  // Hold a workout to lift it up for a closer look.
+  if (card && !over.innerHTML) hold = setTimeout(() => { held = true; swipe = null; holdUp($('.flip', card).dataset.id, !!card.closest('.ticket')) }, 420)
+})
+document.addEventListener('pointermove', (e) => { if (swipe && Math.hypot(e.clientX - swipe.x, e.clientY - swipe.y) > 12) clearTimeout(hold) })
+document.addEventListener('pointercancel', () => { clearTimeout(hold); swipe = null })
+document.addEventListener('contextmenu', (e) => { if (!e.target.matches('input')) e.preventDefault() })
 document.addEventListener('pointerup', (e) => {
-  if (!swipe) return
+  clearTimeout(hold)
+  if (!swipe?.el) return
   const dx = e.clientX - swipe.x, dy = e.clientY - swipe.y
   if (Math.abs(dx) > 32 && Math.abs(dx) > Math.abs(dy) * 1.3) { swiped = performance.now(); turnOver(swipe.el) }
   swipe = null
+})
+document.addEventListener('change', (e) => {
+  const [what, id, slot, i] = (e.target.dataset.in ?? '').split(':')
+  if (what !== 'date' || !e.target.value) return
+  if (S.setDate(me(), id, slot, +i, e.target.value)) { save(); sheet = null; toast('Date changed') } else toast('Has to fit between its neighbors')
+  focusSheet(id, slot, i); still('.sheet, .tower button')
 })
 document.addEventListener('input', (e) => {
   const [what, f] = (e.target.dataset.in ?? '').split(':'), v = e.target.value
   if (what === 'q') { query = v; relist() }
   if (what === 'wq') { wquery = v; relist() }
   if (what === 'name') form.name = v
+  if (what === 'skin') { form.char.skin = skinAt(+v); e.target.style.setProperty('--c', form.char.skin); relook() }
+  if (what === 'hue' || what === 'shade') {
+    const t = tone(f)
+    if (what === 'hue') { t.h = +v; if (t.s < 0.45) t.s = 0.8; t.l = Math.max(0.3, Math.min(0.62, t.l)) } else t.l = +v
+    t.hex = form.char[f] = fromHsl(t.h, t.s, t.l); mixed(f)
+  }
   if (what === 'size') { form.char[f] = +v; relook() }
 })
 document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('input')) e.target.blur() })
 document.addEventListener('click', (e) => {
-  if (performance.now() - swiped < 350) return
+  if (held || performance.now() - swiped < 350) { held = false; return }
   if (e.target === over) return actions.close()
   const el = e.target.closest('[data-do]'); if (!el || el.disabled) return
   from = { x: e.clientX || innerWidth / 2, y: e.clientY || innerHeight / 2 }
@@ -436,6 +568,8 @@ window.goBack = () => {
 window.setInsets = (top, bottom) => { document.documentElement.style.setProperty('--top', top + 'px'); document.documentElement.style.setProperty('--bottom', bottom + 'px') }
 if (globalThis.Native) window.setInsets(Native.top(), Native.bottom())
 
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { link?.wake(); syncRuns() } })
+
 function loop(now) {
   requestAnimationFrame(loop)
   if (stageOn) stage.render(now)
@@ -447,6 +581,6 @@ function loop(now) {
   }
 }
 document.fonts.ready.finally(() => {
-  if (me()) { setTicketLook(me().char); show('home') } else { form = { name: '', char: { ...GRAY } }; show('person') }
+  if (me()) { setTicketLook(me().char); show('home'); connect(); syncRuns() } else { form = { name: '', char: { ...GRAY }, tones: {} }; show('person') }
   requestAnimationFrame(loop)
 })

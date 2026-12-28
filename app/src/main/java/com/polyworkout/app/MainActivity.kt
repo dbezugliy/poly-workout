@@ -27,9 +27,10 @@ import kotlin.math.roundToInt
 
 private const val HOST = "appassets.androidplatform.net"
 
-/** Shows the bundled screens from assets/web. Nothing is loaded from the internet: the app has no internet permission. */
+/** Shows the bundled screens from assets/web. No page is loaded from the internet, which is used only for workout buddies' messages. */
 class MainActivity : ComponentActivity() {
     private lateinit var web: WebView
+    private val runs = Runs(this) { json -> if (::web.isInitialized) web.evaluateJavascript("window.gotRuns && gotRuns($json)", null) }
     @Volatile private var top = 0
     @Volatile private var bottom = 0
 
@@ -101,6 +102,9 @@ class MainActivity : ComponentActivity() {
         @JavascriptInterface fun keepOn(on: Boolean) = runOnUiThread {
             if (on) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         }
+
+        /** Reads recent activities and answers through window.gotRuns. May ask for access only when told to. */
+        @JavascriptInterface fun runs(ask: Boolean) = runOnUiThread { runs.read(ask) }
 
         @JavascriptInterface fun top() = top
         @JavascriptInterface fun bottom() = bottom

@@ -6,13 +6,15 @@ import { Gear } from './gear.js'
 import { BY_ID, clipAt } from './exercises.js'
 
 const CELL = 112, COLS = 6, ROWS = 4, FRAMES = COLS * ROWS
+const BIG = 288     // ids that start with b: are drawn larger, for the held-up ticket
 let gl, scene, cam, rig, disc, look = GRAY
+const sizeOf = (id) => (id.startsWith('b:') ? BIG : CELL), plain = (id) => id.replace(/^b:/, '')
 export const sheets = new Map()
 const live = new Set()
 
 function setup() {
   gl = new THREE.WebGLRenderer({ antialias: false, alpha: true, preserveDrawingBuffer: true, powerPreference: 'low-power' })
-  gl.setPixelRatio(1); gl.setSize(CELL * COLS, CELL * ROWS, false); gl.setScissorTest(true)
+  gl.setPixelRatio(1); gl.setScissorTest(true)
   scene = new THREE.Scene()
   scene.add(new THREE.HemisphereLight('#ffffff', '#c98a6a', 2))
   const sun = new THREE.DirectionalLight('#fff3d0', 2.4); sun.position.set(2, 4, 3); scene.add(sun)
@@ -23,19 +25,23 @@ function setup() {
 }
 
 function shoot(id, frame) {
+  const n = sizeOf(id)
+  gl.setSize(n * COLS, n * ROWS, false)
   for (let f = 0; f < FRAMES; f++) {
     frame(f / FRAMES)
-    const x = (f % COLS) * CELL, y = (ROWS - 1 - Math.floor(f / COLS)) * CELL
-    gl.setViewport(x, y, CELL, CELL); gl.setScissor(x, y, CELL, CELL); gl.render(scene, cam)
+    const x = (f % COLS) * n, y = (ROWS - 1 - Math.floor(f / COLS)) * n
+    gl.setViewport(x, y, n, n); gl.setScissor(x, y, n, n); gl.render(scene, cam)
   }
-  const out = document.createElement('canvas'); out.width = CELL * COLS; out.height = CELL * ROWS
+  const out = document.createElement('canvas'); out.width = n * COLS; out.height = n * ROWS
   out.getContext('2d').drawImage(gl.domElement, 0, 0)
   sheets.set(id, out)
 }
+/** Frees the large pictures once the held-up ticket is put down. */
+export function dropBig() { for (const k of sheets.keys()) if (k.startsWith('b:')) sheets.delete(k) }
 
 /** The back of a ticket: the front and back of a figure, with the muscles this move trains in red. */
 function bakeMuscles(id) {
-  const fig = new THREE.Group(), front = muscleFigure(id.slice(2)), back = front.clone()
+  const fig = new THREE.Group(), front = muscleFigure(plain(id).slice(2)), back = front.clone()
   front.position.x = -0.42; back.position.x = 0.42; fig.add(front, back)
   rig.group.visible = disc.visible = false
   scene.add(fig)
@@ -47,8 +53,8 @@ function bakeMuscles(id) {
 
 function bake(id) {
   if (!gl) setup()
-  if (id.startsWith('m:')) return bakeMuscles(id)
-  const ex = BY_ID[id], gear = new Gear(ex)
+  if (plain(id).startsWith('m:')) return bakeMuscles(id)
+  const ex = BY_ID[plain(id)], gear = new Gear(ex)
   scene.add(gear.group)
   const pose = (t) => { const [src, k] = clipAt(ex, t); rig.apply(liveliness(src.base, src.keys, k)); gear.update(rig.hands, t) }
   const pts = []
@@ -78,14 +84,14 @@ export function setTicketLook(next) {
   if (JSON.stringify(next) === JSON.stringify(look)) return
   look = next
   if (rig) rig.setLook(look)
-  for (const k of sheets.keys()) if (!k.startsWith('m:')) sheets.delete(k)
+  for (const k of sheets.keys()) if (!plain(k).startsWith('m:')) sheets.delete(k)
 }
 
 const seen = new IntersectionObserver((list) => list.forEach((e) => (e.isIntersecting ? live.add(e.target) : live.delete(e.target))), { rootMargin: '60px' })
 /** Start a looping picture on every <canvas data-ex> inside el. */
 export function mountTickets(el) {
   for (const c of live) if (!c.isConnected) { live.delete(c); seen.unobserve(c) }
-  el.querySelectorAll('canvas[data-ex]').forEach((c) => { c.width = c.height = CELL; seen.observe(c) })
+  el.querySelectorAll('canvas[data-ex]').forEach((c) => { c.width = c.height = sizeOf(c.dataset.ex); seen.observe(c) })
 }
 
 let last = 0
@@ -98,8 +104,8 @@ export function tickTickets(now) {
   for (const c of live) {
     if (!c.isConnected) { live.delete(c); continue }
     const sh = sheets.get(c.dataset.ex); if (!sh) continue
-    const secs = BY_ID[c.dataset.ex]?.secs ?? 5, f = Math.floor(((now / 1000 / secs) % 1) * FRAMES)
-    const g = c.getContext('2d'); g.clearRect(0, 0, CELL, CELL)
-    g.drawImage(sh, (f % COLS) * CELL, Math.floor(f / COLS) * CELL, CELL, CELL, 0, 0, CELL, CELL)
+    const secs = BY_ID[plain(c.dataset.ex)]?.secs ?? 5, f = Math.floor(((now / 1000 / secs) % 1) * FRAMES)
+    const n = sizeOf(c.dataset.ex), g = c.getContext('2d'); g.clearRect(0, 0, n, n)
+    g.drawImage(sh, (f % COLS) * n, Math.floor(f / COLS) * n, n, n, 0, 0, n, n)
   }
 }

@@ -69,7 +69,7 @@ test('search finds names however they are typed', () => {
   assert.ok(ids('push up').includes('pushups')); assert.ok(ids('PULLUPS').includes('pullups')); assert.ok(ids('cable fl').length === 3); assert.ok(ids('chest').includes('bench')); assert.deepEqual(ids('zzz'), [])
 })
 test('the chosen push-up type is remembered', () => {
-  const p = S.newProfile('A'); assert.equal(typesOf('pushups').length, 5)
+  const p = S.newProfile('A'); assert.equal(typesOf("pushups").length, 6)
   p.draft = S.newDraft(); S.startLive(p, [S.makePick(p, 'pushdiamond', 4, true)]); assert.equal(S.makePick(p, 'pushups', 4).ex, 'pushdiamond')
   assert.equal(S.makePick(p, 'pushups', 4, true).ex, 'pushups')
 })
@@ -101,4 +101,48 @@ test('every exercise is complete', () => {
     assert.ok(GROUPS[e.group], e.id); assert.ok(muscles(e.id)[0].length, e.id); assert.ok(muscles(e.id).flat().every((m) => MUSCLES[m]), e.id)
   }
   assert.ok(BY_ID.bench)
+})
+test('weekday habits bring the usual moves up, for every section', () => {
+  const p = S.newProfile('A')
+  for (const d of [7, 14]) lift(p, 'squat', [[200, 12]], at(2026, 12, d))       // Mondays
+  for (const d of [9, 16]) lift(p, 'bench', [[150, 12]], at(2026, 12, d))       // Wednesdays
+  const top = (sec, d) => S.ticketsFor(p, SECTIONS[sec], 'all', '', at(2026, 12, d))[0]
+  assert.equal(top(0, 21).id, 'squat'); assert.equal(top(0, 23).id, 'bench')
+  assert.equal(top(2, 21).group, 'legs'); assert.equal(top(3, 23).group, 'chest')
+  assert.equal(S.habits(p, at(2026, 12, 21)).group, 'legs'); assert.equal(S.habits(p, at(2026, 12, 22)).group, null)
+})
+test('a step can be redated only between its neighbours', () => {
+  const p = S.newProfile('A'); S.improve(p, 'bench', '12', 150, at(2026, 12, 5)); S.improve(p, 'bench', '12', 155, at(2026, 12, 20))
+  assert.ok(S.setDate(p, 'bench', '12', 1, '2026-12-10')); assert.equal(S.dayKey(S.histOf(p, 'bench', '12')[1].t), '2026-12-10')
+  assert.ok(!S.setDate(p, 'bench', '12', 1, '2026-12-05')); assert.ok(!S.setDate(p, 'bench', '12', 0, '2026-12-10')); assert.ok(!S.setDate(p, 'bench', '12', 0, 'x'))
+  assert.ok(S.setDate(p, 'bench', '12', 0, '2025-01-02'))
+})
+test('runs share the calendar and follow deletions', () => {
+  const p = S.newProfile('A'), run = (id, d) => ({ id, start: at(2026, 12, d), end: at(2026, 12, d) + 18e5, type: 'Run', metres: 5000 })
+  S.mergeRuns(p, [run('a', 1), run('b', 20)], 0); lift(p, 'bench', [[100, 12]], at(2026, 12, 20))
+  assert.equal(S.byDay(p)['2026-12-20'].length, 2)
+  S.mergeRuns(p, [run('c', 21)], at(2026, 12, 10)); assert.deepEqual(p.runs.map((r) => r.id), ['a', 'c'])
+})
+test('version 1.1 characters keep their face, and removed hairstyles are replaced', () => {
+  const s = S.clean({ profiles: [{ id: 'a', char: { skin: '#fff', style: 6, chin: 0.5 } }, { id: 'b', char: { style: 7 } }] })
+  const [a, b] = s.profiles.map((p) => p.char)
+  assert.deepEqual([a.style, a.eyes, a.mouth, a.shape, a.chin], [6, 1, 1, 2, undefined]); assert.equal(b.style, 5)
+  assert.equal(S.newProfile('N').char.eyes, 0)
+  assert.equal(S.clean(structuredClone(s)).profiles[0].char.style, 6)
+})
+test('searching a kind of push-up finds the push-up ticket', () => {
+  const p = S.newProfile('A'); assert.deepEqual(S.ticketsFor(p, SECTIONS[0], 'all', 'incline push').map((e) => e.id), ['pushups'])
+})
+test('buddy messages are readable only with the same code, and are checked', async () => {
+  const B = await import('../src/buddy.js'), code = B.newCode()
+  assert.equal(B.cleanCode(B.showCode(code).toLowerCase()), code); assert.equal(B.cleanCode('ABC'), null)
+  const a = await B.keysFor(code), b = await B.keysFor(code), c = await B.keysFor(B.newCode()), text = await B.seal(a.key, { hey: 1 })
+  assert.equal(a.topic, b.topic); assert.deepEqual(await B.unseal(b.key, text), { hey: 1 }); assert.equal(await B.unseal(c.key, text), null)
+  const msg = { k: 'now', id: 'x', name: 'Sam', t: Date.now(), section: 'main', list: [{ ex: 'constructor' }, { ex: 'bench', n: 99, reps: 'a', lb: 500 }, { ex: 'squat' }] }
+  assert.deepEqual(B.readMessage(msg).list, [{ ex: 'bench', n: 12, reps: 1 }]); assert.equal(B.readMessage({ ...msg, section: 'zz' }), null); assert.equal(B.readMessage({ k: 'hi' }), null)
+})
+test('broker packets survive being split and joined', async () => {
+  const { packet, packets } = await import('../src/buddy.js'), big = packet(0x31, Array(300).fill(7)), all = [...big, ...packet(0xd0, []), ...big]
+  const a = packets(Uint8Array.from(all.slice(0, 310))); assert.deepEqual(a.out.map((p) => [p.type, p.body.length]), [[3, 300], [13, 0]])
+  const b = packets(Uint8Array.from([...a.rest, ...all.slice(310)])); assert.deepEqual(b.out.map((p) => p.body.length), [300]); assert.equal(b.rest.length, 0)
 })

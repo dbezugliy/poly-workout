@@ -1,13 +1,13 @@
 // Profiles, progress, the workout in progress and past sessions. No screen code here, so it can be tested alone.
 import { BY_ID, SECTIONS, EXERCISES, GROUPS, typesOf } from './exercises.js'
-import { GRAY } from './rig-look.js'
+import { GRAY, updateLook } from './rig-look.js'
 
 export const STEP = 5
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6)
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
 export const isWeighted = (id) => !!BY_ID[id].weighted
 
-export const newProfile = (name, char) => ({ id: uid(), name: name.trim().slice(0, 14) || 'Lifter', char: { ...GRAY, ...char }, w: {}, favs: {}, types: {}, sessions: [], draft: null })
+export const newProfile = (name, char) => ({ id: uid(), name: name.trim().slice(0, 14) || 'Lifter', char: { ...GRAY, ...char }, w: {}, favs: {}, types: {}, sessions: [], runs: [], buddy: null, draft: null })
 
 // ---- progress. p.w[id] = { hist: { 12: [{ v, t }], 8, max, best }, useMax }
 // Every entry is a step up from the one before. Weighted moves track lb at 12 and 8 reps, and a max if switched on.
@@ -35,6 +35,19 @@ export function setCurrent(p, id, slot, v, t = Date.now()) {
   if (h.at(-1)?.v !== v) h.push({ v, t })
 }
 
+/** Corrects when a step was reached. It has to stay between the steps around it. */
+export function dateLimits(p, id, slot, i) {
+  const h = histOf(p, id, slot), day = (t, n) => { const d = new Date(t); d.setDate(d.getDate() + n); return dayKey(d) }
+  const max = h[i + 1] ? day(h[i + 1].t, -1) : dayKey(Date.now()), now = dayKey(h[i].t)
+  return { min: h[i - 1] ? day(h[i - 1].t, 1) : '', max: max < now ? now : max }
+}
+export function setDate(p, id, slot, i, key) {
+  const { min, max } = dateLimits(p, id, slot, i)
+  if (!/^\d{4}-\d\d-\d\d$/.test(key) || key < min || key > max) return false
+  histOf(p, id, slot)[i].t = new Date(key + 'T12:00').getTime()
+  return true
+}
+
 // ---- choosing
 export const newDraft = (now = Date.now()) => ({ start: now, section: SECTIONS[0].id, picks: [], done: [], items: [], live: null })
 export function togglePick(draft, id) {
@@ -54,12 +67,26 @@ export function search(list, text) {
   const words = text.toLowerCase().replace(/[^a-z0-9 ]/g, '').split(' ').filter(Boolean)
   return list.filter((e) => { const hay = `${e.name} ${GROUPS[e.group].name}`.toLowerCase().replace(/[^a-z0-9 ]/g, ''); return words.every((w) => hay.includes(w) || hay.replace(/ /g, '').includes(w)) })
 }
-/** Tickets for a section: this section's favorites first, then what suits it. */
-export function ticketsFor(p, sec, group, text) {
+/** What this person usually trains on this day of the week, learned from the last months of workouts. */
+export function habits(p, now = Date.now()) {
+  const root = (id) => BY_ID[id].of ?? id, day = new Date(now).getDay()
+  const past = p.sessions.filter((s) => s.start < now && now - s.start < 120 * 864e5 && dayKey(s.start) !== dayKey(now)).map((s) => ({ day: new Date(s.start).getDay(), ex: new Set(s.items.filter((k) => BY_ID[k.ex]).map((k) => root(k.ex))) }))
+  const today = past.filter((s) => s.day === day), other = past.filter((s) => s.day !== day)
+  if (today.length < 2) return { score: () => 0, group: null }
+  const share = (list, test) => (list.length ? list.filter((s) => [...s.ex].some(test)).length / list.length : 0)
+  const groups = {}
+  for (const g in GROUPS) { const t = share(today, (id) => BY_ID[id].group === g); groups[g] = t >= 0.5 && t * today.length >= 2 ? t - 0.6 * share(other, (id) => BY_ID[id].group === g) : 0 }
+  const [group, best] = Object.entries(groups).sort((a, b) => b[1] - a[1])[0]
+  return { score: (e) => Math.max(0, groups[e.group]) * 2 + share(today, (id) => id === e.id), group: best > 0.3 ? group : null }
+}
+/** Tickets for a section: this section's favorites first, then what you usually do on this weekday, then the rest that suits it. */
+export function ticketsFor(p, sec, group, text, now = Date.now()) {
   const all = EXERCISES.filter((e) => !e.of), fav = (e) => isFav(p, sec.id, e.id)
-  const list = text ? search(all, text) : all.filter((e) => (group === 'all' ? fav(e) || e.cats.includes(sec.key) : e.group === group))
+  const h = habits(p, now)
+  const hits = text && new Set(search(EXERCISES, text).map((e) => e.of ?? e.id))
+  const list = text ? all.filter((e) => hits.has(e.id)) : all.filter((e) => (group === 'all' ? fav(e) || e.cats.includes(sec.key) : e.group === group))
   const big = 'sf'.includes(sec.key) ? 1 : 0   // accessory moves lead the superset and finisher
-  return list.map((e, i) => [e, i]).sort(([a, i], [b, j]) => fav(b) - fav(a) || big * (a.cats.includes('m') - b.cats.includes('m')) || i - j).map(([e]) => e)
+  return list.map((e, i) => [e, i]).sort(([a, i], [b, j]) => fav(b) - fav(a) || (group === 'all' ? h.score(b) - h.score(a) : 0) || big * (a.cats.includes('m') - b.cats.includes('m')) || i - j).map(([e]) => e)
 }
 
 /** The last finished session of an exercise. */
@@ -142,7 +169,7 @@ export function completeWorkout(p, now = Date.now()) {
 export const dayKey = (t) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
 export function byDay(p) {
   const m = {}
-  for (const s of p.sessions) (m[dayKey(s.start)] ??= []).push(s)
+  for (const s of [...p.sessions, ...p.runs.map((r) => ({ ...r, run: true, items: [] }))].sort((a, b) => a.start - b.start)) (m[dayKey(s.start)] ??= []).push(s)
   return m
 }
 /** Calendar cells for a month, padded with nulls so weeks start on Sunday. */
@@ -158,6 +185,11 @@ export function amount(k) {
   return `${k.sets.length} × ${a.reps}${BY_ID[k.ex].timed ? ' sec' : ''}${a.lb ? ` · ${a.lb} lb` : ''}`
 }
 
+/** Takes in activities read from the phone since a time. Ones deleted at the source since then go away; older ones stay. */
+export function mergeRuns(p, list, since) {
+  p.runs = [...p.runs.filter((r) => r.start < since && !list.some((x) => x.id === r.id)), ...list].sort((a, b) => a.start - b.start)
+}
+
 // ---- saving
 const KEY = 'poly-workout'
 const empty = () => ({ v: 2, active: null, profiles: [] })
@@ -171,7 +203,7 @@ const OLD_LOOKS = [
 function upgrade(p) {
   const old = p.w ?? {}, item = ({ ex, sets, reps, lb, up, section }) => ({ ex: ex === 'stairway' ? 'stairrun' : ex, section, sets: Array.from({ length: sets }, () => ({ lb: lb ?? 0, reps })), ...(up > 0 ? { up } : {}) })
   const past = [...(p.sessions ?? []).flatMap((s) => s.items.map((k) => ({ ...k, t: s.start }))), ...(p.draft?.items ?? []).map((k) => ({ ...k, t: p.draft.start }))]
-  p.char = { ...GRAY, ...(OLD_LOOKS[p.look] ?? OLD_LOOKS[0]) }
+  p.char = { ...(OLD_LOOKS[p.look] ?? OLD_LOOKS[0]) }
   p.w = {}; delete p.look; delete p.bench
   for (const [id, w] of Object.entries(old)) {
     if (!BY_ID[id] || id === 'stairway') continue
@@ -196,8 +228,10 @@ export function clean(raw) {
   const s = raw && Array.isArray(raw.profiles) ? raw : empty()
   for (const p of s.profiles) {
     if (!p.char) upgrade(p)
-    p.char = { ...GRAY, ...p.char }
-    p.w ??= {}; p.favs ??= {}; p.types ??= {}; p.sessions ??= []
+    p.char = updateLook(p.char)
+    p.w ??= {}; p.favs ??= {}; p.types ??= {}; p.sessions ??= []; p.runs ??= []; p.buddy ??= null
+    // Favorites sit on the main ticket of a move with several kinds.
+    for (const k in p.favs) p.favs[k] = [...new Set(p.favs[k].map((id) => BY_ID[id]?.of ?? id))]
     const d = p.draft
     if (d) {
       d.picks = (d.picks ?? []).filter((x) => BY_ID[x]); d.items ??= []; d.done ??= []
