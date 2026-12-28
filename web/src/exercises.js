@@ -156,10 +156,10 @@ export const muscles = (id) => TRAINS[id].split('|').map((x) => x.split(',').fil
 
 // straight: with several picks, all sets of one come before the next. Otherwise they alternate.
 export const SECTIONS = [
-  { id: 'main', name: 'Main Set', key: 'm', straight: true, sets: 4, hint: 'Pick your big lift' },
-  { id: 'second', name: 'Second Set', key: 'e', straight: true, sets: 4, hint: 'Pick your second lift' },
-  { id: 'super', name: 'Superset', key: 's', sets: 4, hint: 'Pick a few, back to back' },
-  { id: 'finisher', name: 'Finisher', key: 'f', sets: 3, hint: 'Empty the tank' },
+  { id: 'main', name: 'Main Set', key: 'm', straight: true, sets: 4 },
+  { id: 'second', name: 'Second Set', key: 'e', straight: true, sets: 4 },
+  { id: 'super', name: 'Superset', key: 's', sets: 4 },
+  { id: 'finisher', name: 'Finisher', key: 'f', sets: 3 },
 ]
 
 // Hands that just hang at the sides while the hips move: keep them level with the shoulders.

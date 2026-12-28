@@ -117,6 +117,19 @@ export function editSet(k, i, field, v) {
   k.sets[i][field] = v
   if (field === 'lb' && !BY_ID[k.ex].ladder) for (let j = i + 1; j < k.sets.length && !k.sets[j].done && k.sets[j].lb === old; j++) k.sets[j].lb = v
 }
+/** One set more, like the last one, or the last one less. False when there is no room to. */
+export function resize(live, dir) {
+  const k = live.list[live.i], n = k.sets.length
+  if (n + dir < 1 || n + dir > 12) return false
+  if (dir > 0) {
+    k.sets.push({ ...k.sets[n - 1], done: false })
+    if (k.sets[live.s].done) live.s = k.sets.findIndex((s) => !s.done)
+  } else {
+    k.sets.pop()
+    if (live.s >= n - 1) { const open = k.sets.findIndex((s) => !s.done); live.s = open < 0 ? n - 2 : open }
+  }
+  return true
+}
 /** Ticks a set off and moves to what comes next: the next superset move or round, or the next set of a straight lift. */
 export function tick(live) {
   const k = live.list[live.i]

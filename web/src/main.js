@@ -26,6 +26,7 @@ const icon = {
   calendar: '<svg viewBox="0 0 24 24"><path d="M2 5l4-1V1h3v3h6V1h3v3l4 1v4H2zM2 11h20l-1 12H3zM7 14l3 5 7-6-7 9z" fill-rule="evenodd"/></svg>',
   crew: '<svg viewBox="0 0 24 24"><path d="M8 2l5 3-1 6-4 2-4-2-1-6zM1 22l2-7 5-1 5 1 2 7zM17 5l4 2-1 5-3 1-2-1 1-5zM16 14l5 1 2 7h-6z"/></svg>',
   star: '<svg viewBox="0 0 24 24"><path d="M12 1l3.2 7.2 7.8.8-5.800 5.300 1.600 7.700L12 18l-6.800 4 1.600-7.700L1 9l7.800-.8z"/></svg>',
+  x: '<svg viewBox="0 0 24 24"><path d="M5 2l7 7 7-7 3 3-7 7 7 7-3 3-7-7-7 7-3-3 7-7-7-7z"/></svg>',
   buddy: '<svg viewBox="0 0 24 24"><path d="M7 2l4 2 0 5-4 2-4-2 0-5zM17 2l4 2 0 5-4 2-4-2 0-5zM1 22l1-7 5-2 5 3 5-3 5 2 1 7z"/></svg>',
   run: '<svg viewBox="0 0 24 24"><path d="M14 1l4 2-1 4-4 0-1-4zM6 8l6-2 4 3 4 1-1 3-5-1-1 3 4 3-1 6h-3l0-5-5-3-3 5-6 1 0-3 4-1 4-8-2 0-3 3-2-2z"/></svg>',
   tick: '<svg viewBox="0 0 24 24"><path d="M2 13l4-4 4 4L19 3l3 4-12 14z"/></svg>',
@@ -47,15 +48,14 @@ const screens = {
         : `<button class="btn big wide" data-do="start"><span class="bob">Start new workout</span></button>`}</div>`
   },
   pick() {
-    const d = me().draft, sec = secName(d.section)
+    const d = me().draft
     const n = d.picks.length
-    return `<div class="screen solid full"><div class="row"><button class="btn back paper" data-do="go:home" aria-label="Back">${icon.back}</button><div class="grow"><h2 class="title">${sec.name}</h2><p class="sub" id="hint">${pickHint(sec)}</p></div>${d.items.length ? '<button class="btn small ink" data-do="review">Wrap up</button>' : ''}${buddyButton()}</div>
+    return `<div class="screen solid full"><div class="row"><button class="btn back paper" data-do="go:home" aria-label="Back">${icon.back}</button><input class="find grow" type="search" data-in="q" autocomplete="off" placeholder="Search" aria-label="Search workouts" value="${esc(query)}">${d.items.length ? '<button class="btn small ink" data-do="review">Wrap up</button>' : ''}${buddyButton()}</div>
       <div id="bud">${buddyStrip()}</div>
       <div class="sections">${SECTIONS.map((s) => `<button class="${s.id === d.section ? 'on' : ''} ${d.done.includes(s.id) ? 'done' : ''}" data-do="section:${s.id}">${s.name}</button>`).join('')}</div>
-      <input class="find" type="search" data-in="q" autocomplete="off" placeholder="Search workouts" aria-label="Search workouts" value="${esc(query)}">
       ${chips('filter', filter, 'For you')}
-      <div class="scroll"><div class="tickets stagger" id="list">${ticketList()}</div></div>
-      <div class="dock"><button class="btn wide" id="confirm" data-do="confirm" ${n ? '' : 'disabled'}>${confirmText(n)}</button></div></div>`
+      <div class="scroll picking"><div class="tickets stagger" id="list">${ticketList()}</div></div>
+      <div class="dock"><div class="stickers" id="stickers">${d.picks.map(sticker).join('')}</div><button class="btn wide" id="confirm" data-do="confirm" ${n ? '' : 'disabled'}>${confirmText(n)}</button></div></div>`
   },
   setup() {
     const d = me().draft, sec = secName(d.section)
@@ -69,7 +69,7 @@ const screens = {
       <div id="bud">${buddyStrip()}</div>
       <h1>${ex.name}</h1>${L.list.length > 1 ? `<div class="combo">${L.list.map((x, i) => `<button class="${i === L.i ? 'on' : ''} ${x.sets.every((q) => q.done) ? 'done' : ''}" data-do="show:${i}">${BY_ID[x.ex].name}</button>`).join('')}</div>` : ''}
       <div class="space"></div>
-      <p class="plate last">${last ? `Last time, ${shortDate(last.t)}` : 'First time doing this one'}</p>
+      <div class="row setbar"><p class="plate last">${last ? `Last time, ${shortDate(last.t)}` : 'First time'}</p><span class="grow"></span><button data-do="sets:-1" aria-label="One set less" ${k.sets.length > 1 ? '' : 'disabled'}>−</button><b>${k.sets.length} ${k.sets.length === 1 ? 'set' : 'sets'}</b><button data-do="sets:1" aria-label="One set more" ${k.sets.length < 12 ? '' : 'disabled'}>+</button></div>
       <div class="sets">${k.sets.map((q, i) => `<div class="${i === L.s && !q.done ? 'now' : ''} ${q.done ? 'done' : ''}">
         <span class="was">${last?.sets[i] ? S.setText(k.ex, last.sets[i]) : '–'}</span>
         ${w ? `<button class="num" data-do="cell:${i}:lb" aria-label="Set ${i + 1} weight">${q.lb ?? '?'}<small>lb</small></button>` : ''}<button class="num" data-do="cell:${i}:reps" aria-label="Set ${i + 1} ${unit}">${q.reps}<small>${unit}</small></button>
@@ -171,6 +171,28 @@ function weightList() {
   return `<div class="wrow head"><span></span><span></span><span>12</span><span>8</span><span>${list.some((e) => p.w[e.id]?.useMax) ? 'MAX' : ''}</span></div>` + list.map((e) => `<button class="wrow" data-do="weight:${e.id}">${lift(e.id)}<span>${e.name}</span>${S.isWeighted(e.id) ? cell(e.id, '12') + cell(e.id, '8') + (p.w[e.id]?.useMax ? cell(e.id, 'max') : '<span></span>') : `<span class="span">${S.current(p, e.id, 'best') ? `Best ${S.current(p, e.id, 'best')} ${e.timed ? 'sec' : 'reps'}` : '–'}</span>`}</button>`).join('')
 }
 
+/** A small copy of a picked ticket, tucked behind the confirm button. */
+const sticker = (id) => `<button class="sticker" data-id="${id}" data-do="unpick:${id}" aria-label="Remove ${BY_ID[id].name}" style="--g:${g(id)};--tilt:${[-4, 3, -2, 5][id.length % 4]}deg"><canvas data-ex="${id}"></canvas><i>${icon.x}</i></button>`
+/** Sends a copy of the ticket's picture down to where its sticker goes. */
+function stick(id, from) {
+  const bar = $('#stickers'); bar.insertAdjacentHTML('beforeend', sticker(id))
+  const el = bar.lastElementChild; mountTickets(el); bar.scrollLeft = bar.scrollWidth
+  const land = () => el.animate([{ transform: 'rotate(var(--tilt)) scale(1.35, .7)' }, { transform: 'rotate(var(--tilt)) scale(.85, 1.2)', offset: 0.4 }, { transform: 'rotate(var(--tilt)) scale(1.08, .95)', offset: 0.7 }, { transform: 'rotate(var(--tilt))' }], { duration: 380 })
+  if (!from || matchMedia('(prefers-reduced-motion: reduce)').matches) return land()
+  const a = from.getBoundingClientRect(), b = el.getBoundingClientRect(), pic = $('canvas', from), fly = document.createElement('canvas')
+  fly.className = 'fly'; fly.width = pic.width; fly.height = pic.height; fly.getContext('2d').drawImage(pic, 0, 0)
+  fly.style.cssText = `--g:${g(id)};left:${a.left}px;top:${a.top}px;width:${a.width}px;height:${a.width}px`
+  document.body.append(fly); el.style.opacity = 0
+  const dx = b.left - a.left, dy = b.top - a.top, k = b.width / a.width
+  fly.animate([{ transform: 'none' }, { transform: `translate(${dx * 0.12}px, ${dy * 0.12 - 34}px) scale(${(1 + k) / 1.9}) rotate(-7deg)`, offset: 0.35, easing: 'ease-in' }, { transform: `translate(${dx}px, ${dy}px) scale(${k})` }], { duration: 430, easing: 'ease-out', fill: 'forwards' })
+  setTimeout(() => { fly.remove(); el.style.opacity = ''; land(); buzz(10) }, 430)
+}
+function unstick(id) {
+  const el = $(`.sticker[data-id="${id}"]`); if (!el) return
+  el.removeAttribute('data-do'); el.removeAttribute('data-id')
+  el.animate([{}, { transform: 'translateY(-14px) scale(1.15)', offset: 0.3 }, { transform: 'translateY(30px) scale(0)', marginRight: '-76px' }], { duration: 260, easing: 'ease-in', fill: 'forwards' })
+  setTimeout(() => el.remove(), 260)
+}
 const confirmText = (n) => (n ? `Confirm ${n}` : 'Pick a ticket')
 function itemRow(k) {
   const ex = BY_ID[k.ex]; if (!ex) return ''
@@ -221,7 +243,7 @@ function show(next) {
 function layLive() {
   if (view !== 'live') return
   const on = $('.combo .on', ui), top = $('.combo', ui) ?? $('h1', ui), h = ui.clientHeight || innerHeight
-  stage.between((top.offsetTop + top.offsetHeight) / h, $('.last', ui).offsetTop / h)
+  stage.between((top.offsetTop + top.offsetHeight) / h, $('.setbar', ui).offsetTop / h)
   if (on) on.parentElement.scrollLeft = on.offsetLeft - (on.parentElement.clientWidth - on.offsetWidth) / 2
 }
 function playLive() {
@@ -287,10 +309,6 @@ function holdUp(id, canPick) {
     <h2>${BY_ID[id].name}</h2><p><i style="--c:#f0230f"></i>${names(main)}${help.length ? `<br><i style="--c:#ff9c8a"></i>${names(help)}` : ''}</p><p class="tip">Swipe to turn it over</p>
     <div class="row"><button class="btn paper grow" data-do="close">Close</button>${canPick ? `<button class="btn grow" data-do="zoompick:${id}">${on ? 'Remove' : 'Select'}</button>` : ''}</div></div>`
   mountTickets(over); buzz(25)
-}
-function pickHint(sec) {
-  const h = filter === 'all' && !query ? S.habits(me()).group : null
-  return h ? `${new Date().toLocaleDateString('en-US', { weekday: 'long' })}s are often ${GROUPS[h].name.toLowerCase()}` : sec.hint
 }
 
 // ---------------------------------------------------------------- runs, from Strava by way of Health Connect
@@ -403,6 +421,7 @@ const actions = {
     if (on) burst($(`.ticket[data-id="${id}"] .fav`), ['#ffc62b', '#ffffff'], 10)
   },
   zoompick(id) { actions.close(); actions.pick(id, null, $(`.ticket[data-id="${id}"]`)) },
+  unpick(id) { actions.pick(id) },
   pick(id, _, el) {
     const d = me().draft
     S.togglePick(d, id); save()
@@ -410,7 +429,7 @@ const actions = {
       const at = d.picks.indexOf(t.dataset.id); t.classList.toggle('on', at >= 0); $('.tk', t).setAttribute('aria-pressed', at >= 0)
     })
     const c = $('#confirm'); c.disabled = !d.picks.length; c.textContent = confirmText(d.picks.length)
-    if (d.picks.includes(id)) { buzz(18); thump(c); burst($('.pic', el), [g(id), '#ffc62b', '#ffffff'], 10) }
+    if (!d.picks.includes(id)) { unstick(id); buzz(12) } else { stick(id, $('.face:not(.rear)', el)); buzz(18); thump(c); burst($('.pic', el), [g(id), '#ffc62b', '#ffffff'], 10) }
   },
   confirm() { const p = me(), sec = secName(p.draft.section); setup = p.draft.picks.map((id) => S.makePick(p, id, sec.sets)); tellNow(setup, sec.id, false); go('setup') },
   reps(i, r) { const k = setup[i]; k.reps = +r; k.lb = S.suggest(me(), k.ex, k.reps) ?? k.lb; recard(+i) },
@@ -436,6 +455,11 @@ const actions = {
     if (L.i !== was) { playLive(); stage.pop() }
     refresh()
     if (more) $('.sets .now')?.scrollIntoView({ inline: 'nearest', block: 'nearest' }); else { thump($('[data-do=finish]')); toast('All sets done') }
+  },
+  sets(dir) {
+    const L = me().draft.live; if (!S.resize(L, +dir)) return
+    save(); refresh(); stage.label(S.amount(L.list[L.i])); buzz(15); thump($('.setbar b'), 0.8)
+    if (+dir > 0) { const row = $('.sets', ui), el = row.lastElementChild; row.scrollLeft = row.scrollWidth; thump(el, 0.8) }
   },
   nudge(dir) {
     const L = me().draft.live, k = L.list[L.i], q = k.sets[L.s], f = S.isWeighted(k.ex) ? 'lb' : 'reps', step = f === 'lb' ? S.STEP : BY_ID[k.ex].timed ? 5 : 1
@@ -501,7 +525,7 @@ function setWeight(id, slot, v) {
   S.setCurrent(me(), id, slot, v)
 }
 function toOpenSet(L) { const q = L.list[L.i].sets, i = q.findIndex((x) => !x.done); L.s = i < 0 ? q.length - 1 : i }
-function relist() { const box = $('#list'); box.classList.remove('stagger'); box.innerHTML = view === 'pick' ? ticketList() : weightList(); if (view === 'pick') $('#hint').textContent = pickHint(secName(me().draft.section)); mountTickets(box) }
+function relist() { const box = $('#list'); box.classList.remove('stagger'); box.innerHTML = view === 'pick' ? ticketList() : weightList(); mountTickets(box) }
 function swapChips(k) { const f = $('.find', ui); f.value = ''; ui.querySelectorAll('.chips.slide button').forEach((b) => b.classList.toggle('on', b.dataset.do.endsWith(':' + k))); $('.scroll', ui).scrollTop = 0 }
 function turnOver(el) { if (!el) return; el.classList.toggle('over'); buzz(12) }
 function recard(i, f) {

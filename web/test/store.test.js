@@ -154,3 +154,10 @@ test('two main lifts run one after the other', () => {
   const L = p.draft.live, seen = []; do seen.push(`${L.i}${L.s}`); while (S.tick(L))
   assert.deepEqual(seen, ['00', '01', '10', '11'])
 })
+test('sets can be added and taken away during a workout', () => {
+  const p = S.newProfile('A'); p.draft = S.newDraft(); S.startLive(p, [{ ex: 'bench', n: 2, reps: 12, lb: 100 }])
+  const L = p.draft.live, k = L.list[0]; S.editSet(k, 1, 'reps', 9); S.tick(L); S.tick(L)
+  assert.ok(S.resize(L, 1)); assert.deepEqual(k.sets[2], { lb: 100, reps: 9, done: false }); assert.equal(L.s, 2)
+  assert.ok(S.resize(L, -1)); assert.equal(L.s, 1); assert.ok(S.resize(L, -1)); assert.equal(L.s, 0); assert.ok(!S.resize(L, -1)); assert.equal(k.sets.length, 1)
+  for (let i = 0; i < 11; i++) assert.ok(S.resize(L, 1)); assert.ok(!S.resize(L, 1))
+})

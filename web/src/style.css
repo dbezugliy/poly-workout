@@ -63,7 +63,7 @@ svg { display: block; fill: currentColor; }
 .week .hit { background: var(--sun); color: var(--ink); } .week .today { box-shadow: inset 0 -4px var(--red); }
 
 /* section picker */
-.sections { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; margin: 12px 0 8px; }
+.sections { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; margin: 8px 0 4px; }
 .sections button { min-height: 48px; padding: 4px 2px; font-size: 14px; line-height: 1.05; color: #fff; background: #0a5fb8; clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%); transition: transform .5s var(--spring), background .15s; }
 .sections .on { background: var(--paper); color: var(--ink); transform: scale(1.06) translateY(-2px); z-index: 1; }
 .sections .done { background: var(--teal); } .sections .done.on { background: #c9fff5; }
@@ -102,7 +102,7 @@ svg { display: block; fill: currentColor; }
 .plate { display: inline-block; background: var(--ink); color: #fff; padding: 7px 14px 8px; clip-path: polygon(9px 0, 100% 0, calc(100% - 9px) 100%, 0 100%); font-size: 15px; }
 .hud h1 { font-size: clamp(26px, 8.4vw, 38px); paint-order: stroke; -webkit-text-stroke: 8px var(--ink); margin: 8px 0; animation: drop .7s var(--spring); }
 .finish { display: grid; grid-template-columns: 76px 1fr 76px; gap: 8px; }
-.finish .btn { min-height: 78px; padding-inline: 6px; } .finish .pm { font-size: 34px; }
+.finish .btn { min-height: 66px; padding-inline: 6px; } .finish .pm { font-size: 34px; }
 .combo { position: relative; display: flex; gap: 6px; margin: 0 -6px; padding: 3px 6px; overflow-x: auto; scrollbar-width: none; } .combo button { flex: 1 0 29%; min-height: 48px; padding: 4px 8px; font-size: 14px; line-height: 1.1; background: #1b1e2ec7; color: #fff; clip-path: polygon(7px 0, 100% 0, calc(100% - 7px) 100%, 0 100%); transition: transform .5s var(--spring); }
 .combo .on { background: var(--sun); color: var(--ink); transform: scale(1.04); }
 
@@ -139,14 +139,23 @@ svg { display: block; fill: currentColor; }
 
 /* logging sets */
 .who.mid { align-self: center; font-size: 20px; padding-right: 20px; }
-.last { align-self: flex-start; font-size: 14px; }
-.sets { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(82px, 1fr); gap: 6px; overflow-x: auto; scrollbar-width: none; margin: 8px -16px 12px; padding: 0 16px 2px; }
-.sets > div { display: grid; gap: 4px; background: #1b1e2ed9; padding: 6px; clip-path: var(--cut); align-content: end; } .sets .now { background: var(--sun); } .sets .done { background: #0f7f72; }
-.sets .was { text-align: center; font-size: 14px; color: #cdd9ee; } .sets .now .was { color: var(--ink); } .sets .done .was { color: #fff; }
-.sets .num { min-height: 48px; background: var(--paper); color: var(--ink); font-size: 18px; } .sets small { display: block; font: 600 12px 'Chakra Petch'; text-transform: none; }
+.last { font-size: 14px; }
+.setbar { gap: 0; } .setbar button { width: 48px; height: 44px; background: var(--paper); color: var(--ink); font: 400 24px/1 'Zen Dots'; clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%); transition: transform .5s var(--spring); } .setbar button:active { transform: scale(1.15, .8); } .setbar button:disabled { opacity: .45; } .setbar b { min-width: 66px; padding: 0 6px; text-align: center; font-weight: 600; font-size: 16px; background: var(--ink); line-height: 34px; }
+.sets { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(82px, 1fr); gap: 6px; overflow-x: auto; scrollbar-width: none; margin: 6px -16px 8px; padding: 0 16px 2px; }
+.sets > div { display: grid; gap: 3px; background: #1b1e2ed9; padding: 4px 5px 5px; clip-path: var(--cut); align-content: end; } .sets .now { background: var(--sun); } .sets .done { background: #0f7f72; }
+.sets .was { text-align: center; font-size: 13px; line-height: 1.2; color: #cdd9ee; } .sets .now .was { color: var(--ink); } .sets .done .was { color: #fff; }
+.sets .num { min-height: 40px; padding: 0; background: var(--paper); color: var(--ink); font-size: 16px; white-space: nowrap; } .sets small { margin-left: 3px; font: 600 12px 'Chakra Petch'; text-transform: none; }
 .sets button { transition: transform .5s var(--spring); } .sets button:active { transform: scale(1.1, .82); }
-.tick { min-height: 48px; display: grid; place-items: center; background: #ffffff2e; color: #fff; font: 400 18px 'Zen Dots'; } .sets .now .tick { background: var(--ink); } .sets .done .tick { background: var(--teal); } .tick svg { width: 28px; height: 28px; }
+.tick { min-height: 40px; display: grid; place-items: center; background: #ffffff2e; color: #fff; font: 400 18px 'Zen Dots'; } .sets .now .tick { background: var(--ink); } .sets .done .tick { background: var(--teal); } .tick svg { width: 28px; height: 28px; }
 .combo .done:not(.on) { background: var(--teal); }
+
+/* picked tickets, stuck behind the confirm button */
+.picking { padding-bottom: 84px; } .dock .btn { position: relative; z-index: 1; }
+.stickers { position: absolute; left: -6px; right: -6px; bottom: calc(100% - 9px); display: flex; gap: 9px; padding: 12px 8px 0; overflow-x: auto; scrollbar-width: none; pointer-events: none; }
+.sticker { position: relative; flex: none; width: 70px; height: 78px; padding: 3px; background: var(--paper); box-shadow: 0 0 0 2px var(--ink); transform: rotate(var(--tilt)); pointer-events: auto; }
+.sticker canvas, .fly { display: block; width: 100%; image-rendering: pixelated; background: linear-gradient(160deg, #ffffff42 0 34%, #fff0 34.4%), var(--g); } .sticker canvas { height: 64px; object-fit: contain; }
+.sticker i { position: absolute; top: -7px; right: -7px; width: 22px; height: 22px; display: grid; place-items: center; background: var(--ink); color: #fff; clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); } .sticker svg { width: 10px; height: 10px; }
+.fly { position: fixed; z-index: 40; transform-origin: 0 0; box-shadow: 0 0 0 5px var(--paper); pointer-events: none; }
 
 /* number pad, progress tower */
 .readout { text-align: center; font-size: 40px; background: var(--mist); padding: 12px; margin-bottom: 10px; } .readout small { font: 600 18px 'Chakra Petch'; text-transform: none; }
