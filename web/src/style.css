@@ -182,7 +182,7 @@ svg { display: block; fill: currentColor; }
 .tick { min-height: 40px; display: grid; place-items: center; background: #ffffff2e; color: #fff; font: 400 18px 'Zen Dots'; } .sets .now .tick { background: var(--ink); } .sets .done .tick { background: var(--teal); } .tick svg { width: 28px; height: 28px; }
 .combo.shake { touch-action: none; } .combo.shake button { animation: shake .26s ease-in-out infinite alternate; } .combo.shake button:nth-child(even) { animation-delay: -.13s; animation-duration: .23s; }
 .combo .grab { z-index: 2; position: relative; animation: none !important; scale: 1.08; } @keyframes shake { from { rotate: -1.6deg; } to { rotate: 1.6deg; } }
-.mid { position: absolute; inset: 12% 18%; background: none; }
+.laptap { position: absolute; inset: 12% 18%; background: none; }
 .combo .done:not(.on) { background: var(--teal); }
 
 /* picked tickets, stuck behind the confirm button */
