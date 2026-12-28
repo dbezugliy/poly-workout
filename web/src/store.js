@@ -203,6 +203,53 @@ export function finishLive(p, everything) {
   if (next) d.section = next.id
   return next?.id ?? null
 }
+/** Leaves the running section without saving any of it. */
+export function dropLive(d) { d.live = null; d.picks = [] }
+/** Takes the current exercise out of the running section. False when it was the only one, which ends the section. */
+export function dropMove(d) {
+  const L = d.live; L.list.splice(L.i, 1)
+  if (!L.list.length) { dropLive(d); return false }
+  L.i = Math.min(L.i, L.list.length - 1)
+  const q = L.list[L.i].sets, open = q.findIndex((x) => !x.done); L.s = open < 0 ? q.length - 1 : open
+  return true
+}
+
+// ---- changing what is already logged. w is a finished workout, or the draft of the current one.
+const bestIn = (p, items, id, slot) => Math.max(0, ...items.filter((k) => k.ex === id).flatMap((k) => k.sets).filter((s) => slot === 'best' || slotFor(s.reps) === slot).map((s) => (slot === 'best' ? s.reps : s.lb) || 0))
+/** Files a number under the day it was reached, if it was a step up then. Later steps typed in by hand are never overruled. */
+function fileStep(p, id, slot, v, t) {
+  if (!v) return
+  const h = (entry(p, id).hist[slot] ??= []), at = h.filter((x) => x.t <= t).length, later = h.slice(at).filter((x) => x.v <= v)
+  if (at && h[at - 1].v >= v) return
+  if (later.some((x) => !p.sessions.some((s) => s.start === x.t) && p.draft?.start !== x.t)) return
+  const same = at && dayKey(h[at - 1].t) === dayKey(t) ? 1 : 0
+  h.splice(at - same, same + later.length, { v, t })
+}
+/** Replaces the sets of a logged exercise, or removes it when there are none, and brings the progress it made into line. */
+export function amend(p, w, i, sets) {
+  const { ex: id, section } = w.items[i], rounds = BY_ID[id].rounds, slots = rounds ? [] : slotsOf(p, id), was = slots.map((s) => bestIn(p, w.items, id, s))
+  if (sets.length) w.items[i].sets = sets; else w.items.splice(i, 1)
+  const all = [...p.sessions, ...(p.draft ? [p.draft] : [])]
+  slots.forEach((slot, n) => {
+    const now = bestIn(p, w.items, id, slot), old = was[n]; if (now === old) return
+    const h = histOf(p, id, slot), at = h.findIndex((x) => x.t === w.start && x.v === old)
+    if (at >= 0) h.splice(at, 1)
+    fileStep(p, id, slot, now, w.start)
+    // Workouts that were in the shadow of the old number may now count as steps themselves.
+    if (at >= 0) for (const s of all) if (s !== w && dayKey(s.start) >= dayKey(w.start)) { const v = bestIn(p, s.items, id, slot); if (v < old) fileStep(p, id, slot, v, s.start) }
+  })
+  if (!rounds) for (const s of all) if (s.start >= w.start) for (const k of s.items) if (k.ex === id) {
+    let up = 0
+    for (const slot of slots) { const h = histOf(p, id, slot), at = h.findIndex((x) => x.t === s.start && x.v === bestIn(p, [k], id, slot)); if (at > 0) up = Math.max(up, h[at].v - h[at - 1].v) }
+    if (up) k.up = Math.round(up * 10) / 10; else delete k.up
+  }
+  if (w === p.draft && !w.items.some((k) => k.section === section)) w.done = w.done.filter((x) => x !== section)
+}
+/** Deletes a finished workout, or the current one, along with the progress it made. */
+export function dropWorkout(p, w) {
+  while (w.items.length) amend(p, w, 0, [])
+  if (w === p.draft) p.draft = null; else p.sessions = p.sessions.filter((s) => s !== w)
+}
 export function completeWorkout(p, now = Date.now()) {
   const d = p.draft
   if (!d?.items.length) return null

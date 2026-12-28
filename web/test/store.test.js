@@ -259,3 +259,22 @@ test('Darebee filters take several choices at once', () => {
   const all = ['easy', 'hard', 'advanced'].map((d) => ({ t: d, f: 'abs', ty: 'hiit', d, e: 'none' })), found = (w) => findDare({ f: [], ty: [], d: [], e: [], ...w }, '', all).map((x) => x.t)
   assert.deepEqual(found({ d: ['hard', 'advanced'] }), ['hard', 'advanced']); assert.equal(found({}).length, 3); assert.equal(found({ d: ['hard'], ty: ['yoga'] }).length, 0)
 })
+test('a section, or one exercise of it, can be dropped while lifting', () => {
+  const p = S.newProfile('A'); p.draft = S.newDraft()
+  S.startLive(p, ['dips', 'curl', 'hammer'].map((x) => S.makePick(p, x, 3))); const L = p.draft.live
+  L.i = 2; assert.ok(S.dropMove(p.draft)); assert.deepEqual([L.i, L.s, L.list.map((k) => k.ex)], [1, 0, ['dips', 'curl']])
+  assert.ok(S.dropMove(p.draft)); assert.ok(!S.dropMove(p.draft)); assert.equal(p.draft.live, null); assert.deepEqual(p.draft.items, [])
+})
+test('changing a logged workout corrects the progress it made', () => {
+  const p = S.newProfile('A'), T = (d) => new Date(2026, 0, d, 10).getTime(), hist = () => S.histOf(p, 'bench', '12').map((x) => x.v)
+  const log = (d, lb) => { p.draft = S.newDraft(T(d)); S.startLive(p, [{ ex: 'bench', n: 2, reps: 12, lb }]); S.finishLive(p, true); return S.completeWorkout(p) }
+  const a = log(1, 100), b = log(5, 140), c = log(8, 110)
+  assert.deepEqual(hist(), [100, 140]); const set = (lb) => [{ lb, reps: 12 }]
+  S.amend(p, b, 0, set(105)); assert.deepEqual(hist(), [100, 105, 110]); assert.equal(b.items[0].up, 5); assert.equal(c.items[0].up, 5)
+  S.amend(p, b, 0, set(120)); assert.deepEqual(hist(), [100, 120]); assert.equal(c.items[0].up, undefined)
+  S.dropWorkout(p, b); assert.deepEqual(hist(), [100, 110]); assert.equal(p.sessions.length, 2)
+  S.setCurrent(p, 'bench', '12', 130, T(9)); S.amend(p, c, 0, set(150)); assert.deepEqual(hist(), [100, 130])
+  S.dropWorkout(p, c); S.dropWorkout(p, a); assert.deepEqual(hist(), [130])
+  p.draft = S.newDraft(T(12)); S.startLive(p, [{ ex: 'bench', n: 1, reps: 12, lb: 135 }]); S.finishLive(p, true); assert.deepEqual(p.draft.done, ['main'])
+  S.amend(p, p.draft, 0, []); assert.deepEqual(hist(), [130]); assert.deepEqual(p.draft.done, [])
+})

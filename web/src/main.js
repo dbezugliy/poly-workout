@@ -35,6 +35,7 @@ const icon = {
   tick: '<svg viewBox="0 0 24 24"><path d="M2 13l4-4 4 4L19 3l3 4-12 14z"/></svg>',
   moon: '<svg viewBox="0 0 24 24"><path d="M13 1L5 5 2 12l3 7 8 4 8-3 2-5-6 1-5-3-2-6z"/></svg>',
   sun: '<svg viewBox="0 0 24 24"><path d="M12 6l5 2 2 5-3 4-5 1-5-3 0-5zM11 0h3v4h-3zM11 20h3v4h-3zM0 11h4v3H0zM21 11h3v3h-3zM3 5l2-2 3 3-2 2zM17 18l2-2 3 3-2 2zM18 5l2-2 2 2-3 3z"/></svg>',
+  pen: '<svg viewBox="0 0 24 24"><path d="M17 1l6 6-3 3-6-6zM12 6l6 6L8 22l-7 1 1-7z"/></svg>',
   back: '<svg width="22" height="22" viewBox="0 0 24 24"><path d="M15 2l5 4-7 6 7 6-5 4L3 12z"/></svg>',
 }
 
@@ -70,7 +71,7 @@ const screens = {
   },
   live() {
     const L = me().draft.live, k = L.list[L.i], ex = BY_ID[k.ex], w = S.isWeighted(k.ex), last = S.lastTime(me(), k.ex), unit = ex.timed ? 'sec' : 'reps'
-    return `<div class="screen hud full" style="padding-bottom:calc(var(--bottom) + 14px)"><div class="row lifthead"><span class="plate">${secName(L.section).name}</span><button class="plate num" id="clock" data-do="watch" aria-label="Stopwatch">0:00</button><h1 class="${ex.name.length > 20 ? 'long' : ''}">${ex.name}</h1></div>
+    return `<div class="screen hud full" style="padding-bottom:calc(var(--bottom) + 14px)"><div class="row lifthead"><button class="plate quit" data-do="quit" aria-label="Stop this section">${icon.x}</button><span class="plate">${secName(L.section).name}</span><button class="plate num" id="clock" data-do="watch" aria-label="Stopwatch">0:00</button><h1 class="${ex.name.length > 20 ? 'long' : ''}">${ex.name}</h1></div>
       <div id="bud">${buddyStrip()}</div>
       ${L.list.length > 1 ? `<div class="combo">${L.list.map((x, i) => `<button class="${i === L.i ? 'on' : ''} ${x.sets.every((q) => q.done) ? 'done' : ''}" data-do="show:${i}">${BY_ID[x.ex].name}</button>`).join('')}</div>` : ''}
       <div class="space">${L.watch ? WATCH : ''}</div>
@@ -84,7 +85,7 @@ const screens = {
   review() {
     const d = me().draft
     return `<div class="screen" style="padding-bottom:0"><div class="space"></div>
-      <div class="panel"><div style="max-height:34vh;overflow-y:auto">${d.items.map(itemRow).join('')}</div>
+      <div class="panel"><p class="tip">Tap an exercise to change or remove it.</p><div style="max-height:34vh;overflow-y:auto">${d.items.map((k, i) => itemRow(k, `fix:now:${i}`)).join('')}</div>
       <button class="btn wide" style="margin-top:12px" data-do="complete">Complete workout</button><button class="btn small sky wide" style="margin-top:8px" data-do="more">Add a workout</button></div></div>`
   },
   calendar() {
@@ -225,9 +226,10 @@ function unstick(id) {
   setTimeout(() => el.remove(), 260)
 }
 const confirmText = (n) => (n ? `Confirm ${n}` : 'Pick a ticket')
-function itemRow(k) {
+/** One logged exercise. Tapping it opens it for changes. */
+function itemRow(k, act) {
   const ex = BY_ID[k.ex]; if (!ex) return ''
-  return `<div class="item">${lift(k.ex)}<div class="grow" style="flex:1">${ex.name}<br><span>${S.amount(k)}</span></div>${k.up > 0 ? `<span class="up">+${k.up} ${S.isWeighted(k.ex) ? 'lb' : ex.timed ? 'sec' : 'reps'}</span>` : ''}</div>`
+  return `<button class="item" data-do="${act}" aria-label="Change ${ex.name}">${lift(k.ex)}<span class="grow what"><b>${ex.name}</b><br>${S.amount(k)}</span>${k.up > 0 ? `<span class="up">+${k.up} ${S.isWeighted(k.ex) ? 'lb' : ex.timed ? 'sec' : 'reps'}</span>` : ''}<i class="pen">${icon.pen}</i></button>`
 }
 function setupCard(k, i) {
   const p = me(), ex = BY_ID[k.ex], w = S.isWeighted(k.ex), last = S.lastTime(p, k.ex), types = typesOf(k.ex)
@@ -242,7 +244,7 @@ function dayCards(days) {
   const when = new Date(day + 'T12:00').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })
   const list = days[day] ?? []
   if (!list.length) return `<div class="card"><h3>${when}</h3><p style="margin-top:6px">No workout on this day.</p></div>`
-  return list.map((s) => s.run ? `<div class="card"><h3>${when}</h3><div class="item"><span class="badge">${icon.run}</span><div class="grow" style="flex:1">${esc(s.title || s.type)}<br><span>${[miles(s.metres), `${Math.max(1, Math.round((s.end - s.start) / 60000))} min`, pace(s)].filter(Boolean).join(' · ')}</span></div></div><p>${new Date(s.start).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}, from Strava</p></div>` : `<div class="card"><h3>${when}</h3><p style="margin:4px 0 6px">${new Date(s.start).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}, ${Math.max(1, Math.round((s.end - s.start) / 60000))} min</p>${s.items.map((k, i) => `${i === 0 || s.items[i - 1].section !== k.section ? `<p style="color:#4a5870;margin-top:6px">${secName(k.section)?.name ?? ''}</p>` : ''}${itemRow(k)}`).join('')}<button class="link" data-do="ask-drop:${s.id}">Delete this session</button></div>`).join('')
+  return list.map((s) => s.run ? `<div class="card"><h3>${when}</h3><div class="item"><span class="badge">${icon.run}</span><div class="grow" style="flex:1">${esc(s.title || s.type)}<br><span>${[miles(s.metres), `${Math.max(1, Math.round((s.end - s.start) / 60000))} min`, pace(s)].filter(Boolean).join(' · ')}</span></div></div><p>${new Date(s.start).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}, from Strava</p></div>` : `<div class="card"><h3>${when}</h3><p style="margin:4px 0 6px">${new Date(s.start).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}, ${Math.max(1, Math.round((s.end - s.start) / 60000))} min</p>${s.items.map((k, i) => `${i === 0 || s.items[i - 1].section !== k.section ? `<p style="color:#4a5870;margin-top:6px">${secName(k.section)?.name ?? ''}</p>` : ''}${itemRow(k, `fix:${s.id}:${i}`)}`).join('')}<button class="link" data-do="ask-drop:${s.id}">Delete this session</button></div>`).join('')
 }
 function weekRun(days) {
   const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - d.getDay())
@@ -302,6 +304,22 @@ function refresh() {
   layLive()
 }
 function toast(t) { $('.toast')?.remove(); const d = document.createElement('div'); d.className = 'toast'; d.setAttribute('role', 'status'); d.textContent = t; document.body.append(d); setTimeout(() => d.remove(), 1500) }
+/** The workout behind a row: a finished one by its id, or the one going on. */
+const logged = (where) => (where === 'now' ? me().draft : me().sessions.find((s) => s.id === where))
+let fixing = null
+function fixSheet(first) {
+  const { ex: id, sets } = fixing, ex = BY_ID[id], w = S.isWeighted(id), y = $('.fixes', over)?.scrollTop ?? 0
+  const rows = ex.rounds ? `<div class="setbar rounds fixn"><button data-do="fix-less:0" aria-label="One round less" ${sets.length > 1 ? '' : 'disabled'}>−</button><b>${sets.length} ${sets.length === 1 ? 'round' : 'rounds'}</b><button data-do="fix-more" aria-label="One round more">+</button></div>`
+    : `<div class="fixes">${sets.map((s, i) => `<div class="fixrow"><span>Set ${i + 1}</span>${w ? `<button class="num" data-do="fix-set:${i}:lb" aria-label="Set ${i + 1} weight">${s.lb || '?'} <small>lb</small></button>` : ''}<button class="num" data-do="fix-set:${i}:reps" aria-label="Set ${i + 1} ${ex.timed ? 'seconds' : 'reps'}">${s.fail && !s.reps ? '<small>Failure</small>' : `${s.reps} <small>${s.fail ? 'to fail' : ex.timed ? 'sec' : 'reps'}</small>`}</button><button class="cut" data-do="fix-less:${i}" aria-label="Remove set ${i + 1}" ${sets.length > 1 ? '' : 'disabled'}>${icon.x}</button></div>`).join('')}</div><button class="btn small sky wide" style="margin-top:10px" data-do="fix-more">Add a set</button>`
+  over.innerHTML = `<div class="sheet"><h2>${ex.name}</h2>${rows}<div class="row" style="margin-top:12px"><button class="btn paper grow" data-do="close">Cancel</button><button class="btn grow" data-do="fix-save">Save</button></div><button class="link" data-do="fix-drop">Remove this exercise</button></div>`
+  if (!first) { still('.sheet'); const box = $('.fixes', over); if (box) box.scrollTop = y }
+}
+function applyFix(sets) {
+  const p = me(), w = logged(fixing.where)
+  S.amend(p, w, fixing.i, sets); if (!w.items.length && w !== p.draft) S.dropWorkout(p, w)
+  fixing = null; save(); over.innerHTML = ''; buzz(20)
+  if (view === 'review' && !w.items.length) go('pick'); else refresh()
+}
 function ask(title, text, yes, act) { over.innerHTML = `<div class="sheet"><h2>${title}</h2><p>${text}</p><div class="row" style="margin-top:16px"><button class="btn paper grow" data-do="close">Keep it</button><button class="btn grow" data-do="${act}">${yes}</button></div></div>` }
 const SLOT = { 12: '12 reps', 8: '8 reps', max: 'Max', best: 'Best' }
 const unitOf = (id) => (S.isWeighted(id) ? 'lb' : BY_ID[id].timed ? 'sec' : 'reps')
@@ -407,7 +425,7 @@ function connect() {
   link?.close(); link = null; buds = {}
   const p = me(); if (!p?.buddy) return
   link = new Link(p.buddy.code, (m) => {
-    if (m.id === p.id) return
+    if (!p.buddy || m.id === p.id) return
     const isNew = !p.buddy.people[m.id], live = Date.now() - m.t < 60000, b = (buds[m.id] ??= { id: m.id }), kind = m.k === 'hi' ? 'met' : 't'
     // Greetings and workouts are kept apart by the broker, so each has its own latest.
     if (m.t <= (b[kind] ?? 0)) return
@@ -468,7 +486,7 @@ const actions = {
   start() { const p = me(); p.draft = S.newDraft(); filter = 'all'; query = ''; save(); go('pick') },
   resume() { const d = me().draft; go(d.live ? 'live' : S.sections(d).every((s) => d.done.includes(s.id)) ? 'review' : 'pick') },
   'ask-discard': () => ask('Discard workout?', 'What you did in it so far will not be saved.', 'Discard', 'discard'),
-  discard() { tell({ k: 'done' }); me().draft = null; save(); over.innerHTML = ''; refresh() },
+  discard() { tell({ k: 'done' }); S.dropWorkout(me(), me().draft); save(); over.innerHTML = ''; refresh() },
   close() { dropBig(); const back = pad?.back; pad = null; over.innerHTML = ''; if (back) return back(); sheet = null; if (view === 'weights') refresh() },
   key(k) {
     if (pad.fresh && k !== 'del') pad.text = ''
@@ -562,6 +580,24 @@ const actions = {
     stage.react(+dir > 0 ? 'up' : 'down')
     if (+dir > 0) { stage.pop(); burst(el, ['#1fb8a6', '#ffc62b', '#ffffff']) }
   },
+  quit() {
+    const L = me().draft.live, n = S.ticked(L), name = secName(L.section).name
+    over.innerHTML = `<div class="sheet"><h2>Not feeling it?</h2><p>${n ? `Your ${n} ticked ${n === 1 ? 'set' : 'sets'} here will not be saved.` : 'Nothing here is saved yet.'} Sections you already finished stay.</p>
+      ${L.list.length > 1 ? `<button class="btn sun wide" style="margin-top:16px" data-do="quit-move">Drop ${BY_ID[L.list[L.i].ex].name}</button>` : ''}<button class="btn wide" style="margin-top:10px" data-do="quit-all">Discard ${name}</button><button class="btn paper wide" style="margin-top:10px" data-do="close">Keep going</button></div>`
+  },
+  'quit-move'() { const d = me().draft; if (!S.dropMove(d)) return actions['quit-all'](); save(); over.innerHTML = ''; buzz(25); tellNow(d.live.list, d.live.section, true); playLive(); stage.pop(); refresh() },
+  'quit-all'() { const d = me().draft, name = secName(d.live.section).name; d.section = d.live.section; S.dropLive(d); filter = 'all'; query = ''; shown = 40; save(); over.innerHTML = ''; buzz(25); go('pick'); toast(`${name} discarded`) },
+  // Changing something already logged: a copy is edited, and only Save puts it back.
+  fix(where, i) { const w = logged(where), k = w.items[i]; fixing = { where, i: +i, ex: k.ex, sets: structuredClone(k.sets) }; fixSheet(true) },
+  'fix-set'(i, f) {
+    const s = fixing.sets[i], timed = BY_ID[fixing.ex].timed
+    askNumber(`Set ${+i + 1}`, f === 'lb' ? 'lb' : timed ? 'sec' : 'reps', s[f] || null, (v) => { s[f] = f === 'lb' ? Math.max(0, Math.min(1500, Math.round((v || 0) * 10) / 10)) : Math.max(s.fail ? 0 : 1, Math.min(3600, Math.round(v || 0))) }, () => fixSheet(),
+      f === 'reps' && [s.fail ? 'Not to failure' : 'Until failure', () => S.setFail(me(), fixing, +i)])
+  },
+  'fix-less'(i) { fixing.sets.splice(+i, 1); buzz(12); fixSheet() },
+  'fix-more'() { if (fixing.sets.length < S.MANY) fixing.sets.push({ ...fixing.sets.at(-1) }); buzz(12); fixSheet() },
+  'fix-save'() { applyFix(fixing.sets); toast('Saved') },
+  'fix-drop'() { applyFix([]); toast('Removed') },
   finish() {
     const L = me().draft.live, on = S.ticked(L), off = S.unticked(L)
     if (!on || !off) return actions.done('all')
@@ -573,8 +609,8 @@ const actions = {
   complete(_, __, el) { const s = S.completeWorkout(me()); tell({ k: 'done' }); save(); buzz(70); burst(el, undefined, 30); month = null; day = s && S.dayKey(s.start); if (s) { const d = new Date(s.start); month = [d.getFullYear(), d.getMonth()] } setTimeout(() => { go('calendar'); toast('Workout saved') }, 260) },
   month(d) { const x = new Date(month[0], month[1] + +d, 1); month = [x.getFullYear(), x.getMonth()]; refresh(); thump($('.cal'), 0.35) },
   day(k) { day = k; ui.querySelectorAll('.day').forEach((b) => b.classList.toggle('sel', b.dataset.do === 'day:' + k)); const box = $('#day'); box.innerHTML = dayCards(S.byDay(me())); mountTickets(box); thump(box, 0.25) },
-  'ask-drop': (id) => ask('Delete this session?', 'It will be removed from your calendar for good.', 'Delete', 'drop:' + id),
-  drop(id) { const p = me(); p.sessions = p.sessions.filter((s) => s.id !== id); save(); over.innerHTML = ''; refresh() },
+  'ask-drop': (id) => ask('Delete this session?', 'It leaves your calendar for good, and so does any progress it added to Weights.', 'Delete', 'drop:' + id),
+  drop(id) { const p = me(); S.dropWorkout(p, p.sessions.find((s) => s.id === id)); save(); over.innerHTML = ''; refresh() },
   weight(id) { weightSheet(id) },
   w(id, slot, dir) {
     const v = S.current(me(), id, slot)
