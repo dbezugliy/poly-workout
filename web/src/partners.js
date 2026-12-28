@@ -13,7 +13,7 @@ const PI = Math.PI, COLUMN = 0.72   // how far each cable column is from the mid
 function needs(ex) {
   if (!['smith', 'cable'].includes(ex.station)) return ex.station
   const c = ex.gear.cable
-  return ex.gear.bar === 'smith' ? 'rack' : c ? (c.mid || c.one || c.split ? 'cable' : 'cables') : 'bench'
+  return ex.gear.bar === 'smith' ? 'rack' : c ? (c.mid || c.one || c.split || c.alt === 'mid' ? 'cable' : 'cables') : 'bench'
 }
 /** The places an exercise can be done, best first. Each is a list of what it takes up. */
 const places = (ex, guest) => ({

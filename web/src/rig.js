@@ -3,6 +3,7 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 
 import { GRAY } from './rig-look.js'
+import { STAND } from './pose.js'
 export { GRAY }
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z)
@@ -274,9 +275,18 @@ function buildHead(look) {
 
 const LERP3 = ['hip', 'hand', 'handR', 'elbow', 'elbowR', 'foot', 'footR', 'knee', 'kneeR']
 const LERP1 = ['pitch', 'bend', 'twist', 'head', 'toe', 'toeR', 'roll']
-export const STAND = { hip: [0, 0.9, 0], pitch: 0, bend: 0, twist: 0, head: 0, hand: [0.24, 0.88, 0.04], elbow: [0.25, 0, -1], foot: [0.13, 0.09, 0], knee: [0.12, 0, 1], toe: 0, roll: 0 }
+// Limbs can be posed two ways. hand and foot say where the end goes, for hands on a bar or feet on the floor.
+// up + fore and thigh + shin say which way each bone points, for anything that swings on a joint: curls, raises, flies, kicks.
+const DIRS = ['up', 'fore', 'thigh', 'shin']
+// ankle: how far the foot points, for legs posed by bones. drop: hands hang on straight arms. reach: hands stay out in front on straight arms. clasp: hands behind the head. sole: feet turned sole to sole.
+const EXTRA = { ankle: 20, drop: 0, reach: 0, clasp: 0, sole: 0 }
+function slerp(a, b, k) {
+  const A = V(...a).normalize(), B = V(...b).normalize(), w = Math.acos(Math.max(-1, Math.min(1, A.dot(B))))
+  return w < 0.001 ? A : A.multiplyScalar(Math.sin((1 - k) * w) / Math.sin(w)).addScaledVector(B, Math.sin(k * w) / Math.sin(w))
+}
+export { STAND }
 const mirror = (p) => [-p[0], p[1], p[2]]
-const full = (p) => ({ ...p, handR: p.handR ?? mirror(p.hand), elbowR: p.elbowR ?? mirror(p.elbow), footR: p.footR ?? mirror(p.foot), kneeR: p.kneeR ?? mirror(p.knee), toeR: p.toeR ?? p.toe })
+const full = (p) => ({ ...p, handR: p.handR ?? mirror(p.hand), elbowR: p.elbowR ?? mirror(p.elbow), footR: p.footR ?? mirror(p.foot), kneeR: p.kneeR ?? mirror(p.knee), toeR: p.toeR ?? p.toe, ...Object.fromEntries(DIRS.map((d) => [d + 'R', p[d + 'R'] === undefined ? p[d] && mirror(p[d]) : p[d + 'R']])) })
 
 // Winds up a touch, whips through the middle, slides a little past the pose and settles.
 const snap = (k) => {
@@ -295,6 +305,9 @@ export function poseAt(base, keys, t) {
   const A = full({ ...b, ...a0 }), B = full({ ...b, ...b0 }), o = {}
   for (const f of LERP3) o[f] = A[f].map((v, n) => v + (B[f][n] - v) * k)
   for (const f of LERP1) o[f] = A[f] + (B[f] - A[f]) * k
+  for (const f in EXTRA) { const x = A[f] ?? EXTRA[f]; o[f] = x + ((B[f] ?? EXTRA[f]) - x) * k }
+  for (const d of DIRS) for (const f of [d, d + 'R']) if (A[f] && B[f]) o[f] = slerp(A[f], B[f], k)
+  if (A.sh && B.sh) o.sh = A.sh.map((v, n) => v + (B.sh[n] - v) * k)
   // Nothing sinks through the floor when a move overshoots.
   if (!o.roll) for (const f of ['hand', 'handR', 'foot', 'footR']) o[f][1] = Math.max(o[f][1], Math.min(A[f][1], B[f][1]))
   return o
@@ -315,7 +328,7 @@ export class Rig {
     this.group = new THREE.Group()   // place and turn this one
     this.body = new THREE.Group()    // rolls about the body's own length
     this.group.add(this.body)
-    this.hands = [V(), V()]
+    this.hands = [V(), V(), V(), V()]   // both hands, then both ankles
     this.setLook(look)
   }
   setLook(look) {
@@ -408,7 +421,7 @@ export class Rig {
     this.body.quaternion.identity(); this.body.position.set(0, 0, 0)
     if (p.tip) { this.body.quaternion.copy(p.tip.q); this.body.position.copy(p.tip.at) }
     this.swirls?.forEach((s) => { s.rotation.z = -t * Math.PI * 4 })
-    if (p.roll) { const a = p.roll * rad, py = 0.14; this.body.rotation.z = a; this.body.position.set(Math.sin(a) * py, py - Math.cos(a) * py + Math.sin(a) * 0.08, 0) }
+    if (p.roll) { const a = p.roll * rad, py = 0.14; this.body.rotation.z = a; this.body.position.set(Math.sin(a) * py, py - Math.cos(a) * py + Math.abs(Math.sin(a)) * 0.08, 0) }
     // spine
     const at = (s) => {
       const a = (p.pitch + p.bend * Math.max(0, s)) * rad, tw = p.twist * rad * Math.min(1, Math.max(0, s))
@@ -416,6 +429,8 @@ export class Rig {
       return { u, x: V().copy(x).multiplyScalar(Math.cos(tw)).addScaledVector(f, -Math.sin(tw)), f: V().copy(f).multiplyScalar(Math.cos(tw)).addScaledVector(x, Math.sin(tw)) }
     }
     const hip = V(...p.hip)
+    // sh pins the shoulders, for moves that roll up from them.
+    if (p.sh) { hip.set(0, 0, 0); for (let i = 0; i < 6; i++) hip.addScaledVector(at((0.86 * (i + 0.5)) / 6).u, -0.43 / 6); hip.add(V(...p.sh)) }
     const L = this.look, wa = 1 + L.waist * 0.26, reach = 0.165 + L.shoulders * 0.022 + L.chest * 0.012
     const spec = [[-0.09, 0.07, 0.07], [-0.05, 0.135, 0.105], [0.03, 0.145, 0.108], [0.1, 0.125 * wa, 0.1 * wa], [0.13, 0.13 * wa, 0.105 * wa], [0.28, 0.14 * (1 + L.chest * 0.1), 0.11 * (1 + L.chest * 0.16)], [0.38, 0.165 * (1 + L.chest * 0.13), 0.122 * (1 + L.chest * 0.34)], [0.46, 0.15 * (1 + L.shoulders * 0.14), 0.092 * (1 + L.chest * 0.1)], [0.5, 0.055, 0.055], [0.6, 0.05, 0.05]]
     const rings = []
@@ -430,20 +445,41 @@ export class Rig {
     this.head.position.copy(nk.pt).addScaledVector(hu, 0.13).addScaledVector(hf, 0.015)
     // limbs
     const sh = spine(0.43), pelvis = at(0)
+    this.joints = []
+    // Bones laid out by direction, instead of reaching for a point.
+    const limb = (root, a, b, l1, l2, pole) => {
+      const mid = V().copy(root).addScaledVector(V(...a), l1), end = V().copy(mid).addScaledVector(V(...b), l2), way = V().subVectors(end, root).normalize()
+      const bent = V().subVectors(mid, root); bent.addScaledVector(way, -bent.dot(way))
+      const out = bent.length() > 0.03 ? bent : V(...pole).addScaledVector(way, -V(...pole).dot(way))
+      return { mid, end, out: out.normalize() }
+    }
     for (const i of [0, 1]) {
       const s = i ? -1 : 1
       const S = V().copy(sh.pt).addScaledVector(sh.x, s * reach)
-      const arm = solve(S, V(...(i ? p.handR : p.hand)), UPPER_ARM, FOREARM, V(...(i ? p.elbowR : p.elbow)))
+      const side = i ? 'R' : '', target = V(...p['hand' + side]), pole = p['elbow' + side]
+      if (p.drop) target.y += (S.y - Math.sqrt(Math.max(0, 0.514 ** 2 - (target.x - S.x) ** 2 - (target.z - S.z) ** 2)) - target.y) * p.drop
+      if (p.reach) target.z += (S.z + Math.sqrt(Math.max(0, 0.514 ** 2 - (target.x - S.x) ** 2 - (target.y - S.y) ** 2)) - target.z) * p.reach
+      if (p.clasp) target.lerp(V().copy(this.head.position).addScaledVector(nk.x, s * 0.13).addScaledVector(hf, -0.06), p.clasp)
+      const arm = p['up' + side] ? limb(S, p['up' + side], p['fore' + side], UPPER_ARM, FOREARM, pole) : solve(S, target, UPPER_ARM, FOREARM, p.clasp ? V().copy(nk.x).multiplyScalar(s).addScaledVector(hf, 0.5) : V(...pole))
       this.arms[i].update(limbRings(S, arm, this.armSpec))
       this.hands[i].copy(arm.end)
       this.fists[i].position.copy(arm.end)
       this.fists[i].quaternion.setFromUnitVectors(V(0, 0, 1), V().subVectors(arm.end, arm.mid).normalize())
       const H = V().copy(hip).addScaledVector(pelvis.x, s * 0.082).addScaledVector(pelvis.u, -0.02)
-      const leg = solve(H, V(...(i ? p.footR : p.foot)), THIGH, SHIN, V(...(i ? p.kneeR : p.knee)))
+      const bones = p['thigh' + side] && [...p['thigh' + side]], leg = bones ? limb(H, bones, p['shin' + side], THIGH, SHIN, [0, bones[2], -bones[1]]) : solve(H, V(...p['foot' + side]), THIGH, SHIN, V(...p['knee' + side]))
+      this.hands[i + 2].copy(leg.end)
       this.legs[i].update(limbRings(H, leg, this.legSpec))
+      this.joints[i] = { S, E: arm.mid, W: arm.end, H, K: leg.mid, A: leg.end }
       const a = (i ? p.toeR ?? p.toe : p.toe) * rad, d = V(0, -Math.sin(a), Math.cos(a)), n = V(0, Math.cos(a), Math.sin(a))
       this.shoes[i].position.copy(leg.end)
       this.shoes[i].quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(V(1, 0, 0), n, d))
+      if (bones) {
+        // Feet follow the shin: ankle 0 is flexed, 90 is toes fully pointed.
+        const z = V().subVectors(leg.end, leg.mid).normalize(), front = V().copy(leg.out).addScaledVector(z, -leg.out.dot(z)).normalize(), k = p.ankle * rad
+        const fd = V().copy(front).multiplyScalar(Math.cos(k)).addScaledVector(z, Math.sin(k)), fn = V().copy(z).multiplyScalar(-Math.cos(k)).addScaledVector(front, Math.sin(k))
+        this.shoes[i].quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(V().crossVectors(fn, fd), fn, fd))
+      }
+      if (p.sole) this.shoes[i].quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(V(0, 0, 1), -s * p.sole * rad))
       if (p.point) {
         // Pointed toes: the shoe carries on along the shin, sole to the back of the leg.
         const z = V().subVectors(leg.end, leg.mid).normalize(), y = V().copy(leg.out).addScaledVector(z, -leg.out.dot(z)).normalize()
@@ -454,7 +490,7 @@ export class Rig {
   }
   /** Points used to frame the camera. */
   points() {
-    const out = [V().copy(this.head.position), ...this.hands.map((h) => h.clone()), ...this.shoes.map((s) => s.position.clone())]
+    const out = [V().copy(this.head.position), ...this.hands.slice(0, 2).map((h) => h.clone()), ...this.shoes.map((s) => s.position.clone())]
     out.push(V().copy(this.head.position).add(V(0, 0.2, 0)), V().copy(this.head.position).add(V(0, 0, -0.18)), V().copy(this.head.position).add(V(0, 0, 0.18)))
     for (const l of this.legs) out.push(l.grid[5 * 6].clone())
     for (const a of this.arms) out.push(a.grid[4 * 6].clone())

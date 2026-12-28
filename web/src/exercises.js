@@ -1,7 +1,10 @@
 // Every exercise: what it is, where it happens, and how the lifter moves.
-// Poses are in metres with the lifter facing +z. Left side values are mirrored unless an ...R value is given.
+// Poses are in metres with the lifter facing +z. Hands on a bar and feet on the floor are given as points (hand, foot);
+// limbs that swing are given bone by bone (up + fore, thigh + shin), so a straight arm stays straight all the way. Left side values are mirrored unless an ...R value is given.
 // weighted: 1 when the move uses a weight, 0 for bodyweight.
 // muscles: what it trains, main ones first, helpers after the bar.
+
+import { dir, STAND } from './pose.js'
 
 const rep = (a, b, down = 0.42, hold = 0.08) => [[0, a], [down, b], [down + hold, b], [0.94, a], [1, a]]
 const hold = (a, b) => [[0, a], [0.5, b], [1, a]]
@@ -14,125 +17,197 @@ function onBench(angle, sz) {
   return {
     sy: 0.42 + 0.11 * c + 0.54 * s,
     gear: { bench: { angle, z: hz } },
-    pose: { hip: [0, 0.42 + 0.11 * c + 0.08 * s, hz + 0.11 * s - 0.08 * c], pitch: -(90 - angle), foot: [0.24, 0.09, hz + 0.36], knee: [0.35, 1, 0.5], elbow: [1, -0.5, 0.25] },
+    pose: { hip: [0, 0.42 + 0.11 * c + 0.08 * s, hz + 0.11 * s - 0.08 * c], pitch: -(90 - angle), foot: [0.24, 0.09, hz + 0.36], knee: [0.35, 1, 0.5], elbow: [0.76, -1, 0.33] },
   }
 }
-const flatB = onBench(0, -0.03), incB = onBench(40, -0.1), upB = onBench(78, -0.17)
-const plankTop = { hip: [0, 0.42, -0.435], pitch: 71, head: -20, hand: [0.24, 0.06, 0.02], elbow: [1, 0.3, -0.6], foot: [0.08, 0.15, -1.21], toe: 72, knee: [0, -1, 0.2] }
-const plankLow = { ...plankTop, hip: [0, 0.23, -0.43], pitch: 83, foot: [0.08, 0.14, -1.24] }
-const supine = { hip: [0, 0.13, 0], pitch: -89, hand: [0.24, 0.07, -0.1], elbow: [1, 0, 0], foot: [0.09, 0.1, 0.82], toe: -70, knee: [0.1, 1, 0.1] }
-const situpA = { hip: [0, 0.13, 0], pitch: -87, hand: [0.13, 0.27, -0.6], elbow: [1, 0.2, 0.1], foot: [0.13, 0.09, 0.5], knee: [0.1, 1, 0] }
-const situpB = { ...situpA, pitch: -18, bend: 28, hand: [0.13, 0.76, 0.07], elbow: [1, 0, 0.5] }
-const hang = { hip: [0, 1.19, 0], hand: [0.3, 2.14, 0], elbow: [1, 0, -0.1], foot: [0.09, 0.42, -0.14], toe: 40 }
-const pulled = { ...hang, hip: [0, 1.56, -0.13], pitch: -6, head: -12, foot: [0.09, 0.84, -0.32] }
-const vA = { ...supine, hand: [0.1, 0.16, -0.95], foot: [0.06, 0.16, 0.82] }
-const vB = { ...supine, pitch: -34, bend: 22, hand: [0.1, 0.78, 0.2], foot: [0.06, 0.78, 0.48], toe: -110 }
-const kneeA = { ...supine, pitch: -52, hand: [0.27, 0.06, -0.36], elbow: [0.4, 0, -1], foot: [0.07, 0.24, 0.8] }
-const kneeB = { ...kneeA, pitch: -34, bend: 15, foot: [0.07, 0.36, 0.34], toe: -30 }
-const twist = (k) => ({ ...supine, pitch: -40, bend: 14, twist: 42 * k, hand: [k > 0 ? 0.42 : -0.24, 0.36, k > 0 ? 0.06 : 0.12], handR: [k > 0 ? 0.24 : -0.42, 0.36, k > 0 ? 0.12 : 0.06], foot: [0.06, 0.26, 0.55], toe: -35 })
-const forearm = { hip: [0, 0.27, -0.43], pitch: 83, head: -20, hand: [0.12, 0.06, 0.24], elbow: [0.2, -1, -0.2], foot: [0.08, 0.14, -1.24], toe: 72, knee: [0, -1, 0.2] }
-const wall = { hip: [0, 0.9, 0] }
-const steps = (h) => [
-  [0, {}],
-  [0.16, { hip: [0.04, 0.92, -0.26], foot: [0.12, h + 0.17, -0.08], toe: 5 }],
-  [0.26, { hip: [0.06, 0.92, -0.2], pitch: 10, foot: [0.12, h + 0.09, 0.14] }],
-  [0.46, { hip: [0.02, h + 0.88, 0.1], pitch: 4, foot: [0.12, h + 0.09, 0.14], footR: [-0.12, h + 0.13, 0.12] }],
-  [0.54, { hip: [0, h + 0.9, 0.12], foot: [0.12, h + 0.09, 0.14], footR: [-0.12, h + 0.09, 0.14] }],
-  [0.76, { hip: [0.06, 0.94, -0.18], pitch: 10, foot: [0.12, h + 0.09, 0.14], footR: [-0.12, 0.1, -0.34] }],
-  [0.88, { hip: [0, 0.91, -0.26], foot: [0.12, h + 0.12, -0.12] }],
-  [1, {}],
-]
+const flatB = onBench(0, -0.08), incB = onBench(40, -0.1), upB = onBench(78, -0.17)
+
+/** One dead straight line from shoulders to ankles, sy high at the shoulders and ay at the ankles. */
+function board(sy, az = -1.2, ay = 0.15) {
+  const s = (sy - ay) / 1.283, c = Math.sqrt(1 - s * s)
+  return { hip: [0, ay + 0.853 * s, az + 0.853 * c], pitch: Math.acos(s) / R, foot: [0.08, ay, az], toe: 72, knee: [0, -1, 0.2] }
+}
+const plankTop = { ...board(0.565), head: -20, hand: [0.24, 0.06, 0.02], elbow: [1, 0.3, -0.7] }
+const plankLow = { ...plankTop, ...board(0.215) }
+const forearm = { ...board(0.33, -1.24), head: -20, hand: [0.13, 0.06, 0.28], elbow: [0.3, -1, -0.3] }
+
+// Lying on your back. Arms rest by the hips with the palms down.
+const supine = { hip: [0, 0.13, 0], pitch: -89, hand: [0.27, 0.06, 0.06], elbow: [1, 0, 0], foot: [0.09, 0.1, 0.82], toe: -70, knee: [0.1, 1, 0.1], ankle: 45 }
+const legs = (a, o = 0) => ({ thigh: dir(a, o), shin: dir(a, o) })
+const arms = (a, o = 0) => ({ up: dir(a, o), fore: dir(a, o) })
+const situpA = { hip: [0, 0.13, 0], pitch: -88, clasp: 1, foot: [0.13, 0.09, 0.5], knee: [0.1, 1, 0] }
+const situpB = { ...situpA, pitch: -12, bend: 26 }
+const vA = { ...supine, ...arms(262, 4), ...legs(96) }
+const vB = { ...vA, pitch: -42, bend: 24, ...arms(122, -4), ...legs(136) }
+// Sitting back in a V with the hands held out by the knees, never on the floor.
+const kneeA = { ...supine, pitch: -56, bend: 6, ...arms(96, 8), ...legs(97), ankle: 40 }
+const kneeB = { ...kneeA, pitch: -30, bend: 24, ...arms(84, 14), thigh: dir(152), shin: dir(62) }
+const twist = (k, more) => ({ ...supine, pitch: -46, bend: 8, thigh: dir(126), shin: dir(74), ankle: 10, twist: 48 * k, hand: [k > 0 ? 0.42 : -0.24, 0.3, k > 0 ? -0.06 : 0.02], handR: [k > 0 ? 0.24 : -0.42, 0.3, k > 0 ? 0.02 : -0.06], ...more })
+const twistMid = twist(0, { hand: [0.09, 0.56, 0.06], handR: [-0.09, 0.56, 0.06] })
+
+const hang = { hip: [0, 1.2, -0.06], pitch: -10, hand: [0.3, 2.14, 0], elbow: [1, -0.3, 0], thigh: dir(6), shin: dir(-20), ankle: 35 }
+// The whole body travels up behind the bar, until the chin is over it.
+const pulled = { ...hang, hip: [0, 1.63, -0.12], pitch: -14, head: 2 }
+
+// Standing tall, soft knees.
+const TALL = { hip: [0, 0.93, 0], hand: [0.24, 0.86, 0.04] }
+const stagger = { hip: [0, 0.89, 0.5], pitch: 10, foot: [0.13, 0.09, 0.68], footR: [-0.13, 0.13, 0.22], toeR: 28 }
+const elbowIn = { up: dir(2, 2), upR: dir(2, -2) }
+
+// A full step up and a full step down, one foot at a time. h is the height of the step.
+const steps = (h) => {
+  const f = h + 0.09, lo = -0.36, hi = 0.1
+  return [
+    [0, {}],
+    [0.1, { hip: [-0.05, 0.93, -0.33], foot: [0.11, f + 0.13, -0.08], toe: 8, footR: [-0.11, 0.09, lo], toeR: 0 }],
+    [0.2, { hip: [0, 0.92, -0.26], pitch: 12, foot: [0.11, f, hi], footR: [-0.11, 0.1, lo - 0.01], toeR: 12 }],
+    [0.38, { hip: [0.05, h + 0.86, 0.04], pitch: 7, foot: [0.11, f, hi], footR: [-0.11, f + 0.1, -0.12], toeR: 25 }],
+    [0.46, { hip: [0, h + 0.93, 0.08], foot: [0.11, f, hi], footR: [-0.11, f, hi] }],
+    [0.54, { hip: [0, h + 0.93, 0.08], foot: [0.11, f, hi], footR: [-0.11, f, hi] }],
+    [0.62, { hip: [-0.05, h + 0.86, 0.04], pitch: 7, foot: [0.11, f + 0.08, -0.14], toe: 25, footR: [-0.11, f, hi], toeR: 0 }],
+    [0.78, { hip: [-0.01, 0.92, -0.26], pitch: 12, foot: [0.11, 0.1, lo], toe: 12, footR: [-0.11, f, hi], toeR: 0 }],
+    [0.88, { hip: [0.05, 0.93, -0.33], foot: [0.11, 0.09, lo], footR: [-0.11, f + 0.13, -0.08], toeR: 8 }],
+    [0.96, {}], [1, {}],
+  ]
+}
 const climb = (() => {
   const a = { hip: [0, 0.92, 0.02], pitch: 14, foot: [0.1, 0.52, 0.22], footR: [-0.1, 0.09, -0.12], toeR: 25, hand: [0.24, 1.0, -0.22], handR: [-0.2, 1.2, 0.3], elbow: [0.4, 0, -1] }
   const b = { ...a, foot: [0.1, 0.09, -0.12], footR: [-0.1, 0.52, 0.22], toe: 25, toeR: 0, hand: [0.2, 1.2, 0.3], handR: [-0.24, 1.0, -0.22] }
   const mid = { ...a, hip: [0, 0.97, 0.02], foot: [0.1, 0.27, 0.05], footR: [-0.1, 0.27, 0.05], toe: 5, toeR: 5, hand: [0.24, 1.05, 0.05], handR: [-0.24, 1.05, 0.05] }
   return [[0, a], [0.25, mid], [0.5, b], [0.75, mid], [1, a]]
 })()
+// Palms out flat at waist height, and every knee comes up to hit one.
+const kneesUp = (() => {
+  const leg = (s, t, k) => ({ ['thigh' + s]: dir(t, s ? -4 : 4), ['shin' + s]: dir(k) })
+  const a = { hip: [0, 0.94, 0], ...leg('', 101, 4), ...leg('R', 3, -4) }, b = { hip: [0, 0.94, 0], ...leg('', 3, -4), ...leg('R', 101, 4) }
+  const up = { hip: [0, 0.97, 0], ...leg('', 40, 2), ...leg('R', 42, -46) }, dn = { hip: [0, 0.97, 0], ...leg('', 42, -46), ...leg('R', 40, 2) }
+  return [[0, a], [0.08, a], [0.27, up], [0.5, b], [0.58, b], [0.77, dn], [1, a]]
+})()
 
-const E = (id, name, group, cats, weighted, station, gear, base, keys, extra = {}) => ({ id, name, group, cats, weighted, station, gear, base, keys, secs: 2.2, az: 40, el: 12, ...extra })
+const E = (id, name, group, cats, weighted, station, gear, base, keys, extra = {}) => ({ id, name, group, cats, weighted, station, gear, base: { ...TALL, ...base }, keys, secs: 2.2, az: 40, el: 12, ...extra })
+/** Down to b and back to a, for moves given bone by bone. */
+const curlKeys = (a = 26, b = 146) => rep({ fore: dir(a, 3) }, { fore: dir(b, -3) }, 0.4)
 
 export const EXERCISES = [
-  // ---- Smith machine
-  E('bench', 'Bench Press', 'chest', 'mse', 1, 'smith', { ...flatB.gear, bar: 'smith' }, flatB.pose, rep({ hand: [0.3, 1.02, 0] }, { hand: [0.36, 0.71, 0] }), { az: 62, el: 20 }),
-  E('incline', 'Incline Bench', 'chest', 'mse', 1, 'smith', { ...incB.gear, bar: 'smith' }, incB.pose, rep({ hand: [0.28, 1.3, 0.02] }, { hand: [0.36, 0.99, 0.02] }), { az: 62, el: 12 }),
+  // ---- Smith machine. The bar runs straight up and down, so the body is placed around it.
+  E('bench', 'Bench Press', 'chest', 'mse', 1, 'smith', { ...flatB.gear, bar: 'smith' }, flatB.pose, rep({ hand: [0.3, 1.02, 0] }, { hand: [0.34, 0.69, 0] }), { az: 62, el: 20 }),
+  E('incline', 'Incline Bench', 'chest', 'mse', 1, 'smith', { ...incB.gear, bar: 'smith' }, { ...incB.pose, elbow: [0.76, -1, 0.1] }, rep({ hand: [0.28, 1.34, 0.02] }, { hand: [0.35, 0.99, 0.02] }), { az: 62, el: 12 }),
   E('shoulder', 'Shoulder Press', 'shoulders', 'mse', 1, 'smith', { ...upB.gear, bar: 'smith' }, upB.pose, rep({ hand: [0.33, 1.06, 0.02], elbow: [0.8, -1, 0.3] }, { hand: [0.27, 1.42, 0.02], elbow: [1, 0, 0.3] }), { az: 48 }),
-  E('squat', 'Front Squat', 'legs', 'me', 1, 'smith', { bar: 'smith' }, { foot: [0.18, 0.09, -0.06], knee: [0.35, 0, 1], elbow: [0.25, -0.35, 1] }, rep({ hip: [0, 0.89, -0.12], hand: [0.17, 1.37, 0.03] }, { hip: [0, 0.47, -0.32], pitch: 24, head: -14, hand: [0.17, 0.92, 0.03] }), { az: 58 }),
-  E('backsquat', 'Back Squat', 'legs', 'me', 1, 'smith', { bar: 'smith' }, { foot: [0.19, 0.09, 0.08], knee: [0.35, 0, 1], elbow: [0.4, -1, -0.3] }, rep({ hip: [0, 0.89, 0.14], hand: [0.34, 1.37, 0] }, { hip: [0, 0.47, -0.1], pitch: 30, head: -18, hand: [0.34, 0.91, 0] }), { az: 58 }),
-  E('deadlift', 'Deadlift', 'back', 'me', 1, 'smith', { bar: 'smith' }, { foot: [0.12, 0.09, -0.1], elbow: [0.4, 0, -1] }, rep({ hip: [0, 0.89, -0.1], hand: [0.21, 0.87, 0.04] }, { hip: [0, 0.56, -0.38], pitch: 52, bend: 6, head: -30, hand: [0.21, 0.36, 0.04] }), { az: 62 }),
-  E('row', 'Barbell Row', 'back', 'mse', 1, 'smith', { bar: 'smith' }, { hip: [0, 0.8, -0.3], pitch: 60, head: -30, foot: [0.14, 0.09, -0.12], elbow: [0.5, 0.6, -1] }, rep({ hand: [0.24, 0.53, 0.05] }, { hand: [0.26, 0.84, 0.02] }), { az: 58 }),
-  E('rdl', 'Romanian Deadlift, Close Stance', 'legs', 'mse', 1, 'smith', { bar: 'smith' }, { foot: [0.12, 0.09, -0.08], elbow: [0.4, 0, -1] }, rep({ hip: [0, 0.89, -0.1], hand: [0.21, 0.87, 0.04] }, { hip: [0, 0.8, -0.38], pitch: 66, head: -30, hand: [0.21, 0.5, 0.04] }), { az: 70 }),
-  E('rdlwide', 'Romanian Deadlift, Wide Stance', 'legs', 'mse', 1, 'smith', { bar: 'smith' }, { foot: [0.38, 0.09, -0.08], knee: [1, 0, 0.6], elbow: [0.4, 0, -1] }, rep({ hip: [0, 0.82, -0.1], hand: [0.11, 0.8, 0.04] }, { hip: [0, 0.7, -0.36], pitch: 62, head: -30, hand: [0.11, 0.42, 0.04] }), { az: 32 }),
+  E('squat', 'Front Squat', 'legs', 'me', 1, 'smith', { bar: 'smith' }, { foot: [0.18, 0.09, -0.06], knee: [0.4, 0, 1], elbow: [0.25, 0.1, 1] }, rep({ hip: [0, 0.93, -0.07], pitch: 2, hand: [0.2, 1.39, 0.035] }, { hip: [0, 0.48, -0.25], pitch: 24, head: -14, hand: [0.2, 0.93, 0.035] }), { az: 58 }),
+  E('backsquat', 'Back Squat', 'legs', 'me', 1, 'smith', { bar: 'smith' }, { foot: [0.19, 0.09, 0.07], knee: [0.4, 0, 1], elbow: [0.35, -1, -0.25] }, rep({ hip: [0, 0.93, 0.08], pitch: 3, hand: [0.34, 1.39, 0] }, { hip: [0, 0.48, -0.13], pitch: 32, head: -18, hand: [0.34, 0.92, 0] }), { az: 58 }),
+  E('deadlift', 'Deadlift', 'back', 'me', 1, 'smith', { bar: 'smith' }, { foot: [0.12, 0.09, -0.12], elbow: [0.4, 0, -1], drop: 1 }, rep({ hip: [0, 0.935, -0.11], hand: [0.23, 0.86, 0.04] }, { hip: [0, 0.66, -0.39], pitch: 62, head: -30, hand: [0.23, 0.34, 0.04] }), { az: 62 }),
+  E('row', 'Barbell Row', 'back', 'mse', 1, 'smith', { bar: 'smith' }, { hip: [0, 0.84, -0.22], pitch: 62, head: -30, foot: [0.14, 0.09, -0.02], elbow: [0.45, 1, -0.9] }, rep({ hand: [0.24, 0.54, 0.04] }, { hand: [0.26, 0.82, 0.04] }), { az: 58 }),
+  E('rdl', 'Romanian Deadlift, Close Stance', 'legs', 'mse', 1, 'smith', { bar: 'smith' }, { foot: [0.09, 0.09, -0.12], elbow: [0.4, 0, -1], drop: 1 }, rep({ hip: [0, 0.935, -0.11], hand: [0.24, 0.86, 0.04] }, { hip: [0, 0.86, -0.42], pitch: 74, head: -34, hand: [0.24, 0.46, 0.04] }), { az: 70 }),
+  E('rdlwide', 'Romanian Deadlift, Wide Stance', 'legs', 'mse', 1, 'smith', { bar: 'smith' }, { foot: [0.36, 0.09, -0.12], knee: [1, 0, 0.6], elbow: [0.4, 0, -1], drop: 1 }, rep({ hip: [0, 0.87, -0.11], hand: [0.12, 0.8, 0.04] }, { hip: [0, 0.79, -0.41], pitch: 72, head: -34, hand: [0.12, 0.42, 0.04] }), { az: 32 }),
   // ---- Cables
-  E('latpull', 'Lat Pulldown', 'back', 'mse', 1, 'cable', { bench: { angle: 0, z: 0.3 }, bar: 'wide', cable: { x: 0.72, y: 2.0, z: 0.5 } }, { hip: [0, 0.53, 0], pitch: -10, head: -8, foot: [0.2, 0.09, 0.36], knee: [0.3, 1, 0.5], elbow: [0.8, -1, -0.2] }, rep({ hand: [0.4, 1.42, 0.12] }, { hand: [0.4, 1.02, 0.14] }), { az: 140 }),
-  E('triceppd', 'Tricep Pulldown', 'triceps', 'sf', 1, 'cable', { bar: 'short', cable: { x: 0, y: 2.0, z: 0.72, mid: true } }, { pitch: 12, elbow: [0.3, -0.2, -1] }, rep({ hand: [0.1, 1.18, 0.33] }, { hand: [0.12, 0.84, 0.24] }), { az: 65 }),
-  E('cabletri', 'Cable Overhead Triceps', 'triceps', 'sf', 1, 'smith', { bar: 'short', cable: { x: 0, y: 0.25, z: -0.02, mid: true } }, { hip: [0, 0.87, 0.5], pitch: 12, foot: [0.13, 0.09, 0.62], footR: [-0.13, 0.1, 0.3], toeR: 10, elbow: [0.5, 0.5, 1] }, rep({ hand: [0.1, 1.88, 0.68] }, { hand: [0.1, 1.6, 0.3] }), { az: 72 }),
-  E('uprow', 'Upright Cable Row', 'shoulders', 'sf', 1, 'cable', { bar: 'short', cable: { x: 0, y: 0.22, z: 0.72, mid: true } }, { elbow: [1, 0.6, 0] }, rep({ hand: [0.12, 0.86, 0.17] }, { hand: [0.12, 1.26, 0.18] }), { az: 35 }),
-  E('cablerow', 'Single Cable Row', 'back', 'sf', 1, 'cable', { cable: { x: 0.12, y: 1.05, z: 1.15, one: true }, handle: true }, { hip: [0, 0.84, 0], pitch: 14, foot: [0.13, 0.1, -0.24], toe: 12, footR: [-0.13, 0.09, 0.24], toeR: 0, handR: [-0.2, 0.92, 0.16], elbow: [0.4, -0.3, -1] }, rep({ hand: [0.14, 1.12, 0.56], twist: -8 }, { hand: [0.22, 1.04, 0.1], twist: 14 }), { az: 55 }),
-  E('cablefly', 'Cable Fly, Chest Level', 'chest', 'sf', 1, 'smith', { cable: { x: 0.72, y: 1.25, z: -0.02 }, handle: true }, { hip: [0, 0.87, 0.5], pitch: 12, foot: [0.13, 0.09, 0.62], footR: [-0.13, 0.1, 0.3], toeR: 10, elbow: [0.8, 0.2, -0.6] }, rep({ hand: [0.6, 1.25, 0.56] }, { hand: [0.06, 1.18, 1.0] }), { az: 32 }),
-  E('flylow', 'Cable Fly, Low to High', 'chest', 'sf', 1, 'smith', { cable: { x: 0.72, y: 0.25, z: -0.02 }, handle: true }, { hip: [0, 0.87, 0.5], pitch: 12, foot: [0.13, 0.09, 0.62], footR: [-0.13, 0.1, 0.3], toeR: 10, elbow: [0.8, 0.2, -0.6] }, rep({ hand: [0.46, 0.86, 0.66] }, { hand: [0.06, 1.38, 0.99] }), { az: 32 }),
-  E('flyhigh', 'Cable Fly, High to Low', 'chest', 'sf', 1, 'smith', { cable: { x: 0.72, y: 2.0, z: -0.02 }, handle: true }, { hip: [0, 0.87, 0.5], pitch: 12, foot: [0.13, 0.09, 0.62], footR: [-0.13, 0.1, 0.3], toeR: 10, elbow: [0.8, 0.2, -0.6] }, rep({ hand: [0.6, 1.52, 0.6] }, { hand: [0.06, 0.92, 0.92] }), { az: 32 }),
-  E('facepull', 'Face Pull', 'back', 'sf', 1, 'cable', { cable: { x: 0, y: 1.6, z: 1.05, split: true }, handle: true }, { pitch: -4, elbow: [1, 0.35, 0], foot: [0.16, 0.09, 0] }, rep({ hand: [0.1, 1.44, 0.48] }, { hand: [0.24, 1.55, 0.14] }), { az: 60 }),
-  E('cablecurl', 'Cable Curl', 'biceps', 'sf', 1, 'cable', { bar: 'short', cable: { x: 0, y: 0.22, z: 0.72, mid: true } }, { elbow: [0.1, -0.3, -1] }, rep({ hand: [0.18, 0.88, 0.16] }, { hand: [0.17, 1.32, 0.25] }), { az: 60 }),
+  E('latpull', 'Lat Pulldown', 'back', 'mse', 1, 'cable', { bench: { angle: 0, z: 0.3 }, bar: 'wide', cable: { x: 0.72, y: 2.0, z: 0.5 } }, { hip: [0, 0.53, 0], pitch: -10, head: -8, foot: [0.2, 0.09, 0.36], knee: [0.3, 1, 0.5], elbow: [0.6, -1, -0.3] }, rep({ hand: [0.38, 1.39, 0.08] }, { hand: [0.38, 1.0, 0.12] }), { az: 140 }),
+  E('triceppd', 'Tricep Pulldown', 'triceps', 'sf', 1, 'cable', { bar: 'short', cable: { x: 0, y: 2.0, z: 0.72, mid: true } }, { pitch: 12, up: dir(-4, 2) }, rep({ fore: dir(118, -8) }, { fore: dir(20, -6) }), { az: 65 }),
+  E('cabletri', 'Cable Overhead Triceps', 'triceps', 'sf', 1, 'smith', { bar: 'short', cable: { x: 0, y: 0.25, z: -0.02, mid: true } }, { ...stagger, pitch: 14, up: dir(162, -2) }, rep({ fore: dir(284, -8) }, { fore: dir(166, -8) }), { az: 72 }),
+  E('uprow', 'Upright Cable Row', 'shoulders', 'sf', 1, 'cable', { bar: 'short', cable: { x: 0, y: 0.22, z: 0.72, mid: true } }, { elbow: [1, 0.7, 0] }, rep({ hand: [0.13, 0.86, 0.15] }, { hand: [0.13, 1.28, 0.18] }), { az: 35 }),
+  E('cablerow', 'Single Cable Row', 'back', 'sf', 1, 'cable', { cable: { x: 0.12, y: 1.05, z: 1.15, one: true }, handle: true }, { hip: [0, 0.87, 0], pitch: 14, foot: [0.13, 0.12, -0.27], toe: 22, footR: [-0.13, 0.09, 0.24], toeR: 0, handR: [-0.2, 0.95, 0.16], elbow: [0.3, -0.5, -1] }, rep({ hand: [0.15, 1.14, 0.62], twist: -10 }, { hand: [0.21, 1.08, 0.06], twist: 14 }), { az: 55 }),
+  // Flies: a soft elbow that never changes, the arms sweep like a big hug.
+  E('cablefly', 'Cable Fly, Chest Level', 'chest', 'sf', 1, 'smith', { cable: { x: 0.72, y: 1.25, z: -0.02 }, handle: true }, stagger, rep({ up: [0.96, -0.12, -0.08], fore: [0.88, -0.06, 0.42] }, { up: [0.06, -0.12, 1], fore: [-0.47, -0.04, 0.88] }), { az: 32 }),
+  E('flylow', 'Cable Fly, Low to High', 'chest', 'sf', 1, 'smith', { cable: { x: 0.72, y: 0.25, z: -0.02 }, handle: true }, stagger, rep({ up: [0.48, -0.87, -0.12], fore: [0.46, -0.84, 0.28] }, { up: [0, 0.1, 1], fore: [-0.44, 0.38, 0.82] }), { az: 32 }),
+  E('flyhigh', 'Cable Fly, High to Low', 'chest', 'sf', 1, 'smith', { cable: { x: 0.72, y: 2.0, z: -0.02 }, handle: true }, stagger, rep({ up: [0.88, 0.4, 0], fore: [0.78, 0.45, 0.42] }, { up: [0.04, -0.74, 0.66], fore: [-0.42, -0.74, 0.55] }), { az: 32 }),
+  E('facepull', 'Face Pull', 'back', 'sf', 1, 'cable', { cable: { x: 0, y: 1.6, z: 1.05, split: true }, handle: true }, { pitch: -4, foot: [0.16, 0.09, 0], elbow: [1, 0.35, 0] }, rep({ hand: [0.1, 1.47, 0.48] }, { hand: [0.25, 1.6, 0.12] }), { az: 60 }),
+  E('cablecurl', 'Cable Curl', 'biceps', 'sf', 1, 'cable', { bar: 'short', cable: { x: 0, y: 0.22, z: 0.72, mid: true } }, elbowIn, curlKeys(), { az: 55 }),
+  E('curl21', 'Cable Curl 21s', 'biceps', 'sf', 1, 'cable', { bar: 'ez', cable: { x: 0.72, y: 0.22, z: 0.72 } }, elbowIn, [[0, 26], [0.12, 146], [0.15, 146], [0.27, 26], [0.39, 146], [0.42, 146], [0.54, 26], [0.61, 84], [0.68, 26], [0.75, 84], [0.81, 146], [0.87, 84], [0.92, 146], [1, 26]].map(([t, a]) => [t, { fore: dir(a, 3 - a / 24) }]), { az: 20, secs: 7 }),
+  // swap: the clip plays on one side, then on the other.
+  E('curlone', 'Single Arm Cable Curl', 'biceps', 'sf', 1, 'cable', { cable: { x: 0, y: 0.22, z: 0.72, alt: 'mid' }, handle: true }, { ...elbowIn, foreR: dir(8, -4) }, curlKeys(8), { az: 55, secs: 4.4, swap: true }),
+  E('cablefront', 'Cable Front Raise', 'shoulders', 'sf', 1, 'smith', { cable: { x: 0, y: 0.22, z: -0.02, alt: 'mid' }, handle: true }, { hip: [0, 0.93, 0.5], pitch: 3, foot: [0.16, 0.09, 0.5], upR: dir(2, -4), foreR: dir(10, -4) }, rep({ up: dir(-6, 6), fore: dir(2, 4) }, { up: dir(92, 0), fore: dir(98, -3) }), { az: 62, secs: 4.8, swap: true }),
+  E('cablelat', 'Cable Side Raise', 'shoulders', 'sf', 1, 'smith', { cable: { x: 0.72, y: 0.22, z: -0.02, alt: 'cross' }, handle: true }, { hip: [0, 0.93, 0.36], foot: [0.13, 0.09, 0.36], upR: dir(2, -6), foreR: dir(10, -4) }, rep({ up: [-0.16, -0.9, 0.42], fore: [-0.24, -0.86, 0.45] }, { up: [0.97, 0, 0.24], fore: [0.93, 0, 0.38] }), { az: 14, secs: 4.8, swap: true }),
+  E('punch', 'Cable Punch-outs', 'chest', 'sfe', 1, 'smith', { cable: { x: 0.72, y: 1.3, z: -0.02 }, handle: true }, { ...stagger, pitch: 8, up: dir(8, 14), fore: dir(140, -14), upR: dir(8, -14), foreR: dir(140, 14) }, [[0, {}], [0.18, { twist: -28, up: dir(90, -4), fore: dir(93, -16) }], [0.27, { twist: -28, up: dir(90, -4), fore: dir(93, -16) }], [0.48, {}], [0.68, { twist: 28, upR: dir(90, 4), foreR: dir(93, 16) }], [0.77, { twist: 28, upR: dir(90, 4), foreR: dir(93, 16) }], [0.98, {}], [1, {}]], { az: 38, secs: 2.6 }),
+  E('cablekick', 'Cable Side Kicks', 'legs', 'sf', 1, 'smith', { cable: { x: 0.72, y: 0.16, z: -0.02, alt: 'cross' }, cuff: true }, { hip: [0, 0.94, 0.36], foot: [0.1, 0.09, 0.36], hand: [0.2, 1.0, 0.4], elbow: [1, 0, -0.4], thighR: null, shinR: null, ankle: 0 }, rep({ ...legs(1, 1) }, { hip: [-0.05, 0.93, 0.36], ...legs(4, 40) }), { az: 12, secs: 4.4, swap: true }),
+  E('cableext', 'Standing Cable Leg Extension', 'legs', 'sf', 1, 'smith', { cable: { x: 0, y: 0.3, z: -0.02, alt: 'mid' }, cuff: true }, { hip: [0, 0.94, 0.5], foot: [0.1, 0.09, 0.5], hand: [0.2, 1.05, 0.54], elbow: [1, 0, -0.4], thighR: null, shinR: null, ankle: 0, ...legs(0, 1) }, [[0, {}], [0.16, { thigh: dir(62), shin: dir(-32) }], [0.42, { thigh: dir(66), shin: dir(64) }], [0.52, { thigh: dir(66), shin: dir(64) }], [0.8, { thigh: dir(62), shin: dir(-32) }], [0.96, {}], [1, {}]], { az: 68, secs: 5.2, swap: true }),
   // ---- Bench area
-  E('dbbench', 'Dumbbell Bench', 'chest', 'mse', 1, 'smith', { ...flatB.gear, db: 'x' }, flatB.pose, rep({ hand: [0.2, 1.02, 0] }, { hand: [0.38, 0.68, 0.03] }), { az: 58, el: 22 }),
-  E('dbfly', 'Dumbbell Fly', 'chest', 'sf', 1, 'smith', { ...flatB.gear, db: 'z' }, flatB.pose, rep({ hand: [0.1, 1.02, 0] }, { hand: [0.62, 0.62, 0.0] }), { az: 35, el: 24 }),
-  E('arnold', 'Arnold Press', 'shoulders', 'se', 1, 'smith', { ...upB.gear, db: 'x' }, upB.pose, [[0, { hand: [0.12, 1.12, 0.1], elbow: [0.2, -1, 0.5] }], [0.25, { hand: [0.42, 1.1, -0.05], elbow: [0.8, -1, 0] }], [0.48, { hand: [0.2, 1.46, -0.12] }], [0.56, { hand: [0.2, 1.46, -0.12] }], [0.78, { hand: [0.42, 1.1, -0.05], elbow: [0.8, -1, 0] }], [1, { hand: [0.12, 1.12, 0.1], elbow: [0.2, -1, 0.5] }]], { az: 38, secs: 2.8 }),
-  E('preacher', 'Preacher Curl', 'biceps', 'sf', 1, 'smith', { pad: true, bar: 'short' }, { hip: [0, 0.88, -0.12], pitch: 14, foot: [0.16, 0.09, -0.12], elbow: [0, -1, 0.6] }, rep({ hand: [0.15, 1.02, 0.42] }, { hand: [0.14, 1.4, 0.24] }), { az: 62 }),
-  E('dips', 'Dips', 'triceps', 'sfe', 0, 'dips', { cross: true }, { foot: [0.1, 0.09, 0.98], toe: -20, knee: [0.1, 1, 0.3], elbow: [0.2, 0.2, -1] }, rep({ hip: [0, 0.55, 0.19], hand: [0.23, 0.5, 0] }, { hip: [0, 0.29, 0.25], hand: [0.23, 0.5, 0] }), { az: 58, reps: 15 }),
+  E('dbbench', 'Dumbbell Bench', 'chest', 'mse', 1, 'smith', { ...flatB.gear, db: 'x' }, flatB.pose, rep({ hand: [0.2, 1.03, -0.04] }, { hand: [0.4, 0.67, 0.02] }), { az: 58, el: 22 }),
+  E('dbfly', 'Dumbbell Fly', 'chest', 'sf', 1, 'smith', { ...flatB.gear, db: 'z' }, flatB.pose, rep({ up: [0.16, 0.98, 0.05], fore: [-0.3, 0.95, 0] }, { up: [0.97, -0.12, 0.12], fore: [0.9, 0.36, 0.06] }), { az: 35, el: 24 }),
+  E('arnold', 'Arnold Press', 'shoulders', 'se', 1, 'smith', { ...upB.gear, db: 'x' }, upB.pose, [[0, 0], [0.24, 1], [0.48, 2], [0.56, 2], [0.78, 1], [1, 0]].map(([t, i]) => [t, [{ up: dir(48, 0), fore: dir(172, -6) }, { up: [0.86, -0.42, 0.12], fore: [0.08, 1, 0.08] }, { up: [0.22, 0.96, 0.1], fore: [-0.12, 0.99, 0.02] }][i]]), { az: 38, secs: 2.8 }),
+  E('preacher', 'Preacher Curl', 'biceps', 'sf', 1, 'smith', { pad: true, bar: 'short' }, { hip: [0, 0.94, -0.12], pitch: 13, foot: [0.16, 0.09, -0.12], up: dir(49, -2) }, rep({ fore: dir(60, -2) }, { fore: dir(168, -2) }), { az: 62 }),
+  E('dips', 'Dips', 'triceps', 'sfe', 0, 'dips', { cross: true }, { foot: [0.1, 0.09, 0.88], toe: -18, knee: [0.1, 1, 0.3], elbow: [0.1, 0.2, -1] }, rep({ hip: [0, 0.55, 0.19], hand: [0.23, 0.5, 0] }, { hip: [0, 0.31, 0.23], hand: [0.23, 0.5, 0] }), { az: 58, reps: 15 }),
+  E('benchcrunch', 'Bench Reverse Crunch', 'core', 'sf', 0, 'smith', { bench: { angle: 0, z: -0.15 } }, { sh: [0, 0.53, -0.13], pitch: -90, hand: [0.15, 0.5, -0.56], elbow: [0.5, 1, 0], ankle: 35 }, [
+    [0, { thigh: dir(84), shin: dir(33) }], [0.3, { pitch: -112, bend: 14, thigh: dir(172), shin: dir(76) }], [0.46, { pitch: -166, bend: 62, ...legs(180) }], [0.56, { pitch: -166, bend: 62, ...legs(180) }],
+    [0.72, { pitch: -112, bend: 14, thigh: dir(172), shin: dir(76) }], [0.96, { thigh: dir(84), shin: dir(33) }], [1, { thigh: dir(84), shin: dir(33) }]], { az: 66, el: 10, secs: 3.4, reps: 12 }),
+  E('benchsquat', 'Single Leg Bench Squat', 'legs', 'sfe', 0, 'dips', { cross: true }, { hip: [0, 0.93, 0.3], foot: [0.1, 0.09, 0.32], thighR: null, shinR: null, knee: [0.1, 0, 1], ankle: 5, ...legs(2, 2), ...arms(6, 4) }, [[0, {}], [0.16, { hip: [-0.05, 0.92, 0.27], pitch: 6, ...legs(28), ...arms(60) }], [0.44, { hip: [-0.03, 0.54, 0.0], pitch: 32, head: -16, ...legs(74), ...arms(86) }], [0.54, { hip: [-0.03, 0.54, 0.0], pitch: 32, head: -16, ...legs(74), ...arms(86) }], [0.84, { hip: [-0.05, 0.92, 0.27], pitch: 6, ...legs(28), ...arms(60) }], [0.96, {}], [1, {}]], { az: 62, secs: 5.6, reps: 10, swap: true }),
+  // Rear foot laces down on the bench, front shin close to upright.
+  E('splitsquat', 'Bench Split Squat', 'legs', 'sfe', 0, 'dips', { cross: true }, { hip: [0, 0.93, 0.74], foot: [0.11, 0.09, 0.76], hand: [0.19, 1.0, 0.76], elbow: [1, 0, -0.5] }, (() => {
+    const at = (y, z, pitch) => ({ hip: [0, y, z], pitch, hand: [0.19, y + 0.08, z + 0.05], footR: [-0.11, 0.49, 0.12], toeR: 165, kneeR: [-0.1, -1, 0.35] }), top = at(0.86, 0.5, 8), low = at(0.52, 0.42, 16)
+    return [[0, {}], [0.09, { hip: [0.03, 0.92, 0.7], hand: [0.22, 1.0, 0.75], handR: [-0.16, 1.0, 0.75], footR: [-0.11, 0.42, 0.36], toeR: 80, kneeR: [-0.1, -0.5, 1] }], [0.2, top], [0.45, low], [0.53, low], [0.78, top], [0.9, { hip: [0.03, 0.92, 0.7], hand: [0.22, 1.0, 0.75], handR: [-0.16, 1.0, 0.75], footR: [-0.11, 0.42, 0.36], toeR: 80, kneeR: [-0.1, -0.5, 1] }], [1, {}]]
+  })(), { az: 66, secs: 6, reps: 10, swap: true }),
   // ---- Dumbbells on the mats
-  E('lateral', 'Lateral Raise', 'shoulders', 'sf', 1, 'mats', { db: 'z' }, { elbow: [0, 0.2, -1] }, rep({ hand: [0.25, 0.87, 0.06] }, { hand: [0.66, 1.36, 0.08] }), { az: 22 }),
-  E('front', 'Front Raise', 'shoulders', 'sf', 1, 'mats', { db: 'x' }, { elbow: [0.6, 0, -0.6] }, rep({ hand: [0.18, 0.88, 0.16] }, { hand: [0.17, 1.4, 0.5] }), { az: 62 }),
-  E('tricepext', 'Overhead Tricep Press', 'triceps', 'sf', 1, 'mats', { db: 'y', one: true }, { elbow: [0.7, 0.4, 1] }, rep({ hand: [0.05, 1.86, -0.02] }, { hand: [0.05, 1.58, -0.27] }), { az: 72 }),
-  E('curl', 'Bicep Full + Half Curl', 'biceps', 'sf', 1, 'mats', { db: 'x' }, { elbow: [0.1, -0.3, -1] }, [[0, { hand: [0.22, 0.87, 0.08] }], [0.24, { hand: [0.2, 1.33, 0.2] }], [0.3, { hand: [0.2, 1.33, 0.2] }], [0.52, { hand: [0.22, 0.87, 0.08] }], [0.68, { hand: [0.21, 1.1, 0.3] }], [0.74, { hand: [0.21, 1.1, 0.3] }], [0.95, { hand: [0.22, 0.87, 0.08] }], [1, { hand: [0.22, 0.87, 0.08] }]], { az: 42, secs: 3.4 }),
-  E('hammer', 'Hammer Curl', 'biceps', 'sf', 1, 'mats', { db: 'z' }, { elbow: [0.1, -0.3, -1] }, [[0, { hand: [0.25, 0.87, 0.06], handR: [-0.23, 1.32, 0.2] }], [0.5, { hand: [0.23, 1.32, 0.2], handR: [-0.25, 0.87, 0.06] }], [1, { hand: [0.25, 0.87, 0.06], handR: [-0.23, 1.32, 0.2] }]], { az: 42 }),
-  E('goblet', 'Goblet Squat', 'legs', 'sf', 1, 'mats', { kb: true }, { foot: [0.2, 0.09, 0], knee: [0.45, 0, 1], elbow: [0.4, -1, 0.1] }, rep({ hand: [0.07, 1.16, 0.22] }, { hip: [0, 0.42, -0.2], pitch: 22, head: -12, hand: [0.07, 0.73, 0.22] }), { az: 40 }),
-  E('swing', 'Kettlebell Swing', 'legs', 'fse', 1, 'mats', { kb: true }, { foot: [0.2, 0.09, 0], elbow: [0.6, 0, -0.6] }, [[0, { hip: [0, 0.76, -0.24], pitch: 56, head: -30, hand: [0.05, 0.6, -0.08] }], [0.45, { hip: [0, 0.89, 0.04], pitch: -4, hand: [0.05, 1.32, 0.5] }], [0.52, { hip: [0, 0.89, 0.04], pitch: -4, hand: [0.05, 1.32, 0.5] }], [1, { hip: [0, 0.76, -0.24], pitch: 56, head: -30, hand: [0.05, 0.6, -0.08] }]], { az: 66, secs: 1.8 }),
-  E('lunge', 'Dumbbell Lunge', 'legs', 'sfe', 1, 'mats', { db: 'z' }, { foot: [0.11, 0.09, 0.38], footR: [-0.11, 0.16, -0.42], toeR: 45, toe: 0 }, rep({ hip: [0, 0.82, 0], hand: [0.27, 0.8, 0] }, { hip: [0, 0.5, 0], hand: [0.27, 0.48, 0] }), { az: 68 }),
-  E('floorrow', 'Bent Dumbbell Row', 'back', 'sf', 1, 'mats', { db: 'z' }, { hip: [0, 0.8, -0.24], pitch: 62, head: -30, foot: [0.15, 0.09, -0.05], elbow: [0.35, 0.8, -1] }, rep({ hand: [0.2, 0.55, 0.16] }, { hand: [0.23, 0.86, -0.02] }), { az: 58 }),
+  E('lateral', 'Lateral Raise', 'shoulders', 'sf', 1, 'mats', { db: 'z' }, { pitch: 4 }, rep({ up: [0.14, -1, 0.04], fore: [0.1, -1, 0.14] }, { up: [0.97, 0, 0.2], fore: [0.93, -0.02, 0.36] }), { az: 22 }),
+  E('front', 'Front Raise', 'shoulders', 'sf', 1, 'mats', { db: 'x' }, {}, rep({ up: dir(8, 2), fore: dir(16, 0) }, { up: dir(90, -1), fore: dir(96, -2) }), { az: 62 }),
+  E('tricepext', 'Overhead Tricep Press', 'triceps', 'sf', 1, 'mats', { db: 'y', one: true }, { up: dir(172, 0) }, rep({ fore: dir(178, -26) }, { fore: dir(292, -26) }), { az: 72 }),
+  E('curl', 'Bicep Full + Half Curl', 'biceps', 'sf', 1, 'mats', { db: 'x' }, elbowIn, [[0, 6], [0.24, 142], [0.3, 142], [0.52, 6], [0.68, 88], [0.74, 88], [0.95, 6], [1, 6]].map(([t, a]) => [t, { fore: dir(a, 6) }]), { az: 42, secs: 3.4 }),
+  E('hammer', 'Hammer Curl', 'biceps', 'sf', 1, 'mats', { db: 'z' }, elbowIn, [[0, { fore: dir(6, 4), foreR: dir(142, 2) }], [0.5, { fore: dir(142, -2), foreR: dir(6, -4) }], [1, { fore: dir(6, 4), foreR: dir(142, 2) }]], { az: 42 }),
+  E('goblet', 'Goblet Squat', 'legs', 'sf', 1, 'mats', { kb: true }, { foot: [0.2, 0.09, 0], knee: [0.45, 0, 1], elbow: [0.4, -1, 0.1] }, rep({ hand: [0.07, 1.2, 0.2] }, { hip: [0, 0.46, -0.2], pitch: 22, head: -12, hand: [0.07, 0.73, 0.2] }), { az: 40 }),
+  E('swing', 'Kettlebell Swing', 'legs', 'fse', 1, 'mats', { kb: true }, { foot: [0.22, 0.09, 0] }, (() => { const low = { hip: [0, 0.8, -0.31], pitch: 64, head: -32, ...arms(-24, -14) }, top = { hip: [0, 0.94, 0.03], pitch: -3, ...arms(88, -14) }; return [[0, low], [0.45, top], [0.52, top], [1, low]] })(), { az: 66, secs: 1.8 }),
+  // Step out, back knee to the floor, push back to standing, other leg.
+  E('lunge', 'Dumbbell Lunge', 'legs', 'sfe', 1, 'mats', { db: 'z' }, { hip: [0, 0.93, -0.24], foot: [0.11, 0.09, -0.24], hand: [0.24, 0.86, -0.22], drop: 1 }, (() => {
+    const at = (y, z, foot, more) => ({ hip: [0, y, z], hand: [0.24, y, z + 0.02], foot, ...more })
+    const out = at(0.86, 0.02, [0.11, 0.2, 0.36], { toe: -10, toeR: 12, footR: [-0.11, 0.11, -0.25] }), low = at(0.53, 0.13, [0.11, 0.09, 0.54], { pitch: 4, footR: [-0.11, 0.17, -0.29], toeR: 58 })
+    return [[0, {}], [0.18, out], [0.46, low], [0.54, low], [0.8, out], [0.96, {}], [1, {}]]
+  })(), { az: 68, secs: 5, swap: true }),
+  E('jumpsquat', 'Jump Squats', 'legs', 'sfe', 0, 'mats', {}, { foot: [0.17, 0.09, 0], knee: [0.35, 0, 1], ...arms(4, 6) }, [
+    [0, {}], [0.3, { hip: [0, 0.5, -0.22], pitch: 32, head: -16, up: dir(-46, 6), fore: dir(-28, 4) }], [0.38, { hip: [0, 0.5, -0.22], pitch: 32, head: -16, up: dir(-46, 6), fore: dir(-28, 4) }],
+    [0.56, { hip: [0, 1.24, 0], foot: [0.12, 0.41, -0.04], toe: 55, ...arms(150, 8) }], [0.74, { hip: [0, 0.7, -0.14], pitch: 22, head: -10, ...arms(40, 6) }], [0.96, {}], [1, {}]], { az: 56, secs: 2.2, reps: 15 }),
+  E('lungejump', 'Jumping Lunge Switches', 'legs', 'sfe', 0, 'mats', {}, {}, (() => {
+    const low = (s) => { const f = [0.1, 0.09, 0.4], b = [0.1, 0.17, -0.42], m = (p) => [-p[0], p[1], p[2]], go = { up: dir(38, 6), fore: dir(132, 0) }, no = { up: dir(-42, 6), fore: dir(42, 4) }, [l, r] = s > 0 ? [no, go] : [go, no]
+      return { hip: [0, 0.54, 0], pitch: 6, foot: s > 0 ? f : b, footR: m(s > 0 ? b : f), toe: s > 0 ? 0 : 55, toeR: s > 0 ? 55 : 0, up: l.up, fore: l.fore, upR: m(r.up), foreR: m(r.fore) } }
+    const air = { hip: [0, 1.14, 0], foot: [0.1, 0.33, 0], footR: [-0.1, 0.33, 0], toe: 50, toeR: 50, up: dir(10, 14), fore: dir(96, 0), upR: dir(10, -14), foreR: dir(96, 0) }
+    return [[0, low(1)], [0.1, low(1)], [0.27, air], [0.44, low(-1)], [0.6, low(-1)], [0.77, air], [0.94, low(1)], [1, low(1)]]
+  })(), { az: 66, secs: 2.4, reps: 20 }),
+  E('floorrow', 'Bent Dumbbell Row', 'back', 'sf', 1, 'mats', { db: 'z' }, { hip: [0, 0.85, -0.27], pitch: 68, head: -32, foot: [0.15, 0.09, -0.07], elbow: [0.3, 1, -0.9] }, rep({ hand: [0.2, 0.5, 0.12] }, { hand: [0.23, 0.84, -0.06] }), { az: 58 }),
   // ---- Floor
   E('pushups', 'Pushups', 'chest', 'sfe', 0, 'mats', {}, plankTop, rep({}, plankLow), { az: 66, el: 16, reps: 20, secs: 1.8, type: 'Normal' }),
-  E('incpush', 'Incline Pushups', 'chest', 'sf', 0, 'dips', { cross: true }, { head: -15, elbow: [1, 0.3, -0.6], foot: [0.08, 0.14, -1.1], toe: 50 }, rep({ hip: [0, 0.68, -0.48], pitch: 50, hand: [0.24, 0.5, 0] }, { hip: [0, 0.47, -0.39], pitch: 64, hand: [0.24, 0.5, 0] }), { az: 68, reps: 15 , of: 'pushups', type: 'Incline' }),
+  E('incpush', 'Incline Pushups', 'chest', 'sf', 0, 'dips', { cross: true }, { head: -15, elbow: [1, 0.3, -0.7], hand: [0.24, 0.5, 0.03] }, rep(board(0.985, -0.97), board(0.68, -0.97)), { az: 68, reps: 15 , of: 'pushups', type: 'Incline' }),
   E('pushclose', 'Close Pushups', 'triceps', 'sfe', 0, 'mats', {}, { ...plankTop, hand: [0.13, 0.06, 0.02], elbow: [0.15, 0.3, -1] }, rep({}, { ...plankLow, hand: [0.13, 0.06, 0.02], elbow: [0.15, 0.3, -1] }), { az: 40, el: 20, reps: 15, secs: 1.8, of: 'pushups', type: 'Close' }),
-  E('pushdiamond', 'Diamond Pushups', 'triceps', 'sfe', 0, 'mats', {}, { ...plankTop, hand: [0.045, 0.06, 0.02], elbow: [0.8, 0.3, -0.8] }, rep({}, { ...plankLow, hand: [0.045, 0.06, 0.02], elbow: [0.8, 0.3, -0.8] }), { az: 40, el: 20, reps: 15, secs: 1.8, of: 'pushups', type: 'Diamond' }),
-  E('pushcommando', 'Commando Pushups', 'triceps', 'sfe', 0, 'mats', {}, forearm, [[0, {}], [0.2, { hip: [0, 0.33, -0.43], pitch: 78, hand: [0.2, 0.06, 0.02] }], [0.4, { ...plankTop, hand: [0.2, 0.06, 0.02] }], [0.55, { ...plankTop, hand: [0.2, 0.06, 0.02] }], [0.75, { hip: [0, 0.33, -0.43], pitch: 78, handR: [-0.2, 0.06, 0.02] }], [0.95, {}], [1, {}]], { az: 50, el: 18, reps: 12, secs: 2.8, of: 'pushups', type: 'Commando' }),
-  E('pushwide', 'Wide Pushups', 'chest', 'sfe', 0, 'mats', {}, { ...plankTop, hand: [0.42, 0.06, 0.02], elbow: [1, 0.4, -0.2] }, rep({}, { ...plankLow, hand: [0.42, 0.06, 0.02], elbow: [1, 0.4, -0.2] }), { az: 40, el: 20, reps: 15, secs: 1.8, of: 'pushups', type: 'Wide' }),
+  E('pushdiamond', 'Diamond Pushups', 'triceps', 'sfe', 0, 'mats', {}, { ...plankTop, hand: [0.045, 0.06, 0.02], elbow: [0.8, 0.3, -0.8] }, rep({}, { ...plankLow, hand: [0.045, 0.06, 0.04], elbow: [0.8, 0.3, -0.8] }), { az: 40, el: 20, reps: 15, secs: 1.8, of: 'pushups', type: 'Diamond' }),
+  E('pushcommando', 'Commando Pushups', 'triceps', 'sfe', 0, 'mats', {}, forearm, (() => { const half = board(0.46, -1.24), top = { ...board(0.565, -1.24), elbow: [0.5, 0.2, -0.9] }, h = [0.2, 0.06, 0.05]
+    return [[0, {}], [0.2, { ...half, hand: h, elbow: [0.5, 0.2, -0.9] }], [0.4, { ...top, hand: h }], [0.55, { ...top, hand: h }], [0.75, { ...half, handR: [-0.2, 0.06, 0.05], elbowR: [-0.5, 0.2, -0.9] }], [0.95, {}], [1, {}]] })(), { az: 50, el: 18, reps: 12, secs: 2.8, of: 'pushups', type: 'Commando' }),
+  E('pushwide', 'Wide Pushups', 'chest', 'sfe', 0, 'mats', {}, { ...plankTop, ...board(0.52), hand: [0.42, 0.06, 0.02], elbow: [1, 0.4, -0.2] }, rep({}, { ...plankLow, hand: [0.42, 0.06, 0.02], elbow: [1, 0.4, -0.2] }), { az: 40, el: 20, reps: 15, secs: 1.8, of: 'pushups', type: 'Wide' }),
   E('vups', 'V-Ups', 'core', 'sf', 0, 'mats', {}, vA, rep({}, vB), { az: 72, reps: 15 }),
-  E('hollow', 'Hollow Hold + Superman', 'core', 'sf', 0, 'mats', {}, supine, [
-    [0, { pitch: -78, bend: 14, hand: [0.11, 0.36, -0.93], foot: [0.06, 0.34, 0.8], elbow: [1, 0, 0] }], [0.32, { pitch: -76, bend: 14, hand: [0.11, 0.38, -0.92], foot: [0.06, 0.36, 0.8] }],
-    [0.48, { roll: 180, pitch: -100, bend: -14, hand: [0.13, -0.08, -0.92], foot: [0.08, -0.03, 0.82], head: -10 }], [0.82, { roll: 180, pitch: -102, bend: -14, hand: [0.13, -0.1, -0.92], foot: [0.08, -0.05, 0.82], head: -10 }],
-    [1, { roll: 360, pitch: -78, bend: 14, hand: [0.11, 0.36, -0.93], foot: [0.06, 0.34, 0.8] }]], { az: 68, el: 18, secs: 5, reps: 30, timed: true }),
-  E('wiper', 'Windshield Wiper', 'core', 'sf', 0, 'mats', {}, { ...supine, hand: [0.66, 0.07, -0.42] }, [[0, { foot: [0.72, 0.5, 0.12], footR: [0.62, 0.4, 0.14] }], [0.25, { foot: [0.06, 0.95, 0.12], toe: -100 }], [0.5, { foot: [-0.62, 0.4, 0.14], footR: [-0.72, 0.5, 0.12] }], [0.75, { foot: [0.06, 0.95, 0.12], toe: -100 }], [1, { foot: [0.72, 0.5, 0.12], footR: [0.62, 0.4, 0.14] }]], { az: 28, el: 26, secs: 3, reps: 16 }),
+  E('hollow', 'Hollow Hold + Superman', 'core', 'sf', 0, 'mats', {}, supine, (() => {
+    const up = (k) => ({ pitch: -78 + k, bend: 14, ...arms(258 - k, 3), ...legs(102 + k) }), over = (k) => ({ roll: 180, pitch: -100 - k, bend: -14, ...arms(284 + k, 3), ...legs(80 - k), head: -10 })
+    return [[0, up(0)], [0.32, up(2)], [0.48, over(0)], [0.82, over(2)], [1, { ...up(0), roll: 360 }]] })(), { az: 68, el: 18, secs: 5, reps: 30, timed: true }),
+  E('wiper', 'Windshield Wiper', 'core', 'sf', 0, 'mats', {}, { ...supine, hand: [0.66, 0.07, -0.42] }, (() => {
+    const both = (a, b = a) => ({ thigh: a, shin: a, thighR: b, shinR: b }), l = both([0.88, 0.36, 0.12], [0.8, 0.56, 0.12]), r = both([-0.8, 0.56, 0.12], [-0.88, 0.36, 0.12]), mid = both([0, 1, 0.08])
+    return [[0, l], [0.25, mid], [0.5, r], [0.75, mid], [1, l]] })(), { az: 28, el: 26, secs: 3, reps: 16 }),
   E('situps', 'Sit-ups', 'core', 'sf', 0, 'mats', {}, situpA, rep({}, situpB), { az: 72, reps: 20 }),
+  E('butterfly', 'Butterfly Sit-ups', 'core', 'sf', 0, 'mats', {}, { ...supine, foot: [0.05, 0.08, 0.5], knee: [1, 0.12, 0], toe: 0, sole: 62 }, (() => { const down = arms(264, 6), over = { pitch: -44, bend: 18, ...arms(170, 4) }, touch = { pitch: 6, bend: 34, ...arms(62, -8) }; return [[0, down], [0.24, over], [0.44, touch], [0.54, touch], [0.74, over], [0.96, down], [1, down]] })(), { az: 48, el: 18, secs: 2.8, reps: 20 }),
   E('kneein', 'Knee-in Crunch', 'core', 'sf', 0, 'mats', {}, kneeA, rep({}, kneeB), { az: 70, reps: 20, secs: 1.8 }),
-  E('twist', 'Russian Twist', 'core', 'sf', 1, 'mats', { plate: 'one' }, supine, [[0, twist(1)], [0.5, twist(-1)], [1, twist(1)]], { az: 34, el: 16, reps: 20 }),
-  E('legraise', 'Leg Raises', 'core', 'sf', 0, 'mats', {}, supine, rep({ foot: [0.05, 0.2, 0.82] }, { foot: [0.05, 0.95, 0.12], toe: -100 }), { az: 72, reps: 15 }),
-  E('plank', 'Plank', 'core', 'sf', 0, 'mats', {}, forearm, hold({}, { hip: [0, 0.295, -0.43], pitch: 85 }), { az: 66, el: 16, reps: 60, timed: true }),
-  E('abwheel', 'Ab Wheel', 'core', 'sf', 0, 'mats', { wheel: true }, { foot: [0.1, 0.1, -0.66], toe: 85, knee: [0, -1, 0.6], elbow: [0.5, 0.2, -0.4] }, rep({ hip: [0, 0.5, -0.3], pitch: 68, head: 5, hand: [0.1, 0.12, 0.2] }, { hip: [0, 0.35, 0.05], pitch: 86, head: -10, hand: [0.1, 0.12, 0.98] }), { az: 72, reps: 12 }),
-  E('bridge', 'Glute Bridge', 'legs', 'sf', 0, 'mats', {}, { ...supine, foot: [0.13, 0.09, 0.42], toe: 0 }, rep({}, { hip: [0, 0.4, -0.08], pitch: -126, head: 28 }), { az: 72, reps: 15 }),
-  E('climbers', 'Mountain Climbers', 'cardio', 'sf', 0, 'mats', {}, plankTop, [[0, { footR: [-0.08, 0.2, -0.5], toeR: 50, kneeR: [0, -1, 1] }], [0.5, { foot: [0.08, 0.2, -0.5], toe: 50, knee: [0, -1, 1], footR: [-0.08, 0.15, -1.21], toeR: 72, kneeR: [0, -1, 0.2] }], [1, { footR: [-0.08, 0.2, -0.5], toeR: 50, kneeR: [0, -1, 1] }]], { az: 62, el: 16, secs: 1, reps: 30 }),
-  E('burpees', 'Burpees', 'cardio', 'f', 0, 'mats', {}, {}, [
-    [0, {}], [0.18, { hip: [0, 0.42, -0.3], pitch: 55, hand: [0.22, 0.07, 0.24], elbow: [1, 0, -0.5], knee: [0.4, 0, 1] }],
-    [0.34, { ...plankTop, hand: [0.24, 0.07, 0.24], hip: [0, 0.4, -0.2], foot: [0.08, 0.15, -0.98] }], [0.44, { ...plankTop, hand: [0.24, 0.07, 0.24], hip: [0, 0.24, -0.2], pitch: 82, foot: [0.08, 0.14, -1.0] }], [0.54, { ...plankTop, hand: [0.24, 0.07, 0.24], hip: [0, 0.4, -0.2], foot: [0.08, 0.15, -0.98] }],
-    [0.68, { hip: [0, 0.45, -0.25], pitch: 45, hand: [0.22, 0.1, 0.24], elbow: [1, 0, -0.5], knee: [0.4, 0, 1] }],
-    [0.84, { hip: [0, 1.16, 0], hand: [0.2, 1.98, 0.05], elbow: [1, 0, 0], foot: [0.11, 0.34, -0.04], toe: 50 }], [1, {}]], { az: 58, secs: 3, reps: 12 }),
-  E('jumprope', 'Jump Rope', 'cardio', 'f', 0, 'mats', { rope: true }, { hand: [0.36, 0.95, 0.12], elbow: [0.3, 0, -1] }, [[0, { hip: [0, 0.86, 0] }], [0.5, { hip: [0, 0.99, 0], foot: [0.11, 0.21, -0.03], toe: 28 }], [1, { hip: [0, 0.86, 0] }]], { az: 38, secs: 0.75, reps: 60, timed: true }),
-  E('jacks', 'Jumping Jacks', 'cardio', 'f', 0, 'mats', {}, { elbow: [0, 0.4, -1] }, [[0, { hand: [0.27, 0.9, 0.03], foot: [0.08, 0.09, 0] }], [0.25, { hip: [0, 0.96, 0], hand: [0.67, 1.36, 0.03], foot: [0.24, 0.17, 0], toe: 25 }], [0.5, { hip: [0, 0.83, 0], hand: [0.2, 1.86, 0.03], foot: [0.36, 0.09, 0] }], [0.75, { hip: [0, 0.96, 0], hand: [0.67, 1.36, 0.03], foot: [0.24, 0.17, 0], toe: 25 }], [1, { hand: [0.27, 0.9, 0.03], foot: [0.08, 0.09, 0] }]], { az: 20, secs: 1.1, reps: 40 }),
-  E('highknees', 'High Knees', 'cardio', 'f', 0, 'mats', {}, wall, climb, { az: 58, secs: 0.8, reps: 40, timed: true }),
+  E('twist', 'Russian Twist', 'core', 'sf', 1, 'mats', { plate: 'one' }, supine, [[0, twist(1)], [0.25, twistMid], [0.5, twist(-1)], [0.75, twistMid], [1, twist(1)]], { az: 34, el: 16, reps: 20 }),
+  E('legraise', 'Leg Raises', 'core', 'sf', 0, 'mats', {}, supine, rep(legs(95), legs(176)), { az: 72, reps: 15 }),
+  E('flutter', 'Flutter Kicks', 'core', 'sf', 0, 'mats', {}, { ...supine, pitch: -86, bend: 12 }, [[0, { ...legs(98), thighR: dir(120), shinR: dir(120) }], [0.5, { ...legs(120), thighR: dir(98), shinR: dir(98) }], [1, { ...legs(98), thighR: dir(120), shinR: dir(120) }]], { az: 66, el: 14, secs: 0.8, reps: 40 }),
+  E('scissor', 'Scissor Kicks', 'core', 'sf', 0, 'mats', {}, { ...supine, pitch: -86, bend: 12 }, (() => {
+    const wide = { ...legs(118, 24) }, over = (s) => { const a = dir(s > 0 ? 125 : 114, -16), b = dir(s > 0 ? 114 : 125, 16); return { thigh: a, shin: a, thighR: b, shinR: b } }
+    return [[0, wide], [0.25, over(1)], [0.5, wide], [0.75, over(-1)], [1, wide]] })(), { az: 38, el: 26, secs: 1.6, reps: 30 }),
+  E('candlestick', 'Candlesticks', 'core', 'sf', 0, 'mats', {}, { ...supine, sh: [0, 0.135, -0.43], hand: [0.27, 0.06, 0.06] }, [[0, legs(95)], [0.26, { pitch: -92, ...legs(170) }], [0.44, { pitch: -168, bend: 66, ...legs(181) }], [0.56, { pitch: -168, bend: 66, ...legs(181) }], [0.74, { pitch: -92, ...legs(170) }], [0.96, legs(95)], [1, legs(95)]], { az: 72, el: 10, secs: 3.4, reps: 12 }),
+  E('plank', 'Plank', 'core', 'sf', 0, 'mats', {}, forearm, hold({}, board(0.342, -1.24)), { az: 66, el: 16, reps: 60, timed: true }),
+  E('abwheel', 'Ab Wheel', 'core', 'sf', 0, 'mats', { wheel: true }, { foot: [0.1, 0.1, -0.66], toe: 85, knee: [0, -1, 0.6], elbow: [0.5, 0.2, -0.4], reach: 1 }, rep({ hip: [0, 0.5, -0.28], pitch: 74, head: 5, hand: [0.1, 0.12, 0.2] }, { hip: [0, 0.34, 0.06], pitch: 87, head: -10, hand: [0.1, 0.12, 0.93] }), { az: 72, reps: 12 }),
+  E('bridge', 'Glute Bridge', 'legs', 'sf', 0, 'mats', {}, { ...supine, sh: [0, 0.135, -0.43], hand: [0.27, 0.06, 0.05], foot: [0.13, 0.09, 0.4], toe: 0 }, rep({}, { pitch: -131, bend: 22, head: 20 }), { az: 72, reps: 15 }),
+  E('climbers', 'Mountain Climbers', 'cardio', 'sf', 0, 'mats', {}, plankTop, (() => { const back = plankTop.foot, a = { footR: [-0.09, 0.19, -0.5], toeR: 50, kneeR: [0, -0.4, 1] }, b = { foot: [0.09, 0.19, -0.5], toe: 50, knee: [0, -0.4, 1], footR: [-back[0], back[1], back[2]], toeR: 72, kneeR: [0, -1, 0.2] }; return [[0, a], [0.5, b], [1, a]] })(), { az: 62, el: 16, secs: 1, reps: 30 }),
+  E('burpees', 'Burpees', 'cardio', 'f', 0, 'mats', {}, {}, (() => {
+    const hands = { hand: [0.23, 0.06, 0.24], elbow: [1, 0, -0.5] }, crouch = { hip: [0, 0.47, -0.26], pitch: 80, head: -34, ...hands, knee: [0.4, 0, 1] }, top = { ...plankTop, ...board(0.565, -0.98), ...hands }, low = { ...top, ...board(0.2, -0.98) }
+    return [[0, {}], [0.18, crouch], [0.32, top], [0.43, low], [0.54, top], [0.68, crouch], [0.84, { hip: [0, 1.18, 0], hand: [0.22, 2.09, 0.05], elbow: [1, 0, 0], foot: [0.11, 0.35, -0.04], toe: 50 }], [1, {}]] })(), { az: 58, secs: 3, reps: 12 }),
+  E('jumprope', 'Jump Rope', 'cardio', 'f', 0, 'mats', { rope: true }, { hand: [0.34, 0.98, 0.12], elbow: [0.1, -0.4, -1] }, [[0, { hip: [0, 0.91, 0], toe: 8, foot: [0.09, 0.1, 0] }], [0.5, { hip: [0, 1.0, 0], hand: [0.34, 1.03, 0.12], foot: [0.09, 0.19, -0.02], toe: 32 }], [1, { hip: [0, 0.91, 0], toe: 8, foot: [0.09, 0.1, 0] }]], { az: 38, secs: 0.75, reps: 60, timed: true }),
+  E('jacks', 'Jumping Jacks', 'cardio', 'f', 0, 'mats', {}, {}, (() => { const a = { up: [0.16, -1, 0.02], fore: [0.1, -1, 0.06], foot: [0.08, 0.09, 0] }, m = { hip: [0, 1.0, 0], up: [1, 0, 0.05], fore: [1, 0.1, 0.05], foot: [0.24, 0.2, 0], toe: 30 }, b = { hip: [0, 0.88, 0], up: [0.3, 1, 0.03], fore: [-0.02, 1, 0.03], foot: [0.36, 0.09, 0] }; return [[0, a], [0.25, m], [0.5, b], [0.75, m], [1, a]] })(), { az: 20, secs: 1.1, reps: 40 }),
+  E('highknees', 'High Knees', 'cardio', 'f', 0, 'mats', {}, { up: dir(16, 3), fore: dir(82, -4), ankle: 25 }, kneesUp, { az: 58, secs: 0.9, reps: 40, timed: true }),
   E('situpladder', 'Sit-up Ladder', 'core', 'sf', 0, 'mats', {}, supine, 'situps,vups,situps,kneein,situps,twist', { az: 68, el: 16, secs: 9, reps: 40 }),
   // ---- Ceiling bar
   E('pullups', 'Pull-ups', 'back', 'mse', 0, 'pullbar', { hang: true }, hang, rep({}, pulled), { az: 28, el: 4, reps: 10 }),
-  E('chinups', 'Chin-ups', 'back', 'sfe', 0, 'pullbar', { hang: true }, { ...hang, hand: [0.14, 2.14, 0], elbow: [0.3, 0, 1] }, rep({}, { ...pulled, hand: [0.14, 2.14, 0], elbow: [0.3, -0.3, 1] }), { az: 40, el: 4, reps: 10 }),
-  E('hangknee', 'Hanging Knee Raise', 'core', 'sf', 0, 'pullbar', { hang: true }, hang, rep({}, { hip: [0, 1.21, 0.08], pitch: -14, bend: 14, foot: [0.08, 1.02, 0.4], toe: 10 }), { az: 58, el: 4, reps: 12 }),
+  E('chinups', 'Chin-ups', 'back', 'sfe', 0, 'pullbar', { hang: true }, { ...hang, hand: [0.17, 2.14, 0], elbow: [0.15, -0.5, 1] }, rep({}, { ...pulled, hand: [0.17, 2.14, 0], elbow: [0.15, -0.5, 1] }), { az: 40, el: 4, reps: 10 }),
+  E('hangknee', 'Hanging Knee Raise', 'core', 'sf', 0, 'pullbar', { hang: true }, { ...hang, hip: [0, 1.21, 0], pitch: 0, shin: dir(-8) }, rep({}, { hip: [0, 1.24, 0.1], pitch: -22, bend: 16, thigh: dir(112), shin: dir(8), ankle: 15 }), { az: 58, el: 4, reps: 12 }),
   // ---- Stairs
-  E('calf', 'Calf Raise', 'legs', 'sf', 1, 'stairs', { step: 0.2, plate: 'two' }, { hand: [0.27, 1.0, 0.02] }, rep({ hip: [0, 1.07, 0], foot: [0.1, 0.27, -0.08], toe: -14 }, { hip: [0, 1.18, 0.02], foot: [0.1, 0.38, -0.02], toe: 42, hand: [0.27, 1.11, 0.02] }), { az: 66, secs: 1.8 }),
-  E('stepup', 'Plate Step-ups', 'legs', 'sf', 1, 'stairs', { step: 0.2, raiser: 0.16, plate: 'two' }, { hip: [0, 0.9, -0.3], foot: [0.12, 0.09, -0.32], hand: null }, steps(0.36), { az: 62, secs: 3 }),
-  E('stairrun', 'Stair Sprints', 'cardio', 'f', 0, 'stairs', { step: 0.2, stairs: true }, wall, climb, { az: 60, secs: 1, reps: 10 }),
+  E('calf', 'Calf Raise', 'legs', 'sf', 1, 'stairs', { step: 0.2, plate: 'two' }, arms(3, 11), rep({ hip: [0, 1.11, -0.03], foot: [0.1, 0.265, -0.08], toe: -16 }, { hip: [0, 1.23, 0.01], foot: [0.1, 0.385, -0.02], toe: 42 }), { az: 66, secs: 1.8 }),
+  E('stepup', 'Plate Step-ups', 'legs', 'sf', 1, 'stairs', { step: 0.2, raiser: 0.16, plate: 'two' }, { hip: [0, 0.93, -0.35], foot: [0.11, 0.09, -0.36], ...arms(3, 11) }, steps(0.36), { az: 62, secs: 3.6 }),
+  E('stairrun', 'Stair Sprints', 'cardio', 'f', 0, 'stairs', { step: 0.2, stairs: true }, {}, climb, { az: 60, secs: 1, reps: 10 }),
   // Curl up the rack and back down again: a little heavier each set, then lighter.
-  E('stairway', 'Stairway to Hell', 'biceps', 'sf', 1, 'mats', { db: 'x', rack: true }, { elbow: [0.1, -0.3, -1] }, 'curl1,curl1,curl1,curl1', { az: 40, secs: 6.4, ladder: 7 }),
+  E('stairway', 'Stairway to Hell', 'biceps', 'sf', 1, 'mats', { db: 'x', rack: true }, elbowIn, 'curl1,curl1,curl1,curl1', { az: 40, secs: 6.4, ladder: 7 }),
   E('wallsit', 'Wall Sit', 'legs', 'sf', 0, 'wall', { wall: true }, { hip: [0, 0.5, 0.15], foot: [0.13, 0.09, 0.57], hand: [0.17, 0.62, 0.42], elbow: [0.6, -0.3, -0.6] }, hold({}, { hip: [0, 0.485, 0.15], head: 6 }), { az: 58, reps: 45, timed: true }),
 ]
 
-const CURL = { base: { elbow: [0.1, -0.3, -1] }, keys: rep({ hand: [0.22, 0.87, 0.08] }, { hand: [0.2, 1.33, 0.2] }) }
+const CURL = { base: { ...TALL, ...elbowIn }, keys: rep({ fore: dir(6, 6) }, { fore: dir(142, 6) }) }
 export const BY_ID = Object.fromEntries(EXERCISES.map((e) => [e.id, e]))
 export const GROUPS = {
   chest: { name: 'Chest', color: '#f4431f' }, back: { name: 'Back', color: '#18a0ff' }, shoulders: { name: 'Shoulders', color: '#ff8a1f' }, biceps: { name: 'Biceps', color: '#8b5cf0' },
@@ -144,12 +219,14 @@ export const typesOf = (id) => { const root = BY_ID[id].of ?? id, all = EXERCISE
 export const MUSCLES = { chest: 'chest', shoulders: 'shoulders', rear: 'rear delts', biceps: 'biceps', triceps: 'triceps', forearms: 'forearms', abs: 'abs', obliques: 'obliques', lats: 'lats', traps: 'traps', lower: 'lower back', glutes: 'glutes', quads: 'quads', hams: 'hamstrings', calves: 'calves' }
 const TRAINS = {
   '~full-body': 'quads,abs,chest,glutes|shoulders,triceps,hams,calves,obliques', '~upper-body': 'chest,shoulders,triceps|biceps,lats,abs,traps', '~lower-body': 'quads,glutes,hams,calves|abs', '~abs': 'abs,obliques|lower,quads',
-  bench: 'chest|triceps,shoulders', incline: 'chest,shoulders|triceps', shoulder: 'shoulders|triceps,traps', squat: 'quads,glutes|abs,hams', backsquat: 'quads,glutes|hams,lower', deadlift: 'glutes,hams,lower|quads,traps,lats,forearms', row: 'lats,traps|rear,biceps,lower', rdl: 'hams,glutes|lower,forearms', rdlwide: 'glutes,hams|lower,quads',
-  latpull: 'lats|biceps,rear', triceppd: 'triceps|forearms', cabletri: 'triceps|abs', uprow: 'shoulders,traps|biceps', cablerow: 'lats,traps|biceps,rear', cablefly: 'chest|shoulders', flylow: 'chest,shoulders|biceps', flyhigh: 'chest|shoulders,triceps', facepull: 'rear,traps|biceps', cablecurl: 'biceps|forearms',
+  bench: 'chest|triceps,shoulders', incline: 'chest,shoulders|triceps', shoulder: 'shoulders|triceps,traps', squat: 'quads,glutes|abs,lower,hams', backsquat: 'quads,glutes|hams,lower', deadlift: 'glutes,hams,lower|quads,traps,lats,forearms', row: 'lats,traps|rear,biceps,lower', rdl: 'hams,glutes|lower,forearms', rdlwide: 'glutes,hams|lower,quads',
+  latpull: 'lats|biceps,rear', triceppd: 'triceps|forearms', cabletri: 'triceps|abs', uprow: 'shoulders,traps|biceps', cablerow: 'lats,traps|biceps,rear', cablefly: 'chest|shoulders', flylow: 'chest,shoulders|biceps', flyhigh: 'chest|shoulders,triceps', facepull: 'rear,traps|shoulders,biceps', cablecurl: 'biceps|forearms',
   dbbench: 'chest|triceps,shoulders', dbfly: 'chest|shoulders', arnold: 'shoulders|triceps', preacher: 'biceps|forearms', dips: 'triceps|chest,shoulders', incpush: 'chest|triceps,shoulders',
-  lateral: 'shoulders|traps', front: 'shoulders|chest', tricepext: 'triceps|', curl: 'biceps|forearms', hammer: 'biceps,forearms|', goblet: 'quads,glutes|abs', swing: 'glutes,hams|lower,shoulders', lunge: 'quads,glutes|hams,calves', floorrow: 'lats,traps|rear,biceps',
-  pushups: 'chest|triceps,shoulders,abs', pushclose: 'triceps,chest|shoulders', pushdiamond: 'triceps|chest,shoulders', pushcommando: 'triceps,abs|chest,shoulders', pushwide: 'chest|shoulders,triceps', vups: 'abs|quads', hollow: 'abs,lower|glutes', wiper: 'obliques,abs|', situps: 'abs|obliques', kneein: 'abs|quads', twist: 'obliques|abs', legraise: 'abs|quads', plank: 'abs|shoulders,obliques', abwheel: 'abs|lats,shoulders', bridge: 'glutes|hams,lower',
-  climbers: 'abs,quads|shoulders', burpees: 'quads,chest|shoulders,abs,calves', jumprope: 'calves|quads,shoulders,forearms', jacks: 'calves,shoulders|quads', highknees: 'quads,abs|calves', situpladder: 'abs,obliques|quads', pullups: 'lats|biceps,rear,traps', chinups: 'lats,biceps|rear', hangknee: 'abs|forearms,obliques',
+  lateral: 'shoulders|traps', front: 'shoulders|chest', tricepext: 'triceps|', curl: 'biceps|forearms', hammer: 'biceps,forearms|', goblet: 'quads,glutes|abs', swing: 'glutes,hams|lower,shoulders,abs', lunge: 'quads,glutes|hams,calves', floorrow: 'lats,traps|rear,biceps',
+  pushups: 'chest|triceps,shoulders,abs', pushclose: 'triceps,chest|shoulders', pushdiamond: 'triceps|chest,shoulders', pushcommando: 'triceps,abs|chest,shoulders', pushwide: 'chest|shoulders,triceps', vups: 'abs|quads', hollow: 'abs,lower|glutes,quads', wiper: 'obliques,abs|', situps: 'abs|obliques,quads', kneein: 'abs|quads', twist: 'obliques,abs|quads', legraise: 'abs|quads,obliques', plank: 'abs|shoulders,obliques', abwheel: 'abs|lats,shoulders', bridge: 'glutes|hams,lower',
+  curl21: 'biceps|forearms', curlone: 'biceps|forearms', cablefront: 'shoulders|chest', cablelat: 'shoulders|traps', punch: 'chest,shoulders|triceps,obliques,abs', cablekick: 'glutes|obliques', cableext: 'quads|abs',
+  benchcrunch: 'abs|obliques,lats', benchsquat: 'quads,glutes|hams,abs', splitsquat: 'quads,glutes|hams,calves', jumpsquat: 'quads,glutes|hams,calves', lungejump: 'quads,glutes|hams,calves', butterfly: 'abs|obliques', flutter: 'abs|quads,obliques', scissor: 'abs|obliques,quads', candlestick: 'abs|obliques,quads',
+  climbers: 'abs,quads|shoulders,obliques', burpees: 'quads,chest|shoulders,abs,calves', jumprope: 'calves|quads,shoulders,forearms', jacks: 'calves,shoulders|quads,glutes', highknees: 'quads,abs|calves,hams', situpladder: 'abs,obliques|quads', pullups: 'lats|biceps,rear,traps', chinups: 'lats,biceps|rear,traps', hangknee: 'abs|obliques,quads,forearms',
   calf: 'calves|', stepup: 'quads,glutes|hams,calves', stairrun: 'quads,calves|glutes', stairway: 'biceps|forearms', wallsit: 'quads|glutes,calves',
 }
 /** [main muscles, helping muscles] */
@@ -165,13 +242,26 @@ export const SECTIONS = [
 /** Any section by id. Added ones are called extra1, extra2 and so on. */
 export const sectionOf = (id) => SECTIONS.find((s) => s.id === id) ?? (/^extra[1-9]$/.test(id) ? { id, name: `Extra ${id.slice(5)}`, key: 'x', straight: true, sets: 4 } : undefined)
 
-// Hands that just hang at the sides while the hips move: keep them level with the shoulders.
-const stepup = BY_ID.stepup
-stepup.base = { ...stepup.base, hand: [0.27, 0.86, -0.28] }
-stepup.keys = stepup.keys.map(([t, k]) => [t, k.hip ? { ...k, hand: [0.27, k.hip[1] - 0.04, k.hip[2] + 0.04] } : k])
+const flipped = new WeakMap()
+/** The same move with left and right traded. */
+function otherSide(ex) {
+  if (!flipped.has(ex)) {
+    const m = (p) => p && [-p[0], p[1], p[2]]
+    const flip = (k) => {
+      const p = { ...STAND, ...ex.base, ...k }, o = { ...p, twist: -(p.twist ?? 0) }
+      for (const f of ['hand', 'elbow', 'foot', 'knee', 'up', 'fore', 'thigh', 'shin']) if (p[f] !== undefined || p[f + 'R'] !== undefined) { o[f] = p[f + 'R'] === undefined ? p[f] : m(p[f + 'R']); o[f + 'R'] = m(p[f]) }
+      o.toe = p.toeR ?? p.toe ?? 0; o.toeR = p.toe ?? 0
+      if (p.hip) o.hip = m(p.hip)
+      return o
+    }
+    flipped.set(ex, { base: {}, keys: ex.keys.map(([t, k]) => [t, flip(k)]) })
+  }
+  return flipped.get(ex)
+}
 
 /** What to show at time t (0 to 1): the exercise whose keys apply, and its own time. */
 export function clipAt(ex, t) {
+  if (ex.swap) return t < 0.5 ? [ex, t * 2] : [otherSide(ex), t * 2 - 1]
   if (typeof ex.keys !== 'string') return [ex, t]
   const list = ex.keys.split(','), i = Math.min(list.length - 1, Math.floor(t * list.length))
   return [list[i] === 'curl1' ? CURL : BY_ID[list[i]], t * list.length - i]

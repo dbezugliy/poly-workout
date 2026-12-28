@@ -26,6 +26,13 @@ function plate() {
 function kettlebell() {
   return group(at(new THREE.Mesh(new THREE.IcosahedronGeometry(0.105, 1), mat('#3a8fd0')), 0, -0.16, 0), at(new THREE.Mesh(new THREE.TorusGeometry(0.062, 0.017, 5, 8), mat('#aab2b8')), 0, -0.04, 0))
 }
+/** The wavy curl bar. */
+function curlBar() {
+  const pts = [[-0.42, 0], [-0.25, 0], [-0.19, 0.035], [-0.1, -0.02], [0, 0.03], [0.1, -0.02], [0.19, 0.035], [0.25, 0], [0.42, 0]], g = group()
+  pts.slice(1).forEach(([x, y], i) => { const [a, b] = pts[i], m = cyl(0.016, Math.hypot(x - a, y - b) + 0.01, STEEL, 6); g.add(at(m, (x + a) / 2, (y + b) / 2, 0, 0, 0, Math.atan2(y - b, x - a) + Math.PI / 2)) })
+  for (const s of [-1, 1]) g.add(at(cyl(0.028, 0.04, '#2b2e3a', 8), s * 0.42, 0, 0, 0, 0, Math.PI / 2))
+  return g
+}
 export function bench(angle) {
   const g = new THREE.Group(), a = (angle * Math.PI) / 180
   g.add(at(box(0.28, 0.08, 0.34, PAD), 0, 0.38, 0.2), at(box(0.2, 0.02, 0.26, '#343745'), 0, 0.428, 0.2))
@@ -46,7 +53,8 @@ export class Gear {
     if (g.bench) add(at(bench(g.bench.angle), 0, 0, g.bench.z))
     if (g.cross) add(at(bench(0), -0.25, 0, -0.02, 0, -Math.PI / 2))
     if (g.pad) { add(at(box(0.44, 0.07, 0.42, PAD), 0, 0.98, 0.3, 0.75)); add(at(box(0.06, 0.95, 0.06, FRAME), 0, 0.48, 0.38)); add(at(box(0.46, 0.05, 0.5, FRAME), 0, 0.03, 0.4)) }
-    if (g.bar) {
+    if (g.bar === 'ez') this.bar = add(curlBar())
+    else if (g.bar) {
       const w = { smith: 1.42, wide: 1.05, short: 0.56 }[g.bar]
       this.bar = add(group(at(cyl(g.bar === 'smith' ? 0.026 : 0.018, w, g.bar === 'smith' ? RED : STEEL, 6), 0, 0, 0, 0, 0, Math.PI / 2)))
       if (g.bar === 'smith') for (const s of [-1, 1]) this.bar.add(at(box(0.07, 0.17, 0.09, '#2b2e3a'), s * 0.72, 0, 0), at(box(0.03, 0.14, 0.06, RED), s * 0.66, 0.02, 0.02))
@@ -54,15 +62,17 @@ export class Gear {
       if (g.bar === 'short') for (const s of [-1, 1]) this.bar.add(at(cyl(ex.id === 'preacher' ? 0.09 : 0.026, 0.05, '#2b2e3a', 8), s * 0.27, 0, 0, 0, 0, Math.PI / 2))
     }
     if (g.db) this.held = (g.one ? [0] : [0, 1]).map(() => add(dumbbell(g.db)))
-    if (g.handle) this.held = (g.cable.one ? [0] : [0, 1]).map(() => add(group(at(cyl(0.017, 0.13, STEEL, 6), 0, 0, 0))))
+    if (g.handle) this.held = (g.cable.one || g.cable.alt ? [0] : [0, 1]).map(() => add(group(at(cyl(0.017, 0.13, STEEL, 6), 0, 0, 0))))
     if (g.kb) this.kb = add(kettlebell())
     if (g.plate) { this.held = (g.plate === 'one' ? [0] : [0, 1]).map(() => add(plate())); this.oneHeld = g.plate === 'one' }
     this.oneHeld ||= !!(g.db && g.one)
     if (g.wheel) this.wheel = add(group(at(cyl(0.11, 0.06, '#2b2e3a', 10), 0, 0, 0, 0, 0, Math.PI / 2), at(cyl(0.07, 0.07, RED, 8), 0, 0, 0, 0, 0, Math.PI / 2), at(cyl(0.017, 0.32, STEEL, 6), 0, 0, 0, 0, 0, Math.PI / 2)))
+    if (g.cuff) this.cuff = add(cyl(0.078, 0.06, '#14151c', 8))
     if (g.cable) {
-      const c = g.cable, single = c.mid || c.one || c.split
+      const c = g.cable, single = c.mid || c.one || c.split || c.alt === 'mid'
       // hands: which hand each cable ends at; -1 is the middle of the bar.
-      this.cables = (c.mid ? [-1] : c.one ? [0] : [0, 1]).map((i) => {
+      // alt: one cable that changes sides with the lifter. cross: it comes from the far column.
+      this.cables = (c.mid ? [-1] : c.one || c.alt ? [0] : [0, 1]).map((i) => {
         const line = add(cyl(0.007, 1, '#2b2e3a', 4)), anchor = V(single ? c.x : i ? -c.x : c.x, c.y, c.z)
         return { line, anchor, i }
       })
@@ -86,9 +96,11 @@ export class Gear {
     if (g.raiser) { const y = g.step; add(at(box(0.72, 0.07, 0.34, '#2f8f98'), 0, y + 0.125, 0.14)); for (const s of [-1, 1]) add(at(box(0.2, 0.09, 0.36, '#8b3fc4'), s * 0.26, y + 0.045, 0.14)) }
   }
   update(hands, t = 0) {
+    const side = this.ex.swap && t >= 0.5 ? 1 : 0, alt = this.ex.gear.cable?.alt
     const [L, R] = hands, mid = V().addVectors(L, R).multiplyScalar(0.5)
     if (this.bar) this.bar.position.copy(mid)
-    if (this.held) this.held.forEach((m, i) => m.position.copy(this.oneHeld ? mid : hands[i]))
+    if (this.held) this.held.forEach((m, i) => m.position.copy(this.oneHeld ? mid : hands[alt ? side : i]))
+    if (this.cuff) this.cuff.position.copy(hands[2 + side])
     if (this.oneHeld && this.ex.gear.db) this.held[0].position.y += 0.06
     if (this.ex.gear.plate === 'two') this.held.forEach((m, i) => { m.position.y -= 0.13; m.position.x += i ? -0.03 : 0.03 })
     if (this.kb) { this.kb.position.copy(mid); if (this.ex.id === 'swing') this.kb.rotation.x = -Math.max(0, (mid.y - 0.6) * 2) }
@@ -97,7 +109,9 @@ export class Gear {
     // Up the ladder and back: the dumbbells in hand grow and shrink with each curl.
     if (this.ex.gear.rack) { const k = [0.75, 1, 1.25, 1][Math.min(3, Math.floor(t * 4))]; this.held.forEach((m) => m.scale.setScalar(k)) }
     this.cables?.forEach(({ line, anchor, i }) => {
-      const end = i < 0 ? mid : hands[i], d = V().subVectors(anchor, end)
+      const end = i < 0 ? mid : hands[alt ? side + (this.cuff ? 2 : 0) : i].clone()
+      if (this.ex.gear.bar === 'ez') end.copy(mid).x += i ? -0.4 : 0.4
+      const from = alt === 'cross' ? V(side ? Math.abs(anchor.x) : -Math.abs(anchor.x), anchor.y, anchor.z) : anchor, d = V().subVectors(from, end)
       line.position.copy(end).addScaledVector(d, 0.5)
       line.scale.y = d.length()
       line.quaternion.setFromUnitVectors(V(0, 1, 0), d.normalize())
