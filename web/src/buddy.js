@@ -2,6 +2,7 @@
 // made from the code, so the broker only sees scrambled text. Weights are never sent.
 import { BY_ID, sectionOf } from './exercises.js'
 import { addDare } from './dare.js'
+import { safeLook } from './rig-look.js'
 
 const BROKER = 'wss://broker.hivemq.com:8884/mqtt', LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 export const newCode = () => [...crypto.getRandomValues(new Uint8Array(10))].map((b) => LETTERS[b % 32]).join('')
@@ -26,6 +27,7 @@ export function readMessage(m) {
   if (!m || typeof m.id !== 'string' || !m.id || typeof m.name !== 'string' || !Number.isFinite(m.t)) return null
   const out = { id: m.id.slice(0, 40), name: m.name.trim().slice(0, 14) || 'Buddy', t: Math.min(m.t, Date.now() + 6e4), k: ['hi', 'now', 'done', 'bye'].includes(m.k) ? m.k : null }
   if (!out.k) return null
+  if (m.look) out.look = safeLook(m.look)
   if (out.k === 'now') {
     const sec = sectionOf(String(m.section)), int = (v, a, b) => Math.max(a, Math.min(b, Math.round(v) || a))
     const list = (Array.isArray(m.list) ? m.list : []).slice(0, 12).filter((x) => x && (Object.hasOwn(BY_ID, x.ex) || addDare(x.dare)?.id === x.ex)).slice(0, sec ? 12 : 0).map((x) => ({ ex: x.ex, n: int(x.n, 1, 12), reps: int(x.reps, 1, 3600), ...(x.fail ? { fail: true } : {}) }))

@@ -5,7 +5,7 @@ import * as S from './store.js'
 import { EXERCISES, BY_ID, GROUPS, sectionOf, MUSCLES, muscles, typesOf } from './exercises.js'
 import { loadDare, dareReady, findDare, addDare, dareUrl, FOCUS, TYPE, LEVEL, GEAR } from './dare.js'
 import { pickFinish } from './finish.js'
-import { GRAY, HAIR, TOPS, BOTTOMS, SIZES, SHAPES, EYES, MOUTHS, GLASSES, toHsl, fromHsl, skinAt, skinPos } from './rig-look.js'
+import { GRAY, HAIR, TOPS, BOTTOMS, SIZES, SHAPES, EYES, MOUTHS, GLASSES, toHsl, fromHsl, skinAt, skinPos, safeLook } from './rig-look.js'
 import { Link, newCode, cleanCode, showCode } from './buddy.js'
 import { Stage } from './stage.js'
 import { mountTickets, tickTickets, setTicketLook, dropBig } from './tickets.js'
@@ -19,9 +19,9 @@ const state = S.load()
 const me = () => state.profiles.find((p) => p.id === state.active)
 const save = () => S.save(state)
 const secName = sectionOf
-const face = (id) => (BY_ID[id].dare ? rear(id) : id), rear = (id) => 'm:' + (BY_ID[id].back ?? id)   // which loops to draw
+const rear = (id) => 'm:' + id
 const g = (id) => GROUPS[BY_ID[id].group].color
-const lift = (id) => `<canvas data-ex="${face(id)}" style="--g:${g(id)}"></canvas>`
+const lift = (id) => BY_ID[id].dare ? '<span class="badge dareb">D</span>' : `<canvas data-ex="${id}" style="--g:${g(id)}"></canvas>`
 const gem = (l) => `<svg class="gem" viewBox="0 0 34 36" aria-hidden="true"><path fill="${l.style ? l.hair : l.skin}" d="M17 0 32 9 26 16H5L2 9z"/><path fill="${l.skin}" d="M5 12h22l-3 9-7 6-8-6z"/><path fill="${l.top}" stroke="#1b1e2e" stroke-width=".6" d="M4 26l9-3 4 4 5-4 8 4 1 10H2z"/><path fill="${l.accent}" d="M14 29h6l-3 5z"/></svg>`
 const icon = {
   gym: '<svg viewBox="0 0 24 24"><path d="M1 9l3-1v8l-3-1zM5 5l4-1v16l-4-1zM10 10h4v4h-4zM15 4l4 1v14l-4 1zM20 8l3 1v6l-3 1z"/></svg>',
@@ -160,10 +160,8 @@ const shortDate = (t) => new Date(t).toLocaleDateString('en-US', { month: 'short
 /** A picture you can swipe over to see the muscles. */
 const doneAgo = (id) => { const t = S.lastDone(me(), id); return t ? S.ago(t) : '' }
 function flip(id) {
-  // A Darebee ticket shows the area it trains; its own pictures may only be shown on their page.
-  if (BY_ID[id].dare) return `<div class="area" data-id="${id}"><canvas data-ex="${rear(id)}"></canvas></div>`
   const [main, help] = muscles(id), names = (l) => l.map((m) => MUSCLES[m]).join(', ')
-  return `<div class="flip" data-id="${id}"><div class="face"><canvas data-ex="${face(id)}"></canvas></div><div class="face rear"><canvas data-ex="${rear(id)}"></canvas><p><b>${names(main)}</b>${help.length ? ` <span>${names(help)}</span>` : ''}</p></div></div>`
+  return `<div class="flip" data-id="${id}"><div class="face"><canvas data-ex="${id}"></canvas></div><div class="face rear"><canvas data-ex="${rear(id)}"></canvas><p><b>${names(main)}</b>${help.length ? ` <span>${names(help)}</span>` : ''}</p></div></div>`
 }
 /** The row of filters: muscle groups, or Darebee's own labels when that is switched on. */
 function filters() {
@@ -185,7 +183,7 @@ function dareList() {
   }
   const d = me().draft, sec = secName(d.section), found = findDare(want, query), fav = (x) => S.isFav(me(), sec.id, 'db~' + x.u)
   const all = [...found.filter(fav), ...found.filter((x) => !fav(x))], list = all.slice(0, shown).map(addDare).filter(Boolean)
-  return list.map((e, i) => `<div class="ticket ${d.picks.includes(e.id) ? 'on' : ''}" data-id="${e.id}" style="--g:${GROUPS[e.group].color};--n:${Math.min(i, 9)};--tilt:${[-1.3, 0.9, 0.6, -0.8, 1.2][i % 5]}deg"><button class="tk" aria-pressed="${d.picks.includes(e.id)}" data-do="pick:${e.id}"><div class="pic">${flip(e.id)}</div><div class="nm">${e.name}</div><div class="tag">${dareLine(e.dare)}${doneAgo(e.id) ? `<br>${doneAgo(e.id)}` : ''}</div></button>${star(e, sec)}</div>`).join('') + (all.length > shown ? '<p class="none more"></p>' : '') || '<p class="none">No workouts match.</p>'
+  return list.map((e, i) => `<div class="ticket slim ${d.picks.includes(e.id) ? 'on' : ''}" data-id="${e.id}" style="--g:${GROUPS[e.group].color};--n:${Math.min(i, 9)};--tilt:${[-0.7, 0.5, 0.3, -0.4, 0.6][i % 5]}deg"><button class="tk" aria-pressed="${d.picks.includes(e.id)}" data-do="peek:${e.id}"><div class="nm">${e.name}</div><div class="tag">${dareLine(e.dare)}${doneAgo(e.id) ? `<br>${doneAgo(e.id)}` : ''}</div></button>${star(e, sec)}</div>`).join('') + (all.length > shown ? '<p class="none more"></p>' : '') || '<p class="none">No workouts match.</p>'
 }
 function ticketList() {
   if (dare) return dareList()
@@ -203,7 +201,7 @@ function weightList() {
 }
 
 /** A small copy of a picked ticket, tucked behind the confirm button. */
-const sticker = (id) => `<button class="sticker" data-id="${id}" data-do="unpick:${id}" aria-label="Remove ${BY_ID[id].name}" style="--g:${g(id)};--tilt:${[-4, 3, -2, 5][id.length % 4]}deg">${BY_ID[id].dare ? `<b>${BY_ID[id].name}</b>` : `<canvas data-ex="${face(id)}"></canvas>`}<i>${icon.x}</i></button>`
+const sticker = (id) => `<button class="sticker" data-id="${id}" data-do="unpick:${id}" aria-label="Remove ${BY_ID[id].name}" style="--g:${g(id)};--tilt:${[-4, 3, -2, 5][id.length % 4]}deg">${BY_ID[id].dare ? `<b>${BY_ID[id].name}</b>` : `<canvas data-ex="${id}"></canvas>`}<i>${icon.x}</i></button>`
 /** Sends a copy of the ticket's picture down to where its sticker goes. */
 function stick(id, from) {
   const bar = $('#stickers'); bar.insertAdjacentHTML('beforeend', sticker(id))
@@ -233,7 +231,7 @@ function setupCard(k, i) {
   const p = me(), ex = BY_ID[k.ex], w = S.isWeighted(k.ex), last = S.lastTime(p, k.ex), types = typesOf(k.ex)
   const rounds = ex.rounds, quick = rounds ? [] : w ? [[12, '12'], [8, '8'], ...(p.w[k.ex]?.useMax ? [[1, 'MAX']] : [])] : ex.timed ? [[30, '30s'], [45, '45s'], [60, '60s']] : [[10, '10'], [15, '15'], [20, '20']]
   const line = (name, f, val, unit) => `<div class="step"><span>${name}</span><button class="btn sky" data-do="set:${i}:${f}:-1" aria-label="Less ${name}">−</button><button class="num" data-do="type:${i}:${f}" aria-label="Type ${name}">${val}${unit ? ` <small>${unit}</small>` : ''}</button><button class="btn sky" data-do="set:${i}:${f}:1" aria-label="More ${name}">+</button></div>`
-  return `<div class="card ${setup.length === 1 ? 'solo' : ''}" style="--n:${i};--g:${g(k.ex)}"><div class="row"><div class="thumb">${flip(k.ex)}</div><div class="grow"><h3>${ex.name}</h3><div class="chips" style="margin-top:8px">${quick.map(([r, t]) => `<button class="${k.reps === r ? 'on' : ''}" data-do="reps:${i}:${r}">${t}</button>`).join('')}${rounds ? `<p>${dareLine(ex.dare)}</p>` : ''}</div></div></div>
+  return `<div class="card ${setup.length === 1 ? 'solo' : ''}" style="--n:${i};--g:${g(k.ex)}"><div class="row">${ex.dare ? '' : `<div class="thumb">${flip(k.ex)}</div>`}<div class="grow"><h3>${ex.name}</h3><div class="chips" style="margin-top:8px">${quick.map(([r, t]) => `<button class="${k.reps === r ? 'on' : ''}" data-do="reps:${i}:${r}">${t}</button>`).join('')}${rounds ? `<p>${dareLine(ex.dare)}</p>` : ''}</div></div></div>
     ${types.length ? `<div class="chips slide" style="margin-top:10px">${types.map((t) => `<button class="${t.id === k.ex ? 'on' : ''}" data-do="kind:${i}:${t.id}">${t.type}</button>`).join('')}</div>` : ''}
     ${last ? `<p style="margin-top:8px">Last time: ${S.amount({ ex: k.ex, sets: last.sets })}</p>` : ''}
     ${rounds ? `<div class="chips" style="margin-top:10px">${[[3, 'Level 1'], [5, 'Level 2'], [7, 'Level 3']].map(([n, t]) => `<button class="${k.n === n ? 'on' : ''}" data-do="rounds:${i}:${n}">${t}</button>`).join('')}</div><button class="btn small sun wide" style="margin-top:10px" data-do="card:${k.ex}">See the card</button>` : line(ex.timed ? 'Time' : 'Reps', 'reps', k.reps, ex.timed ? 'sec' : '')}${line(rounds ? 'Rounds' : 'Sets', 'n', k.n)}${w ? line(ex.ladder ? 'Start at' : 'Weight', 'lb', k.lb ?? '?', 'lb') : ''}</div>`
@@ -265,6 +263,7 @@ function show(next) {
   view = next
   stageOn = next in onStage || next === 'live'
   stage.lift({ home: 0.11, person: 0.16, creator: 0.24, review: 0.17, live: 0.13 }[next] ?? 0.05)
+  stage.invite(['person', 'creator'].includes(next) ? [] : friends())
   if (next in onStage) { stage.setLook(next === 'person' || next === 'creator' ? form.char : me().char); next === 'review' ? stage.idle(pickFinish(), me().name, 'Done') : stage.idle('idle', form && !me() ? 'Gym' : me()?.name); if (next === 'creator') aim() }
   if (next === 'live') { stage.setLook(me().char); playLive() }
   globalThis.Native?.keepOn(next === 'live')
@@ -279,7 +278,8 @@ function layLive() {
 }
 function playLive() {
   const L = me().draft.live, k = L.list[L.i]
-  stage.play(k.ex, S.amount(k)); tire()
+  // Friends take the other exercises of this section, the next one first.
+  stage.play(k.ex, S.amount(k), [...L.list.slice(L.i + 1), ...L.list.slice(0, L.i)].map((x) => x.ex)); tire()
 }
 /** The further into the sets, the harder it looks. */
 function tire() { const L = me().draft?.live; if (!L) return; const q = L.list[L.i].sets; stage.effort(q[L.s]?.fail ? 1 : L.s / Math.max(3, q.length - 1)) }
@@ -343,7 +343,7 @@ function holdUp(id, canPick) {
   const t = S.lastDone(me(), id), done = t ? `Last done ${longDate(t)} (${S.ago(t).toLowerCase()})` : 'Not done yet'
   if (BY_ID[id].dare) return holdCard(id, canPick, done)
   const [main, help] = muscles(id), names = (l) => l.map((m) => MUSCLES[m]).join(', '), on = canPick && me().draft?.picks.includes(id)
-  over.innerHTML = `<div class="zoom" style="--g:${g(id)}"><div class="flip" data-id="${id}"><div class="face"><canvas data-ex="b:${face(id)}"></canvas></div><div class="face rear"><canvas data-ex="b:${rear(id)}"></canvas></div></div>
+  over.innerHTML = `<div class="zoom" style="--g:${g(id)}"><div class="flip" data-id="${id}"><div class="face"><canvas data-ex="b:${id}"></canvas></div><div class="face rear"><canvas data-ex="b:${rear(id)}"></canvas></div></div>
     <h2>${BY_ID[id].name}</h2><p><i style="--c:#f0230f"></i>${names(main)}${help.length ? `<br><i style="--c:#ff9c8a"></i>${names(help)}` : ''}</p><p class="tip">${done}<br>Swipe to turn it over</p>
     <div class="row"><button class="btn paper grow" data-do="close">Close</button>${canPick ? `<button class="btn grow" data-do="zoompick:${id}">${on ? 'Remove' : 'Select'}</button>` : ''}</div></div>`
   mountTickets(over); buzz(25)
@@ -392,6 +392,8 @@ const syncRuns = () => { if (phone() && me()?.strava && Date.now() - runsAsked >
 // ---------------------------------------------------------------- workout buddies
 let link = null, buds = {}
 const FRESH = 3 * 36e5
+/** Everyone linked with you, with their character once their phone has sent it. */
+const friends = () => { const b = me()?.buddy; return b ? Object.keys(b.people).map((id) => ({ id, look: safeLook(b.looks?.[id]) })) : [] }
 const latest = () => Object.values(buds).filter((b) => b.now && Date.now() - b.now.t < FRESH).sort((a, b) => b.now.t - a.now.t)[0]
 const buddyButton = () => `<button class="who bud ${me().buddy ? 'on' : ''}" data-do="buddy" aria-label="Workout buddies">${icon.buddy}</button>`
 function buddyStrip() {
@@ -404,10 +406,13 @@ function connect() {
   const p = me(); if (!p?.buddy) return
   link = new Link(p.buddy.code, (m) => {
     if (m.id === p.id) return
-    const isNew = !p.buddy.people[m.id], live = Date.now() - m.t < 60000, b = (buds[m.id] ??= { id: m.id }), past = m.t <= (b.t ?? 0)
-    if (past) return
-    b.t = m.t; b.name = m.name
-    if (m.k === 'bye') { delete p.buddy.people[m.id]; delete buds[m.id] } else p.buddy.people[m.id] = m.name
+    const isNew = !p.buddy.people[m.id], live = Date.now() - m.t < 60000, b = (buds[m.id] ??= { id: m.id }), kind = m.k === 'hi' ? 'met' : 't'
+    // Greetings and workouts are kept apart by the broker, so each has its own latest.
+    if (m.t <= (b[kind] ?? 0)) return
+    if (m.k === 'hi' && b.left > m.t) return
+    b[kind] = m.t; b.name = m.name
+    if (m.look && m.k !== 'bye') (p.buddy.looks ??= {})[m.id] = m.look
+    if (m.k === 'bye') { delete p.buddy.people[m.id]; delete p.buddy.looks?.[m.id]; buds[m.id] = { id: m.id, t: m.t, left: m.t } } else p.buddy.people[m.id] = m.name
     if (m.k === 'now') b.now = m
     if (m.k === 'done') b.now = null
     save()
@@ -419,22 +424,25 @@ function connect() {
     }
     drawBuddy()
   }, drawBuddy)
+  tell({ k: 'hi' })
 }
-function drawBuddy() { const box = $('#bud', ui); if (box) { box.innerHTML = buddyStrip(); layLive() } if ($('.buddies', over)) buddySheet(true) }
-const tell = (m) => { const p = me(); return p?.buddy && link ? link.send({ ...m, id: p.id, name: p.name }) : false }
+function drawBuddy() { const box = $('#bud', ui); if (box) { box.innerHTML = buddyStrip(); layLive() } if ($('.buddies', over)) buddySheet(true); gather() }
+/** Friends appear, change or leave while you are looking. */
+function gather() { if (!['home', 'crew', 'live'].includes(view) || !stage.invite(friends())) return; if (view === 'live') { const a = stage.angle; playLive(); stage.angle = a; layLive() } else stage.welcome() }
+const tell = (m) => { const p = me(); return p?.buddy && link ? link.send({ ...m, id: p.id, name: p.name, look: p.char }) : false }
 const tellNow = (list, section, lifting) => tell({ k: 'now', section, lifting, list: list.map((k) => ({ ex: k.ex, n: k.n ?? k.sets.length, reps: k.reps ?? k.sets[0].reps, ...(BY_ID[k.ex].dare ? { dare: BY_ID[k.ex].dare } : {}) })) })
 function buddySheet(quiet) {
   const b = me().buddy, people = b ? Object.values(b.people) : []
   const typed = $('#code')?.value ?? ''
   over.innerHTML = b ? `<div class="sheet buddies"><h2>Workout buddies</h2><p>Your friend opens this same button on their phone and types in this code.</p><div class="readout num" style="font-size:26px;margin-top:12px">${showCode(b.code)}</div>
-      <p>${people.length ? `Connected with <b>${people.map(esc).join(', ')}</b>.` : 'Waiting for your friend.'} ${link?.up ? '' : 'Trying to get online.'}</p><p style="margin-top:8px">When either of you picks a workout, the other sees it and can tap Join. Weights stay private.</p>
+      <p>${people.length ? `Connected with <b>${people.map(esc).join(', ')}</b>.` : 'Waiting for your friend.'} ${link?.up ? '' : 'Trying to get online.'}</p><p style="margin-top:8px">When either of you picks a workout, the other sees it and can tap Join. Your characters also train together in the gym. Weights stay private.</p>
       <button class="btn wide" style="margin-top:16px" data-do="close">Done</button><button class="link" data-do="unbuddy">Disconnect</button></div>`
     : `<div class="sheet buddies"><h2>Workout buddies</h2><p>Link phones with a friend to see each other's workouts as you pick them. Weights stay private.</p><button class="btn wide" style="margin:16px 0 6px" data-do="host">Get a code</button>
       <label for="code">Or type your friend's code</label><div class="row"><input id="code" class="grow" maxlength="14" autocomplete="off" autocapitalize="characters" placeholder="ABCDE-FGHJK" value="${esc(typed)}"><button class="btn small sky" data-do="enter">Link</button></div>
-      <p style="margin-top:14px;font-size:14px">Uses the internet through HiveMQ, a free public message service. Your name and workout are encrypted with the code before they leave your phone.</p></div>`
+      <p style="margin-top:14px;font-size:14px">Uses the internet through HiveMQ, a free public message service. Your name, character and workout are encrypted with the code before they leave your phone.</p></div>`
   if (quiet) still('.sheet')
 }
-function pair(code) { me().buddy = { code, people: {} }; save(); connect(); tell({ k: 'hi' }); buddySheet(true) }
+function pair(code) { me().buddy = { code, people: {} }; save(); connect(); buddySheet(true) }
 
 // ---------------------------------------------------------------- actions
 const actions = {
@@ -478,6 +486,7 @@ const actions = {
     if (k !== 'f') { const y = $('.sheet', over).scrollTop; dareSheet(); still('.sheet'); $('.sheet', over).scrollTop = y }
   },
   card(id) { holdUp(id, false) },
+  peek(id) { holdUp(id, true) },
   'add-section'() { const d = me().draft; if (!S.addSection(d)) return toast('That is plenty'); filter = 'all'; query = ''; shown = 40; save(); paint(); const row = $('.sections'); row.scrollLeft = row.scrollWidth; thump($('.sections .on')); buzz(20) },
   'drop-section'() { S.dropSection(me().draft); filter = 'all'; query = ''; save(); paint(); buzz(12) },
   section(id) { const d = me().draft; if (d.section === id) return; d.section = id; d.picks = []; filter = 'all'; query = ''; shown = 40; const x = $('.sections').scrollLeft; save(); paint(); $('.sections').scrollLeft = x },
@@ -498,7 +507,7 @@ const actions = {
       const at = d.picks.indexOf(t.dataset.id); t.classList.toggle('on', at >= 0); $('.tk', t).setAttribute('aria-pressed', at >= 0)
     })
     const c = $('#confirm'); c.disabled = !d.picks.length; c.textContent = confirmText(d.picks.length)
-    if (!d.picks.includes(id)) { unstick(id); buzz(12) } else { stick(id, $('.face:not(.rear)', el)); buzz(18); thump(c); burst($('.pic', el), [g(id), '#ffc62b', '#ffffff'], 10) }
+    if (!d.picks.includes(id)) { unstick(id); buzz(12) } else { stick(id, $('.face:not(.rear)', el)); buzz(18); thump(c); burst($('.pic', el) ?? el, [g(id), '#ffc62b', '#ffffff'], 10) }
   },
   confirm() { const p = me(), sec = secName(p.draft.section); setup = p.draft.picks.map((id) => S.makePick(p, id, sec.sets)); tellNow(setup, sec.id, false); go('setup') },
   rounds(i, n) { setup[i].n = +n; recard(+i, 'n') },
@@ -579,7 +588,7 @@ const actions = {
     const { id, name, char } = form
     if (id) Object.assign(state.profiles.find((p) => p.id === id), { name: name.trim(), char })
     else { const p = S.newProfile(name, char); state.profiles.push(p); state.active = p.id }
-    save(); setTicketLook(me().char); if (!id) connect(); go(id ? 'crew' : 'home')
+    save(); setTicketLook(me().char); if (id === state.active) tell({ k: 'hi' }); if (!id) connect(); go(id ? 'crew' : 'home')
   },
   'ask-remove': (id) => ask('Delete this person?', 'Their weights and every saved workout go with them.', 'Delete', 'remove:' + id),
   remove(id) { state.profiles = state.profiles.filter((p) => p.id !== id); if (state.active === id) state.active = state.profiles[0].id; save(); connect(); setTicketLook(me().char); over.innerHTML = ''; go('crew') },
@@ -619,7 +628,7 @@ document.addEventListener('pointerdown', (e) => {
   if (e.target.closest('.fav')) return
   if (el || card) swipe = { el, x: e.clientX, y: e.clientY }
   // Hold a workout to lift it up for a closer look.
-  if (card && !over.innerHTML) hold = setTimeout(() => { held = true; swipe = null; holdUp($('.flip, .area', card)?.dataset.id ?? card.dataset.do.split(':')[1], !!card.closest('.ticket')) }, 420)
+  if (card && !over.innerHTML) hold = setTimeout(() => { held = true; swipe = null; holdUp($('.flip', card)?.dataset.id ?? card.dataset.id ?? card.dataset.do.split(':')[1], !!card.closest('.ticket')) }, 420)
 })
 document.addEventListener('pointermove', (e) => { if (swipe && Math.hypot(e.clientX - swipe.x, e.clientY - swipe.y) > 12) clearTimeout(hold) })
 document.addEventListener('pointercancel', () => { clearTimeout(hold); swipe = null })

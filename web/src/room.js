@@ -83,8 +83,10 @@ export function buildRoom() {
   const single = flat({ side: THREE.FrontSide })
   const walls = {}
   const glow = (w, h, x, y, z, ry, color = '#ffcf3a') => {
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color })); m.position.set(x, y, z); m.rotation.y = ry; return m
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color })); m.position.set(x, y, z); m.rotation.y = ry; panes.push(m); return m
   }
+  const panes = [], moon = new THREE.Mesh(new THREE.CircleGeometry(0.15, 9), new THREE.MeshBasicMaterial({ color: '#fffdf0', fog: false }))
+  moon.position.set(2.58, 1.88, 0.045)
 
   // ---- floor: painted concrete, black rubber in the gym corner
   const f = new Build()
@@ -115,6 +117,7 @@ export function buildRoom() {
       g.add(glow(w, 1.0, x, 1.62, 0.04, 0))
       b.box(0.04, 1.0, 0.05, '#f7f5ee', x, 1.62, 0.05).box(w, 0.04, 0.05, '#f7f5ee', x, 1.62, 0.05)
     }
+    g.add(moon)
     // electrical panel and conduit
     b.box(0.36, 0.8, 0.12, '#8d99a8', 10.55, 1.7, 0.07).box(0.3, 0.7, 0.14, '#77838f', 10.9, 1.62, 0.08)
     for (let i = 0; i < 4; i++) b.cyl(0.018, 0.7, '#c9d0d8', 10.45 + i * 0.1, 2.4, 0.06, 0, 0, 0, 5)
@@ -293,16 +296,19 @@ export function buildRoom() {
   drawScreen('GYM', "LET'S GO", '#18a0ff')
 
   const air = atmosphere(); root.add(air.group)
-  return { root, air, walls, spare, bands, drawScreen, size: { W, D, H }, cull(cam) {
+  /** Sun or moon behind the windows. */
+  const night = (on) => { panes.forEach((m) => m.material.color.set(on ? '#5d6ee0' : '#ffcf3a')); moon.visible = on; air.night(on) }
+  night(false)
+  return { root, air, night, walls, spare, bands, drawScreen, size: { W, D, H }, cull(cam) {
     walls.north.visible = cam.z > 0.15; walls.south.visible = cam.z < D - 0.15
     walls.west.visible = cam.x > 0.15; walls.east.visible = cam.x < W - 0.15
   } }
 }
 
-/** Sunlight falling in through the windows, and dust hanging in it. */
+/** Sunlight or moonlight falling in through the windows, and dust hanging in it. */
 function atmosphere() {
-  const group = new THREE.Group(), beams = [[], []], floor = [[], []], tint = new THREE.Color('#ffbf57')
-  const quad = ([pos, col], a, b, c, d, ka, kb) => { for (const [p, k] of [[a, ka], [b, ka], [c, kb], [a, ka], [c, kb], [d, kb]]) { pos.push(p.x, p.y, p.z); col.push(tint.r * k, tint.g * k, tint.b * k) } }
+  const group = new THREE.Group(), beams = [[], []], floor = [[], []], hue = { value: new THREE.Color() }
+  const quad = ([pos, col], a, b, c, d, ka, kb) => { for (const [p, k] of [[a, ka], [b, ka], [c, kb], [a, ka], [c, kb], [d, kb]]) { pos.push(p.x, p.y, p.z); col.push(k) } }
   const at = (x, y, dir, l) => new THREE.Vector3(x, y, 0.06).addScaledVector(dir, l)
   for (const [x, w, lean] of [[2.35, 0.95, -0.3], [9.7, 0.6, -0.8], [11.4, 0.6, -0.8]]) {
     const dir = new THREE.Vector3(lean, -0.62, 1)
@@ -317,17 +323,19 @@ function atmosphere() {
   const add = { transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending }
   // Beams thin out close to the camera, so passing through one never washes out the picture.
   const light = ([pos, col], near, far) => {
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('tint', new THREE.Float32BufferAttribute(col, 3))
-    const m = new THREE.ShaderMaterial({ side: THREE.DoubleSide, ...add, uniforms: { power: { value: 1 }, range: { value: new THREE.Vector2(near, far) } },
-      vertexShader: 'attribute vec3 tint; varying vec3 c, p; void main(){ c = tint; vec4 q = modelViewMatrix * vec4(position, 1.); p = q.xyz; gl_Position = projectionMatrix * q; }',
-      fragmentShader: 'uniform float power; uniform vec2 range; varying vec3 c, p; void main(){ gl_FragColor = vec4(c * power * smoothstep(range.x, range.y, length(p)), 1.); }' })
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('glow', new THREE.Float32BufferAttribute(col, 1))
+    const m = new THREE.ShaderMaterial({ side: THREE.DoubleSide, ...add, uniforms: { hue, power: { value: 1 }, range: { value: new THREE.Vector2(near, far) } },
+      vertexShader: 'attribute float glow; varying float c; varying vec3 p; void main(){ c = glow; vec4 q = modelViewMatrix * vec4(position, 1.); p = q.xyz; gl_Position = projectionMatrix * q; }',
+      fragmentShader: 'uniform float power; uniform vec3 hue; uniform vec2 range; varying float c; varying vec3 p; void main(){ gl_FragColor = vec4(hue * c * power * smoothstep(range.x, range.y, length(p)), 1.); }' })
     group.add(new THREE.Mesh(g, m)); return m.uniforms.power
   }
   const beam = light(beams, 1.6, 5), patch = light(floor, 0, 0.5)
   const N = 150, S = [5.4, 2.4, 5.4], seed = Float32Array.from({ length: N * 4 }, Math.random), p = new Float32Array(N * 3)
   const dust = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(p, 3)), new THREE.PointsMaterial({ color: '#ffe2a0', size: 0.013, opacity: 0.8, ...add }))
+  // A speck right in front of the camera stays a speck.
+  dust.material.onBeforeCompile = (m) => { m.vertexShader = m.vertexShader.replace('#include <logdepthbuf_vertex>', 'gl_PointSize = min(gl_PointSize, 3.);\n#include <logdepthbuf_vertex>') }
   dust.frustumCulled = false; group.add(dust)
-  return { group, dim(k) { beam.value = k; patch.value = 0.35 + k * 0.65 }, drift(t, focus) {
+  return { group, dim(k) { beam.value = k; patch.value = 0.35 + k * 0.65 }, night(on) { hue.value.set(on ? '#8a86ff' : '#ffbf57'); dust.material.color.set(on ? '#c9d2ff' : '#ffe2a0') }, drift(t, focus) {
     // The cloud follows the camera's subject, but each speck keeps its place in the room and wraps round at the edges.
     const base = [focus.x - S[0] / 2, 0.05, focus.z - S[2] / 2]
     for (let i = 0; i < N; i++) {

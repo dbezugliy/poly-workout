@@ -6,6 +6,7 @@ import { BY_ID, GROUPS, clipAt } from './exercises.js'
 import { FINISHES } from './finish.js'
 import { Marks, MOODS } from './marks.js'
 import { buildRoom, STATIONS } from './room.js'
+import { arrange, support, beside, audience, Guest } from './partners.js'
 
 const FPS = 12          // the lifter moves in steps, like hand-timed animation
 const GHOST = { ...GRAY, skin: '#a9e4ff', top: '#5cc4ff', bottom: '#3a94e8', accent: '#e4f8ff' }
@@ -27,7 +28,8 @@ export class Stage {
     this.scene.fog = new THREE.Fog('#d8b98c', 2.8, 19)   // hazy, sunlit basement air
     this.marks = new Marks(this.scene)
     this.cam = new THREE.PerspectiveCamera(62, 1, 0.05, 40)
-    this.scene.add(new THREE.HemisphereLight('#e3e8ff', '#7d6a8c', 1.95))
+    this.sky = new THREE.HemisphereLight('#e3e8ff', '#7d6a8c', 1.95); this.scene.add(this.sky)
+    this.guests = []
     this.sun = new THREE.DirectionalLight('#ffdc9e', 2.7)
     this.sun.castShadow = true
     this.sun.shadow.mapSize.set(512, 512)
@@ -59,10 +61,10 @@ export class Stage {
           vec2 u = p * .5 + .5;
           vec3 c = texture2D(map, u).rgb, glow = vec3(0.);
           for (int i = 0; i < 8; i++) { float a = float(i) * .7854; vec2 d = vec2(cos(a), sin(a)) * px; glow += hot(u + d * 3.) * .6 + hot(u + d * 8.) * .4; }
-          c += glow * .035 * vec3(1.15, 1., .7);
+          c += glow * .035 * mix(vec3(1.15, 1., .7), vec3(.85, .9, 1.35), dark);
           float l = dot(c, vec3(.3, .59, .11));
           c = mix(vec3(l), c, 1.28);
-          c = mix(c, c * vec3(1.05, 1., .9) + vec3(.03, .015, 0.), smoothstep(.35, .9, l));
+          c = mix(c, mix(c * vec3(1.05, 1., .9) + vec3(.03, .015, 0.), c * vec3(.94, .97, 1.1), dark), smoothstep(.35, .9, l));
           c = mix(c, c + vec3(.0, .015, .05), 1. - smoothstep(.0, .35, l));
           c *= 1. - .34 * smoothstep(.45, 1.7, dot(p, p));   // darker corners
           c *= mix(vec3(1.), vec3(.46, .52, .74), dark);
@@ -79,17 +81,16 @@ export class Stage {
     this.focus.y = face ? 1.57 : 0.95; this.span = face ? [0.3, 0.2] : [0.55, 1.06]; this.near = face ? 0.95 : 2.2
     this.arc = [0, face ? 0.55 : 0.95]; this.lift(face ? 0.24 : 0.2)
   }
-  place(station, dz = 0, side = 0) {
+  place(s) {
     this.near = 2.2; this.polar = 75 * Math.PI / 180
     if (this.ghost) this.scene.remove(this.ghost.group)
+    this.ghost = null
     this.knock = null; this.level = undefined
     this.rig.dizzy(false)
-    const s = STATIONS[station]
     this.station = s
     this.rig.group.rotation.y = s.turn
-    // For cable work the lifter faces the machine, so step back until the pulley meets the column.
-    this.rig.group.position.set(s.x + dz, 0, s.z + side)
-    this.focus = new THREE.Vector3(s.x + dz, 1, s.z + side)
+    this.rig.group.position.set(s.x, 0, s.z)
+    this.focus = new THREE.Vector3(s.x, 1, s.z)
     this.arc = s.arc
     return s
   }
@@ -101,32 +102,54 @@ export class Stage {
   /** Standing around, or one of the FINISHES. */
   idle(kind = 'idle', title = 'Gym', sub = "Let's go") {
     this.room.air.dim(0.8)
-    const c = FINISHES[kind], home = this.place('mats')
+    const c = FINISHES[kind], home = this.place(STATIONS.mats)
     this.room.drawScreen(title, sub, c ? '#f4431f' : '#18a0ff')
     this.ex = null; this.t = 0; this.clip = c ?? IDLE; this.secs = c?.secs ?? 2.6
     this.arc = c?.arc ?? [0.15, 1.2]; this.setGear(null); this.room.spare.visible = this.room.bands.visible = true
     this.focus.y = c?.y ?? 0.98; this.focus.z += c?.z ?? 0
     this.span = c?.span ?? [0.62, 1.0]; this.polar = (c?.polar ?? 75) * Math.PI / 180
+    if (!c) this.stepBack()
     this.rig.dizzy(!!c?.dizzy); this.feel(c ? c.mood : 'music', c?.face, c?.gloom)
+    this.guests.forEach((g, i) => { const { at, act } = c ? audience(i) : beside(i, IDLE); g.put(this.scene, at, act) })
     if (c?.ghost) {
-      this.ghost ??= new Rig(GHOST, 0.5)
+      // The fist to bump is a friend's when there is one.
+      this.guests[0]?.leave()
+      this.ghost = this.guests[0]?.rig ?? (this.spirit ??= new Rig(GHOST, 0.5))
+      this.guests[0]?.fade(1)
       this.ghost.group.position.set(home.x, 0, home.z + c.ghost); this.ghost.group.rotation.y = Math.PI
       this.scene.add(this.ghost.group)
     }
     this.step(true)
   }
   /** Evening in the gym, for the dark theme. */
-  night(on) { this.quad.material.uniforms.dark.value = on ? 1 : 0 }
-  play(id, sub) {
+  night(on) {
+    this.quad.material.uniforms.dark.value = on ? 1 : 0; this.room.night(on)
+    this.sun.color.set(on ? '#a9b2ff' : '#ffdc9e'); this.sky.color.set(on ? '#c3ccff' : '#e3e8ff'); this.sky.groundColor.set(on ? '#6a62a8' : '#7d6a8c')
+    this.scene.fog.color.set(on ? '#7f7fc8' : '#d8b98c')
+  }
+  /** Friends to show in the gym, as { id, look }. Takes effect with the next idle or play; true when something changed. */
+  invite(list) {
+    list = list.slice(0, 2)
+    const same = list.length === this.guests.length && list.every((x, i) => this.guests[i].id === x.id && this.guests[i].key === JSON.stringify(x.look))
+    if (same) return false
+    this.guests.forEach((g) => g.leave()); this.guests = list.map((x) => new Guest(x.id, x.look))
+    return true
+  }
+  /** With friends around the camera stands a little further off, so they fit in the picture. */
+  stepBack() { this.near = this.guests.length ? 3.1 : 2.2 }
+  /** Puts friends on their mats without disturbing you. */
+  welcome() { this.stepBack(); this.guests.forEach((g, i) => { const { at, act } = beside(i, IDLE); g.put(this.scene, at, act) }) }
+  /** others: the rest of this section, next one first. Friends do those where there is room. */
+  play(id, sub, others = []) {
     this.room.air.dim(0.4)
     const ex = BY_ID[id]
     this.ex = ex; this.secs = ex.secs; this.t = 0
-    this.place(ex.station, STATIONS[ex.station].facing ? ex.gear.cable.z + 0.02 : 0,
-      // A single cable runs from one side column, so stand in front of that one.
-      ex.gear.cable && (ex.gear.cable.mid || ex.gear.cable.one || ex.gear.cable.split) ? 0.72 - ex.gear.cable.x : 0)
-    this.setGear(new Gear(ex, { inRoom: true }))
-    this.room.spare.visible = !(ex.gear.bench || ex.gear.cross)
-    this.room.bands.visible = ex.station !== 'smith' && !STATIONS[ex.station].facing
+    const plan = arrange(id, others, this.guests.length)
+    this.place(plan.me)
+    this.setGear(new Gear(plan.me.ex, { inRoom: true }))
+    this.guests.forEach((g, i) => { const s = plan.guests[i], { at, act } = s ? { at: s, act: { ex: s.ex } } : support(plan.me, i); g.put(this.scene, at, act) })
+    this.room.spare.visible = ![plan.me, ...plan.guests].some((s) => s?.ex.gear.bench || s?.ex.gear.cross)
+    this.room.bands.visible = !['smith', 'dips'].includes(ex.station) && !STATIONS[ex.station].facing
     // Aim at the middle of the whole movement.
     const box = new THREE.Box3()
     for (let i = 0; i < 12; i++) { this.pose(i / 12); this.rig.points().forEach((p) => box.expandByPoint(p)) }
@@ -231,6 +254,7 @@ export class Stage {
     this.cam.position.set(this.focus.x + Math.sin(a) * r * Math.sin(this.polar), Math.min(this.room.size.H - 0.3, y), this.focus.z + Math.cos(a) * r * Math.sin(this.polar))
     this.cam.lookAt(this.focus)
     this.cam.updateMatrixWorld()
+    for (const g of this.guests) if (g.rig !== this.ghost) g.update(dt, FPS, this.rig.hands, this.cam.position, this.focus)
     this.marks.update(dt, this.rig.head.getWorldPosition(new THREE.Vector3()), this.cam)
     this.room.air.drift(this.age, this.focus)
     this.room.cull(this.cam.position)

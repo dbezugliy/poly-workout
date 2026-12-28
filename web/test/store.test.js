@@ -239,3 +239,19 @@ test('the flare keeps both legs long, off the floor, and always one hand down', 
   }
   all.forEach((f, i) => f.forEach((x, k) => assert.ok(x.distanceTo(all[(i + 1) % N][k]) < 0.3, `foot jumps at ${i}`)))
 })
+test('a character from another phone is checked', async () => {
+  const { safeLook, GRAY } = await import('../src/rig-look.js'), B = await import('../src/buddy.js')
+  const l = safeLook({ hair: 'red;x', skin: '#aabbcc', chest: 99, style: 50, eyes: 'x', extra: 1 })
+  assert.equal(l.hair, GRAY.hair); assert.equal(l.skin, '#aabbcc'); assert.equal(l.chest, 2.5); assert.equal(l.style, 7); assert.equal(l.eyes, 0); assert.equal(l.extra, undefined)
+  assert.deepEqual(safeLook(null), GRAY)
+  assert.equal(B.readMessage({ k: 'hi', id: 'x', name: 'Sam', t: 1 }).look, undefined)
+})
+test('friends take exercises you are not on, on equipment you are not using', async () => {
+  const { arrange } = await import('../src/partners.js')
+  let a = arrange('dips', ['triceppd'], 1); assert.equal(a.guests[0].ex.id, 'triceppd'); assert.equal(a.me.at, 'dips')
+  a = arrange('triceppd', ['cablecurl'], 1); assert.notEqual(a.me.at, a.guests[0].at); assert.ok(Math.abs(a.me.z - a.guests[0].z) > 1)
+  a = arrange('bench', ['squat'], 1); assert.equal(a.guests[0], null)
+  a = arrange('bench', [], 1); assert.equal(a.guests[0], null)
+  a = arrange('dips', ['calf'], 1); assert.equal(a.guests[0].at, 'stairs')
+  for (const e of EXERCISES) for (const o of EXERCISES) for (const g of arrange(e.id, [o.id], 2).guests) if (g) { assert.ok(Number.isFinite(g.x + g.z + g.turn)); assert.equal(g.ex.id, o.id) }
+})

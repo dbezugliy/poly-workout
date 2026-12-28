@@ -21,6 +21,16 @@ export function updateLook(c) {
   return { ...GRAY, ...c }
 }
 
+/** A character from another phone, with anything odd replaced. */
+export function safeLook(c) {
+  const out = { ...GRAY }, most = { shape: SHAPES, eyes: EYES, mouth: MOUTHS, blush: [0, 1], glasses: GLASSES, style: HAIR, topStyle: TOPS, bottomStyle: BOTTOMS }
+  if (c && typeof c === 'object') for (const k in GRAY) {
+    const v = c[k]
+    if (typeof GRAY[k] === 'string') { if (/^#[0-9a-f]{6}$/i.test(v)) out[k] = v } else if (Number.isFinite(v)) out[k] = SIZES[k] ? Math.max(-1, Math.min(SIZES[k][1], v)) : Math.max(0, Math.min(most[k].length - 1, Math.round(v)))
+  }
+  return out
+}
+
 // ---- colors as hue, saturation, lightness (each 0 to 1)
 export function toHsl(hex) {
   const n = parseInt(hex.slice(1), 16), [r, g, b] = [n >> 16, (n >> 8) & 255, n & 255].map((v) => v / 255)

@@ -152,8 +152,8 @@ svg { display: block; fill: currentColor; }
 .face canvas { display: block; width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; }
 .face { transform: rotateY(var(--turn, 0deg)); } .rear { transform: rotateY(calc(var(--turn, 0deg) + 180deg)); background: linear-gradient(160deg, #ffffff14 0 34%, #fff0 34.4%), #2d3248; }
 .rear canvas { height: calc(100% - 40px); } .rear p { position: absolute; left: 6px; right: 6px; bottom: 5px; font-size: 13px; line-height: 1.15; text-align: center; color: #ffb3a5; } .rear b { color: #ff7a63; } .rear span { display: block; }
-.ticket:has(.area) .fav:not(.on) { color: #ffffff2e; }
-.area { aspect-ratio: 1; background: linear-gradient(160deg, #ffffff14 0 34%, #fff0 34.4%), #2d3248; } .area canvas { display: block; width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; }
+.ticket.slim { padding: 4px 6px 7px; } .ticket.slim::before, .ticket.slim::after { display: none; } .slim .tk { min-height: 58px; padding-right: 34px; } .slim .nm { min-height: 0; padding-top: 4px; font-size: 15px; } .slim .fav { left: auto; right: -2px; top: 2px; } .slim .fav svg { width: 24px; height: 24px; } .tickets:has(.slim) { gap: 10px; }
+.badge.dareb { flex: none; background: #2d3248; color: #fff; font: 400 20px 'Zen Dots'; }
 .sticker b { display: grid; place-items: center; height: 100%; overflow: hidden; font: 600 12px/1.1 'Chakra Petch'; text-align: center; overflow-wrap: anywhere; color: #fff; background: #2d3248; padding: 3px; }
 .zoom.page { width: min(94vw, 460px); height: calc(100% - var(--top) - var(--bottom) - 24px); margin-top: var(--top); margin-bottom: var(--bottom); display: flex; flex-direction: column; } .zoom.page h2 { margin-top: 4px; } .zoom.page .row { flex: none; margin-top: 12px; }
 .hole { flex: 1; min-height: 0; display: grid; place-items: center; text-align: center; background: #e8e8e8; color: #4a5870; } .hole a { padding: 14px; color: var(--ink); }
