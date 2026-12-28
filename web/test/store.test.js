@@ -1,3 +1,4 @@
+import { FINISHES, pickFinish } from '../src/finish.js'
 import { updateLook } from '../src/rig-look.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -24,7 +25,7 @@ test('each set keeps its own weight and reps, and shows up next time', () => {
   const s = lift(p, 'bench', [[150, 12], [160, 12], [160, 12], [160, 10]], at(2026, 12, 12))
   assert.equal(S.amount(s.items[0]), '150×12, 160×12, 160×12, 160×10')
   assert.deepEqual(S.lastTime(p, 'bench').sets.at(-1), { lb: 160, reps: 10 })
-  assert.equal(S.current(p, 'bench', '12'), 160); assert.equal(S.current(p, 'bench', '8'), 160)
+  assert.equal(S.current(p, 'bench', '12'), 160); assert.equal(S.current(p, 'bench', '8'), null)
 })
 test('progress is a stack of steps with dates', () => {
   const p = S.newProfile('A')
@@ -173,4 +174,18 @@ test('sets until failure can be planned, counted and repeated', () => {
 test('an untouched gray shirt turns white and a chosen color stays', () => {
   assert.equal(updateLook({ shape: 0, top: '#a3a9b4', shoe: '#111111' }).top, '#ffffff')
   const c = updateLook({ shape: 0, top: '#123456', shoe: '#111111' }); assert.equal(c.top, '#123456'); assert.ok(!('shoe' in c))
+})
+test('11 reps never fill in the 8, and ones filed there before are taken out once', () => {
+  const p = S.newProfile('A'), t = at(2026, 12, 20)
+  lift(p, 'incline', [[90, 12], [90, 12], [100, 12], [100, 11]], t); lift(p, 'bench', [[150, 8], [140, 10]], t)
+  assert.equal(S.current(p, 'incline', '12'), 100); assert.equal(S.current(p, 'incline', '8'), null); assert.equal(S.current(p, 'bench', '8'), 150)
+  p.w.incline.hist['8'] = [{ v: 100, t }]; p.w.row = { hist: { 8: [{ v: 95, t }] } }
+  const s = S.clean({ v: 2, profiles: [p], active: p.id })
+  assert.equal(S.current(p, 'incline', '8'), null); assert.equal(S.current(p, 'bench', '8'), 150); assert.equal(S.current(p, 'row', '8'), 95)
+  S.setCurrent(p, 'incline', '8', 100, t); S.clean(s); assert.equal(S.current(p, 'incline', '8'), 100)
+})
+test('the finish animation changes every time', () => {
+  const seen = new Set(); let was
+  for (let i = 0; i < 200; i++) { const k = pickFinish(); assert.notEqual(k, was); was = k; seen.add(k) }
+  assert.equal(seen.size, Object.keys(FINISHES).length)
 })

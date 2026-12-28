@@ -3,19 +3,16 @@ import * as THREE from 'three'
 import { Rig, liveliness, GRAY } from './rig.js'
 import { Gear } from './gear.js'
 import { BY_ID, GROUPS, clipAt } from './exercises.js'
+import { FINISHES } from './finish.js'
 import { buildRoom, STATIONS } from './room.js'
 
 const FPS = 12          // the lifter moves in steps, like hand-timed animation
-const POLAR = 75 * Math.PI / 180
+const GHOST = { ...GRAY, skin: '#a9e4ff', top: '#5cc4ff', bottom: '#3a94e8', accent: '#e4f8ff' }
 const PIXEL = 0.62      // rendered pixels per screen point
 
 const IDLE = {
   base: { elbow: [0.6, 0, -0.8] },
   keys: [[0, { hand: [0.2, 0.93, 0.1], handR: [-0.27, 0.86, 0.05], hip: [0.02, 0.89, 0] }], [0.5, { hand: [0.2, 0.95, 0.11], handR: [-0.28, 0.88, 0.07], hip: [0.02, 0.87, 0], pitch: 3, head: 5 }], [1, { hand: [0.2, 0.93, 0.1], handR: [-0.27, 0.86, 0.05], hip: [0.02, 0.89, 0] }]],
-}
-const CHEER = {
-  base: { elbow: [1, 0, 0.2] },
-  keys: [[0, { hip: [0, 0.78, -0.05], pitch: 14, hand: [0.4, 1.2, 0.2], foot: [0.17, 0.09, 0] }], [0.45, { hip: [0, 1.1, 0], pitch: -6, head: -12, hand: [0.36, 1.98, 0], foot: [0.2, 0.36, -0.1], toe: 40 }], [1, { hip: [0, 0.78, -0.05], pitch: 14, hand: [0.4, 1.2, 0.2], foot: [0.17, 0.09, 0] }]],
 }
 
 export class Stage {
@@ -74,7 +71,9 @@ export class Stage {
     this.arc = [0, face ? 0.55 : 0.95]; this.lift(face ? 0.24 : 0.2)
   }
   place(station, dz = 0, side = 0) {
-    this.near = 2.2
+    this.near = 2.2; this.polar = 75 * Math.PI / 180
+    if (this.ghost) this.scene.remove(this.ghost.group)
+    this.rig.dizzy(false)
     const s = STATIONS[station]
     this.station = s
     this.rig.group.rotation.y = s.turn
@@ -82,18 +81,27 @@ export class Stage {
     this.rig.group.position.set(s.x + dz, 0, s.z + side)
     this.focus = new THREE.Vector3(s.x + dz, 1, s.z + side)
     this.arc = s.arc
+    return s
   }
   setGear(gear) {
     if (this.gear) { this.rig.group.remove(this.gear.group); this.gear.dispose() }
     this.gear = gear
     if (gear) { this.rig.group.add(gear.group) }
   }
+  /** Standing around, or one of the FINISHES. */
   idle(kind = 'idle', title = 'Gym', sub = "Let's go") {
-    this.room.drawScreen(title, sub, kind === 'cheer' ? '#f4431f' : '#18a0ff')
-    this.ex = null; this.clip = kind === 'cheer' ? CHEER : IDLE; this.secs = kind === 'cheer' ? 0.9 : 2.6
-    this.place('mats'); this.arc = [0.15, 1.2]; this.setGear(null); this.room.spare.visible = this.room.bands.visible = true
-    this.focus.y = kind === 'cheer' ? 1.05 : 0.98
-    this.span = [0.62, kind === 'cheer' ? 1.15 : 1.0]
+    const c = FINISHES[kind], home = this.place('mats')
+    this.room.drawScreen(title, sub, c ? '#f4431f' : '#18a0ff')
+    this.ex = null; this.t = 0; this.clip = c ?? IDLE; this.secs = c?.secs ?? 2.6
+    this.arc = c?.arc ?? [0.15, 1.2]; this.setGear(null); this.room.spare.visible = this.room.bands.visible = true
+    this.focus.y = c?.y ?? 0.98; this.focus.z += c?.z ?? 0
+    this.span = c?.span ?? [0.62, 1.0]; this.polar = (c?.polar ?? 75) * Math.PI / 180
+    this.rig.dizzy(!!c?.dizzy)
+    if (c?.ghost) {
+      this.ghost ??= new Rig(GHOST, 0.5)
+      this.ghost.group.position.set(home.x, 0, home.z + c.ghost); this.ghost.group.rotation.y = Math.PI
+      this.scene.add(this.ghost.group)
+    }
     this.step(true)
   }
   play(id, sub) {
@@ -132,7 +140,9 @@ export class Stage {
   }
   pose(t) {
     const [src, k] = this.ex ? clipAt(this.ex, t) : [this.clip, t]
-    this.rig.apply(liveliness(src.base, src.keys, k))
+    const p = src.fn ? src.fn(k) : liveliness(src.base, src.keys, k)
+    this.rig.apply(p, t)
+    if (this.ghost?.group.parent) this.ghost.apply(p)
     this.gear?.update(this.rig.hands, t)
   }
   step(force) {
@@ -164,8 +174,8 @@ export class Stage {
     this.angle += dt * 0.2
     const a = this.arc ? this.arc[0] + Math.sin(this.angle * 1.2) * this.arc[1] : this.angle
     const r = this.distance()
-    const y = this.focus.y + r * Math.cos(POLAR)
-    this.cam.position.set(this.focus.x + Math.sin(a) * r * Math.sin(POLAR), Math.min(this.room.size.H - 0.3, y), this.focus.z + Math.cos(a) * r * Math.sin(POLAR))
+    const y = this.focus.y + r * Math.cos(this.polar)
+    this.cam.position.set(this.focus.x + Math.sin(a) * r * Math.sin(this.polar), Math.min(this.room.size.H - 0.3, y), this.focus.z + Math.cos(a) * r * Math.sin(this.polar))
     this.cam.lookAt(this.focus)
     this.room.cull(this.cam.position)
     this.sun.position.set(this.focus.x + 1.6, 4.4, this.focus.z + 1.9); this.sun.target.position.set(this.focus.x, 0.4, this.focus.z)

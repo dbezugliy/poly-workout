@@ -143,10 +143,11 @@ svg { display: block; fill: currentColor; }
 .who.mid { align-self: center; font-size: 20px; padding-right: 20px; }
 .last { font-size: 14px; }
 .setbar { gap: 0; } .setbar button { width: 48px; height: 44px; background: var(--paper); color: var(--ink); font: 400 24px/1 'Zen Dots'; clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%); transition: transform .5s var(--spring); } .setbar button:active { transform: scale(1.15, .8); } .setbar button:disabled { opacity: .45; } .setbar b { min-width: 66px; padding: 0 6px; text-align: center; font-weight: 600; font-size: 16px; background: var(--ink); line-height: 34px; }
-.sets { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(82px, 1fr); gap: 6px; overflow-x: auto; scrollbar-width: none; margin: 6px -16px 8px; padding: 0 16px 2px; }
+.sets { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; overflow: hidden; margin: 6px 0 8px; }
+.sets.many { grid-auto-columns: calc((100% - 18px) / 4 - 7px); overflow-x: auto; scrollbar-width: none; margin: 6px -16px 8px; padding: 0 16px 2px; }
 .sets > div { display: grid; gap: 3px; background: #1b1e2ed9; padding: 4px 5px 5px; clip-path: var(--cut); align-content: end; } .sets .now { background: var(--sun); } .sets .done { background: #0f7f72; }
-.sets .was { text-align: center; font-size: 13px; line-height: 1.2; color: #cdd9ee; } .sets .now .was { color: var(--ink); } .sets .done .was { color: #fff; }
-.sets .num { min-height: 40px; padding: 0; background: var(--paper); color: var(--ink); font-size: 16px; white-space: nowrap; } .sets small { margin-left: 3px; font: 600 12px 'Chakra Petch'; text-transform: none; }
+.sets .was { overflow: hidden; white-space: nowrap; text-align: center; font-size: 13px; line-height: 1.2; color: #cdd9ee; } .sets .now .was { color: var(--ink); } .sets .done .was { color: #fff; }
+.sets .num { min-height: 40px; padding: 0; background: var(--paper); color: var(--ink); font-size: clamp(12px, 3.8vw, 16px); white-space: nowrap; } .sets small { margin-left: 3px; font: 600 12px 'Chakra Petch'; text-transform: none; }
 .sets button { transition: transform .5s var(--spring); } .sets button:active { transform: scale(1.1, .82); }
 .tick { min-height: 40px; display: grid; place-items: center; background: #ffffff2e; color: #fff; font: 400 18px 'Zen Dots'; } .sets .now .tick { background: var(--ink); } .sets .done .tick { background: var(--teal); } .tick svg { width: 28px; height: 28px; }
 .combo .done:not(.on) { background: var(--teal); }

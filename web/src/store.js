@@ -11,9 +11,10 @@ export const newProfile = (name, char) => ({ id: uid(), name: name.trim().slice(
 
 // ---- progress. p.w[id] = { hist: { 12: [{ v, t }], 8, max, best }, useMax }
 // Every entry is a step up from the one before. Weighted moves track lb at 12 and 8 reps, and a max if switched on.
+// Only sets of exactly 8 count as an 8, and 12 or more count as a 12.
 // Bodyweight moves track their best reps or seconds.
 export const slotsOf = (p, id) => (isWeighted(id) ? ['12', '8', ...(p.w[id]?.useMax ? ['max'] : [])] : ['best'])
-export const slotFor = (reps) => (reps >= 12 ? '12' : reps >= 8 ? '8' : reps === 1 ? 'max' : null)
+export const slotFor = (reps) => (reps >= 12 ? '12' : reps === 8 ? '8' : reps === 1 ? 'max' : null)
 export const histOf = (p, id, slot) => p.w[id]?.hist?.[slot] ?? []
 export const current = (p, id, slot) => histOf(p, id, slot).at(-1)?.v ?? null
 const entry = (p, id) => { const w = (p.w[id] ??= {}); w.hist ??= {}; return w }
@@ -247,11 +248,21 @@ function upgrade(p) {
     if (L) p.draft.live = { section: L.section, t0: L.t0, i: 0, s: 0, list: L.list.map((k) => ({ ex: k.ex === 'stairway' ? 'stairrun' : k.ex, sets: Array.from({ length: k.sets }, (_, i) => ({ lb: k.lb, reps: k.reps, done: i < (L.round ?? 0) })) })) }
   }
 }
+/** Sets of 9 to 11 used to be filed under 8 reps. Takes those steps out again, unless 8 reps were done at that weight too. */
+function dropFalseEights(p) {
+  const items = [...(p.sessions ?? []), ...(p.draft ? [p.draft] : [])].flatMap((s) => s.items ?? [])
+  for (const id in p.w ?? {}) {
+    const h = p.w[id]?.hist; if (!h?.['8']) continue
+    const did = (lb, ok) => items.some((k) => k.ex === id && k.sets?.some((s) => s.lb === lb && ok(s.reps)))
+    h['8'] = h['8'].filter((x) => did(x.v, (r) => r === 8) || !did(x.v, (r) => r > 8 && r < 12))
+  }
+}
 /** Brings any saved file up to date and drops exercises this version does not know, so old or odd data never stops the app. */
 export function clean(raw) {
   const s = raw && Array.isArray(raw.profiles) ? raw : empty()
   for (const p of s.profiles) {
     if (!p.char) upgrade(p)
+    else if (!(s.v >= 3)) dropFalseEights(p)
     p.char = updateLook(p.char)
     p.w ??= {}; p.favs ??= {}; p.types ??= {}; p.sessions ??= []; p.runs ??= []; p.buddy ??= null
     // Favorites sit on the main ticket of a move with several kinds.
@@ -262,7 +273,7 @@ export function clean(raw) {
       if (d.live) { const n = d.live.list.length; d.live.list = d.live.list.filter((k) => BY_ID[k.ex] && k.sets?.length); if (d.live.list.length !== n) d.live.i = d.live.s = 0; if (!d.live.list.length) d.live = null }
     }
   }
-  s.v = 2
+  s.v = 3
   if (!s.profiles.some((p) => p.id === s.active)) s.active = s.profiles[0]?.id ?? null
   return s
 }

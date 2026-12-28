@@ -286,7 +286,9 @@ export function liveliness(base, keys, t) {
 }
 
 export class Rig {
-  constructor(look) {
+  /** Below 1, see makes the whole figure see-through. */
+  constructor(look, see = 1) {
+    this.see = see
     this.group = new THREE.Group()   // place and turn this one
     this.body = new THREE.Group()    // rolls about the body's own length
     this.group.add(this.body)
@@ -321,6 +323,21 @@ export class Rig {
     this.fists = [0, 1].map((s) => this.makeHand(L, s ? -1 : 1))
     this.shoes = [0, 1].map(() => this.makeShoe(L))
     this.body.add(this.torso.mesh, this.head, ...this.legs.map((t) => t.mesh), ...this.arms.map((t) => t.mesh), ...this.fists, ...this.shoes)
+    if (this.see < 1) this.body.traverse((o) => { if (o.isMesh) { o.material = o.material.clone(); Object.assign(o.material, { transparent: true, opacity: this.see, side: THREE.FrontSide }); o.castShadow = false } })
+    if (this.swirls) { this.swirls = null; this.dizzy(true) }
+  }
+  /** Swirls over the eyes, for when it was all too much. */
+  dizzy(on) {
+    if (!on) { this.swirls?.forEach((s) => this.head.remove(s)); this.swirls = null; return }
+    if (this.swirls) return
+    this.swirls = [-1, 1].map((s) => {
+      const g = new THREE.Group(), pts = Array.from({ length: 25 }, (_, i) => { const a = i * 0.5, r = 0.002 + i * 0.0024; return V(Math.cos(a) * r, Math.sin(a) * r, 0.004) })
+      const eye = new THREE.Mesh(new THREE.CircleGeometry(0.07, 10), new THREE.MeshBasicMaterial({ color: '#ffffff', side: THREE.DoubleSide }))
+      g.add(eye, new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 60, 0.008, 3), new THREE.MeshBasicMaterial({ color: '#1b1e2e' })))
+      g.position.set(s * 0.072, 0.005, 0.158); g.rotation.y = s * 0.35
+      this.head.add(g)
+      return g
+    })
   }
   makeHand(L, s) {
     const h = new THREE.Group(), m = solid(L.skin)
@@ -343,9 +360,11 @@ export class Rig {
     box(0.05, 0.03, 0.09, 0, 0.022, 0.09, '#f4f2ea', -0.6)
     return g
   }
-  apply(p) {
+  apply(p, t = 0) {
     const rad = Math.PI / 180
-    this.body.rotation.z = 0; this.body.position.set(0, 0, 0)
+    this.body.quaternion.identity(); this.body.position.set(0, 0, 0)
+    if (p.tip) { this.body.quaternion.copy(p.tip.q); this.body.position.copy(p.tip.at) }
+    this.swirls?.forEach((s) => { s.rotation.z = -t * Math.PI * 4 })
     if (p.roll) { const a = p.roll * rad, py = 0.14; this.body.rotation.z = a; this.body.position.set(Math.sin(a) * py, py - Math.cos(a) * py + Math.sin(a) * 0.08, 0) }
     // spine
     const at = (s) => {

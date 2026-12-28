@@ -3,6 +3,7 @@ import '@fontsource/chakra-petch/latin-600.css'
 import './style.css'
 import * as S from './store.js'
 import { EXERCISES, BY_ID, GROUPS, SECTIONS, MUSCLES, muscles, typesOf } from './exercises.js'
+import { pickFinish } from './finish.js'
 import { GRAY, HAIR, TOPS, BOTTOMS, SIZES, SHAPES, EYES, MOUTHS, GLASSES, toHsl, fromHsl, skinAt, skinPos } from './rig-look.js'
 import { Link, newCode, cleanCode, showCode } from './buddy.js'
 import { Stage } from './stage.js'
@@ -70,15 +71,15 @@ const screens = {
       ${L.list.length > 1 ? `<div class="combo">${L.list.map((x, i) => `<button class="${i === L.i ? 'on' : ''} ${x.sets.every((q) => q.done) ? 'done' : ''}" data-do="show:${i}">${BY_ID[x.ex].name}</button>`).join('')}</div>` : ''}
       <div class="space"></div>
       <div class="row setbar"><p class="plate last">${last ? `Last time, ${shortDate(last.t)}` : 'First time'}</p><span class="grow"></span><button data-do="sets:-1" aria-label="One set less" ${k.sets.length > 1 ? '' : 'disabled'}>−</button><b>${k.sets.length} ${k.sets.length === 1 ? 'set' : 'sets'}</b><button data-do="sets:1" aria-label="One set more" ${k.sets.length < 12 ? '' : 'disabled'}>+</button></div>
-      <div class="sets">${k.sets.map((q, i) => `<div class="${i === L.s && !q.done ? 'now' : ''} ${q.done ? 'done' : ''}">
+      <div class="sets ${k.sets.length > 4 ? 'many' : ''}">${k.sets.map((q, i) => `<div class="${i === L.s && !q.done ? 'now' : ''} ${q.done ? 'done' : ''}">
         <span class="was">${last?.sets[i] ? S.setText(k.ex, last.sets[i]).replace('failure', 'fail') : '–'}</span>
         ${w ? `<button class="num" data-do="cell:${i}:lb" aria-label="Set ${i + 1} weight">${q.lb ?? '?'}<small>lb</small></button>` : ''}<button class="num" data-do="cell:${i}:reps" aria-label="Set ${i + 1} ${unit}">${q.fail && !q.reps ? '<span class="until">Failure</span>' : `${q.reps}<small>${q.fail ? 'to fail' : unit}</small>`}</button>
         <button class="tick" data-do="tick:${i}" aria-pressed="${q.done}" aria-label="Set ${i + 1} done">${q.done ? icon.tick : i + 1}</button></div>`).join('')}</div>
       <div class="finish"><button class="btn ink pm" data-do="nudge:-1" aria-label="Lower">−</button><button class="btn" data-do="finish">Finish</button><button class="btn teal pm" data-do="nudge:1" aria-label="Improve">+</button></div></div>`
   },
   review() {
-    const d = me().draft, all = SECTIONS.every((s) => d.done.includes(s.id))
-    return `<div class="screen" style="padding-bottom:0"><div class="hud"><h1 class="logo" style="font-size:34px">${all ? 'All<br><b>cleared!</b>' : 'Nice<br><b>work!</b>'}</h1></div><div class="space"></div>
+    const d = me().draft
+    return `<div class="screen" style="padding-bottom:0"><div class="space"></div>
       <div class="panel"><div style="max-height:34vh;overflow-y:auto">${d.items.map(itemRow).join('')}</div>
       <button class="btn wide" style="margin-top:12px" data-do="complete">Complete workout</button><button class="btn small sky wide" style="margin-top:8px" data-do="more">Add a workout</button></div></div>`
   },
@@ -221,7 +222,7 @@ function weekRun(days) {
 }
 
 // ---------------------------------------------------------------- drawing
-const onStage = { home: 'idle', crew: 'idle', person: 'idle', creator: 'idle', review: 'cheer' }
+const onStage = { home: 'idle', crew: 'idle', person: 'idle', creator: 'idle', review: 1 }
 const mainTabs = ['home', 'weights', 'calendar', 'crew']
 function paint() {
   ui.innerHTML = screens[view]()
@@ -234,7 +235,7 @@ function show(next) {
   view = next
   stageOn = next in onStage || next === 'live'
   stage.lift({ home: 0.11, person: 0.16, creator: 0.24, review: 0.17, live: 0.13 }[next] ?? 0.05)
-  if (next in onStage) { stage.setLook(next === 'person' || next === 'creator' ? form.char : me().char); next === 'review' ? stage.idle('cheer', 'Workout', 'Cleared') : stage.idle('idle', form && !me() ? 'Gym' : me()?.name); if (next === 'creator') aim() }
+  if (next in onStage) { stage.setLook(next === 'person' || next === 'creator' ? form.char : me().char); next === 'review' ? stage.idle(pickFinish(), me().name, 'Done') : stage.idle('idle', form && !me() ? 'Gym' : me()?.name); if (next === 'creator') aim() }
   if (next === 'live') { stage.setLook(me().char); playLive() }
   globalThis.Native?.keepOn(next === 'live')
   paint(); layLive()
@@ -543,12 +544,12 @@ function recard(i, f) {
 // Swipe a picture sideways to turn it over.
 let swipe = null, swiped = 0, hold = 0, held = false
 document.addEventListener('pointerdown', (e) => {
-  const el = e.target.closest('.flip'), card = e.target.closest('.ticket, .thumb')
+  const el = e.target.closest('.flip'), card = e.target.closest('.ticket, .thumb, .wrow[data-do]')
   held = false; clearTimeout(hold); swipe = null
   if (e.target.closest('.fav')) return
   if (el || card) swipe = { el, x: e.clientX, y: e.clientY }
   // Hold a workout to lift it up for a closer look.
-  if (card && !over.innerHTML) hold = setTimeout(() => { held = true; swipe = null; holdUp($('.flip', card).dataset.id, !!card.closest('.ticket')) }, 420)
+  if (card && !over.innerHTML) hold = setTimeout(() => { held = true; swipe = null; holdUp($('.flip', card)?.dataset.id ?? card.dataset.do.split(':')[1], !!card.closest('.ticket')) }, 420)
 })
 document.addEventListener('pointermove', (e) => { if (swipe && Math.hypot(e.clientX - swipe.x, e.clientY - swipe.y) > 12) clearTimeout(hold) })
 document.addEventListener('pointercancel', () => { clearTimeout(hold); swipe = null })
