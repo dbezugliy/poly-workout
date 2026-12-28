@@ -38,8 +38,9 @@ export function loadDare() {
 }
 export const dareReady = () => !!list
 /** want: { f, ty, d, e }, each 'all' or one key. */
+/** want holds a list of choices for each label; an empty list takes anything. */
 export function findDare(want, text = '', from = list ?? []) {
   const words = text.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean)
-  return from.filter((x) => ['f', 'ty', 'd'].every((k) => want[k] === 'all' || x[k] === want[k]) && (want.e === 'all' || x.e === want.e || x.em?.includes(want.e)) && words.every((w) => x.t.toLowerCase().includes(w)))
+  return from.filter((x) => ['f', 'ty', 'd'].every((k) => !want[k].length || want[k].includes(x[k])) && (!want.e.length || want.e.some((e) => x.e === e || x.em?.includes(e))) && words.every((w) => x.t.toLowerCase().includes(w)))
 }
 export const dareUrl = (id) => `${SITE}workouts/${BY_ID[id].dare.u}.html`

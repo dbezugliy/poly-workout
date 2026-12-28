@@ -145,10 +145,12 @@ export function setFail(p, k, i) {
   const s = k.sets[i]
   if (s.fail) { delete s.fail; s.reps ||= k.sets.find((x) => !x.fail && x.reps)?.reps ?? makePick(p, k.ex, 1, true).reps } else { s.fail = true; s.reps = 0 }
 }
+/** More sets or rounds than anyone does; only stops a typing slip from filling the phone. */
+export const MANY = 999
 /** One set more, like the last one, or the last one less. False when there is no room to. */
 export function resize(live, dir) {
   const k = live.list[live.i], n = k.sets.length
-  if (n + dir < 1 || n + dir > 12) return false
+  if (n + dir < 1 || n + dir > MANY) return false
   if (dir > 0) {
     const like = k.sets[n - 1]; k.sets.push({ ...like, done: false, reps: like.fail ? 0 : like.reps })
     if (k.sets[live.s].done) live.s = k.sets.findIndex((s) => !s.done)

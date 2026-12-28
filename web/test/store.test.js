@@ -144,7 +144,7 @@ test('buddy messages are readable only with the same code, and are checked', asy
   const a = await B.keysFor(code), b = await B.keysFor(code), c = await B.keysFor(B.newCode()), text = await B.seal(a.key, { hey: 1 })
   assert.equal(a.topic, b.topic); assert.deepEqual(await B.unseal(b.key, text), { hey: 1 }); assert.equal(await B.unseal(c.key, text), null)
   const msg = { k: 'now', id: 'x', name: 'Sam', t: Date.now(), section: 'main', list: [{ ex: 'constructor' }, { ex: 'bench', n: 99, reps: 'a', lb: 500 }, { ex: 'squat' }] }
-  assert.deepEqual(B.readMessage(msg).list, [{ ex: 'bench', n: 12, reps: 1 }, { ex: 'squat', n: 1, reps: 1 }]); assert.equal(B.readMessage({ ...msg, section: 'zz' }), null); assert.equal(B.readMessage({ k: 'hi' }), null)
+  assert.deepEqual(B.readMessage(msg).list, [{ ex: 'bench', n: 99, reps: 1 }, { ex: 'squat', n: 1, reps: 1 }]); assert.equal(B.readMessage({ ...msg, section: 'zz' }), null); assert.equal(B.readMessage({ k: 'hi' }), null)
 })
 test('broker packets survive being split and joined', async () => {
   const { packet, packets } = await import('../src/buddy.js'), big = packet(0x31, Array(300).fill(7)), all = [...big, ...packet(0xd0, []), ...big]
@@ -164,7 +164,7 @@ test('sets can be added and taken away during a workout', () => {
   const L = p.draft.live, k = L.list[0]; S.editSet(k, 1, 'reps', 9); S.tick(L); S.tick(L)
   assert.ok(S.resize(L, 1)); assert.deepEqual(k.sets[2], { lb: 100, reps: 9, done: false }); assert.equal(L.s, 2)
   assert.ok(S.resize(L, -1)); assert.equal(L.s, 1); assert.ok(S.resize(L, -1)); assert.equal(L.s, 0); assert.ok(!S.resize(L, -1)); assert.equal(k.sets.length, 1)
-  for (let i = 0; i < 11; i++) assert.ok(S.resize(L, 1)); assert.ok(!S.resize(L, 1))
+  for (let i = 0; i < 40; i++) assert.ok(S.resize(L, 1))
 })
 test('sets go to failure only during a workout, and the next plan starts from plain reps', () => {
   const p = S.newProfile('A'); p.draft = S.newDraft(); S.startLive(p, [{ ex: 'bench', n: 3, reps: 12, fail: true, lb: 100 }])
@@ -208,7 +208,7 @@ test('Darebee workouts count in rounds, survive a restart and are checked', () =
   assert.equal(S.amount(p.sessions[0].items[0]), '5 rounds'); assert.ok(!p.w[e.id])
   const saved = JSON.parse(JSON.stringify(state)); delete BY_ID[e.id]; S.clean(saved); assert.equal(saved.dare.length, 1); assert.equal(BY_ID[e.id].name, 'Payload'); assert.ok(S.isFav(saved.profiles[0], 'main', e.id))
   assert.equal(addDare({ u: '../x', t: 'x' }), null); assert.ok(!addDare({ u: 'odd', t: '<img src=x>' }).name.includes('<'))
-  assert.deepEqual(findDare({ f: 'abs', ty: 'all', d: 'all', e: 'bar' }, 'core', [{ t: 'Core Bar', f: 'abs', e: 'none', em: ['bar'] }, { t: 'Core', f: 'abs', e: 'none' }]).map((x) => x.t), ['Core Bar'])
+  assert.deepEqual(findDare({ f: ['abs'], ty: [], d: [], e: ['bar'] }, 'core', [{ t: 'Core Bar', f: 'abs', e: 'none', em: ['bar'] }, { t: 'Core', f: 'abs', e: 'none' }]).map((x) => x.t), ['Core Bar'])
 })
 test('every finish keeps the whole lifter: no part ends up at an invalid place or angle', () => {
   const g = new Proxy({}, { get: (t, k) => t[k] ?? (() => ({ addColorStop() {} })), set: () => true })
@@ -254,4 +254,8 @@ test('friends take exercises you are not on, on equipment you are not using', as
   a = arrange('bench', [], 1); assert.equal(a.guests[0], null)
   a = arrange('dips', ['calf'], 1); assert.equal(a.guests[0].at, 'stairs')
   for (const e of EXERCISES) for (const o of EXERCISES) for (const g of arrange(e.id, [o.id], 2).guests) if (g) { assert.ok(Number.isFinite(g.x + g.z + g.turn)); assert.equal(g.ex.id, o.id) }
+})
+test('Darebee filters take several choices at once', () => {
+  const all = ['easy', 'hard', 'advanced'].map((d) => ({ t: d, f: 'abs', ty: 'hiit', d, e: 'none' })), found = (w) => findDare({ f: [], ty: [], d: [], e: [], ...w }, '', all).map((x) => x.t)
+  assert.deepEqual(found({ d: ['hard', 'advanced'] }), ['hard', 'advanced']); assert.equal(found({}).length, 3); assert.equal(found({ d: ['hard'], ty: ['yoga'] }).length, 0)
 })

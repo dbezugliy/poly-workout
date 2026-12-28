@@ -39,7 +39,7 @@ const icon = {
 }
 
 const stage = new Stage($('#stage'))
-let view = 'home', stageOn = true, filter = 'all', wfilter = 'all', query = '', wquery = '', dare = false, want = { f: 'all', ty: 'all', d: 'all', e: 'all' }, shown = 40, setup = null, form = null, part = 'head', month = null, day = null, sheet = null, pad = null
+let view = 'home', stageOn = true, filter = 'all', wfilter = 'all', query = '', wquery = '', dare = false, want = { f: [], ty: [], d: [], e: [] }, shown = 40, setup = null, form = null, part = 'head', month = null, day = null, sheet = null, pad = null
 
 // ---------------------------------------------------------------- screens
 const screens = {
@@ -70,11 +70,11 @@ const screens = {
   },
   live() {
     const L = me().draft.live, k = L.list[L.i], ex = BY_ID[k.ex], w = S.isWeighted(k.ex), last = S.lastTime(me(), k.ex), unit = ex.timed ? 'sec' : 'reps'
-    return `<div class="screen hud full" style="padding-bottom:calc(var(--bottom) + 14px)"><div class="row lifthead"><span class="plate">${secName(L.section).name}</span><span class="plate num" id="clock">0:00</span><h1 class="${ex.name.length > 20 ? 'long' : ''}">${ex.name}</h1></div>
+    return `<div class="screen hud full" style="padding-bottom:calc(var(--bottom) + 14px)"><div class="row lifthead"><span class="plate">${secName(L.section).name}</span><button class="plate num" id="clock" data-do="watch" aria-label="Stopwatch">0:00</button><h1 class="${ex.name.length > 20 ? 'long' : ''}">${ex.name}</h1></div>
       <div id="bud">${buddyStrip()}</div>
       ${L.list.length > 1 ? `<div class="combo">${L.list.map((x, i) => `<button class="${i === L.i ? 'on' : ''} ${x.sets.every((q) => q.done) ? 'done' : ''}" data-do="show:${i}">${BY_ID[x.ex].name}</button>`).join('')}</div>` : ''}
-      <div class="space"></div>
-      <div class="row setbar"><p class="plate last">${last ? `Last time, ${shortDate(last.t)}` : 'First time'}</p><span class="grow"></span>${ex.rounds ? `<button class="see" data-do="card:${k.ex}">See card</button>` : ''}<button data-do="sets:-1" aria-label="One set less" ${k.sets.length > 1 ? '' : 'disabled'}>−</button><b>${k.sets.length} ${ex.rounds ? 'round' : 'set'}${k.sets.length === 1 ? '' : 's'}</b><button data-do="sets:1" aria-label="One set more" ${k.sets.length < 12 ? '' : 'disabled'}>+</button></div>
+      <div class="space">${L.watch ? WATCH : ''}</div>
+      <div class="row setbar ${ex.rounds ? 'rounds' : ''}"><p class="plate last">${last ? `${ex.rounds ? 'Last' : 'Last time,'} ${shortDate(last.t)}` : 'First time'}</p><span class="grow"></span>${ex.rounds ? `<button class="see" data-do="card:${k.ex}" aria-label="See the card">Card</button>` : ''}<button data-do="sets:-1" aria-label="One set less" ${k.sets.length > 1 ? '' : 'disabled'}>−</button><b>${k.sets.length} ${ex.rounds ? 'round' : 'set'}${k.sets.length === 1 ? '' : 's'}</b><button data-do="sets:1" aria-label="One set more" ${k.sets.length < S.MANY ? '' : 'disabled'}>+</button></div>
       <div class="sets ${k.sets.length > 4 ? 'many' : ''}">${k.sets.map((q, i) => `<div class="${i === L.s && !q.done ? 'now' : ''} ${q.done ? 'done' : ''}">
         <span class="was">${last?.sets[i] ? S.setText(k.ex, last.sets[i]).replace('failure', 'fail') : '–'}</span>
         ${w ? `<button class="num" data-do="cell:${i}:lb" aria-label="Set ${i + 1} weight">${q.lb ?? '?'}<small>lb</small></button>` : ''}${ex.rounds ? '' : `<button class="num" data-do="cell:${i}:reps" aria-label="Set ${i + 1} ${unit}">${q.fail && !q.reps ? '<span class="until">Failure</span>' : `${q.reps}<small>${q.fail ? 'to fail' : unit}</small>`}</button>`}
@@ -167,12 +167,14 @@ function flip(id) {
 function filters() {
   const box = `<button class="dare ${dare ? 'on' : ''}" role="switch" aria-checked="${dare}" data-do="dare"><i>${dare ? icon.tick : ''}</i>Darebee</button>`
   if (!dare) return chips('filter', filter, 'For you').replace(/<\/div>$/, `${box}</div>`)
-  const more = ['ty', 'd', 'e'].filter((k) => want[k] !== 'all').length
-  return `<div class="chips slide"><button class="${more ? 'on' : ''}" data-do="dare-more">Filter${more ? ` ${more}` : ''}</button>${[['all', 'All'], ...Object.entries(FOCUS)].map(([k, t]) => `<button class="${want.f === k ? 'on' : ''}" data-do="want:f:${k}">${t}</button>`).join('')}${box}</div>`
+  const more = want.ty.length + want.d.length + want.e.length
+  return `<div class="chips slide"><button class="${more ? 'on' : ''}" data-do="dare-more">Filter${more ? ` ${more}` : ''}</button>${[['all', 'All'], ...Object.entries(FOCUS)].map(([k, t]) => `<button class="${chosen('f', k) ? 'on' : ''}" data-do="want:f:${k}">${t}</button>`).join('')}${box}</div>`
 }
+const WATCH = '<button class="num" id="watch" data-do="watch" aria-label="Close the stopwatch">0:00</button>'
+const chosen = (k, v) => (v === 'all' ? !want[k].length : want[k].includes(v))
 function dareSheet() {
-  const row = (title, k, map) => `<p style="margin-top:12px">${title}</p><div class="chips wrap">${[['all', 'Any'], ...Object.entries(map)].map(([v, t]) => `<button class="${want[k] === v ? 'on' : ''}" data-do="want:${k}:${v}">${t}</button>`).join('')}</div>`
-  over.innerHTML = `<div class="sheet"><h2>Filter Darebee</h2>${row('Type', 'ty', TYPE)}${row('Difficulty', 'd', LEVEL)}${row('Equipment', 'e', GEAR)}<button class="btn wide" style="margin-top:18px" data-do="close">Show ${findDare(want, query).length}</button></div>`
+  const row = (title, k, map) => `<p style="margin-top:12px">${title}</p><div class="chips wrap">${[['all', 'Any'], ...Object.entries(map)].map(([v, t]) => `<button class="${chosen(k, v) ? 'on' : ''}" data-do="want:${k}:${v}">${t}</button>`).join('')}</div>`
+  over.innerHTML = `<div class="sheet"><h2>Filter Darebee</h2><p>Pick as many as you like.</p>${row('Type', 'ty', TYPE)}${row('Difficulty', 'd', LEVEL)}${row('Equipment', 'e', GEAR)}<button class="btn wide" style="margin-top:18px" data-do="close">Show ${findDare(want, query).length}</button></div>`
 }
 const dareLine = (m) => `${TYPE[m.ty]} · ${LEVEL[m.d]}`
 const star = (e, sec) => { const fav = S.isFav(me(), sec.id, e.id); return `<button class="fav ${fav ? 'on' : ''}" aria-pressed="${fav}" aria-label="Favorite ${e.name} for ${sec.name}" data-do="fav:${e.id}">${icon.star}</button>` }
@@ -481,7 +483,8 @@ const actions = {
   'dare-again'() { relist() },
   'dare-more'() { dareSheet() },
   want(k, v) {
-    want[k] = v; shown = 40; const x = $('#filters .chips').scrollLeft
+    want[k] = v === 'all' ? [] : want[k].includes(v) ? want[k].filter((x) => x !== v) : [...want[k], v]
+    shown = 40; const x = $('#filters .chips').scrollLeft
     $('#filters').innerHTML = filters(); $('#filters .chips').scrollLeft = x; $('.scroll', ui).scrollTop = 0; relist(); buzz(8)
     if (k !== 'f') { const y = $('.sheet', over).scrollTop; dareSheet(); still('.sheet'); $('.sheet', over).scrollTop = y }
   },
@@ -535,6 +538,12 @@ const actions = {
     if (L.i !== was) { playLive(); stage.pop() } else tire()
     refresh()
     if (more) $('.sets .now')?.scrollIntoView({ inline: 'nearest', block: 'nearest' }); else { thump($('[data-do=finish]')); toast('All sets done') }
+  },
+  /** The clock keeps running on top; tapping it opens a fresh stopwatch, and another tap puts that away. */
+  watch() {
+    const L = me().draft.live
+    if (L.watch) { delete L.watch; $('#watch')?.remove() } else { L.watch = Date.now(); $('.space', ui).innerHTML = WATCH; thump($('#watch'), 0.8) }
+    save(); buzz(18)
   },
   sets(dir) {
     const L = me().draft.live; if (!S.resize(L, +dir)) return
@@ -597,7 +606,7 @@ function named() { if (form.name.trim()) { document.activeElement?.blur(); retur
 function remake() { const top = $('#maker').scrollTop, y = [...ui.querySelectorAll('#maker .chips')].map((c) => c.scrollLeft); $('#maker').innerHTML = makerPart(); ui.querySelectorAll('#maker .chips').forEach((c, i) => (c.scrollLeft = y[i])); $('#maker').scrollTop = top; relook(); buzz(8) }
 function change(k, f, v) {
   if (v == null) { if (f === 'lb') k.lb = null; return }
-  if (f === 'n') k.n = Math.max(1, Math.min(12, Math.round(v)))
+  if (f === 'n') k.n = Math.max(1, Math.min(S.MANY, Math.round(v)))
   if (f === 'lb') k.lb = Math.max(0, Math.min(1500, v))
   if (f === 'reps') { const was = S.slotFor(k.reps); k.reps = Math.max(1, Math.min(3600, Math.round(v))); if (S.slotFor(k.reps) !== was) k.lb = S.suggest(me(), k.ex, k.reps) ?? k.lb }
 }
@@ -668,7 +677,7 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.
 document.addEventListener('click', (e) => {
   if (held || performance.now() - swiped < 350) { held = false; return }
   if (e.target === over) return actions.close()
-  if (view === 'home' && !e.target.closest('button, #tabs, #over') && stage.poke(e.clientX, e.clientY)) return buzz(25)
+  if (['home', 'crew'].includes(view) && !e.target.closest('button, .card, #tabs, #over') && stage.poke(e.clientX, e.clientY)) return buzz(25)
   const el = e.target.closest('[data-do]'); if (!el || el.disabled) return
   from = { x: e.clientX || innerWidth / 2, y: e.clientY || innerHeight / 2 }
   const [name, ...args] = el.dataset.do.split(':')
@@ -698,8 +707,11 @@ function loop(now) {
   tickTickets(now)
   if (view === 'live') {
     const L = me().draft.live; if (!L) return
-    const s = Math.max(0, Math.floor((Date.now() - L.t0) / 1000)), t = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`, c = $('#clock')
-    if (c && c.textContent !== t) c.textContent = t
+    for (const [id, t0] of [['#clock', L.t0], ['#watch', L.watch]]) {
+      const c = t0 && $(id); if (!c) continue
+      const s = Math.max(0, Math.floor((Date.now() - t0) / 1000)), t = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
+      if (c.textContent !== t) c.textContent = t
+    }
   }
 }
 theme()

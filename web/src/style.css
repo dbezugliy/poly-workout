@@ -163,7 +163,10 @@ svg { display: block; fill: currentColor; }
 /* logging sets */
 .who.mid { align-self: center; font-size: 20px; padding-right: 20px; }
 .last { font-size: 14px; }
-.setbar { gap: 0; } .setbar button { width: 48px; height: 44px; background: var(--paper); color: var(--text); font: 400 24px/1 'Zen Dots'; clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%); transition: transform .5s var(--spring); } .setbar button:active { transform: scale(1.15, .8); } .setbar button:disabled { opacity: .45; } .setbar b { min-width: 66px; padding: 0 6px; text-align: center; font-weight: 600; font-size: 16px; background: var(--ink); line-height: 34px; }
+.setbar { gap: 0; } .setbar button { width: 48px; height: 44px; background: var(--paper); color: var(--text); font: 400 24px/1 'Zen Dots'; clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%); transition: transform .5s var(--spring); } .setbar button:active { transform: scale(1.15, .8); } .setbar button:disabled { opacity: .45; } .setbar b { min-width: 66px; padding: 0 6px; text-align: center; font-weight: 600; font-size: 16px; background: var(--ink); line-height: 34px; white-space: nowrap; }
+.setbar.rounds .last { min-width: 0; padding: 7px 8px 8px; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .setbar.rounds button { flex: none; width: 42px; } .setbar.rounds b { flex: none; } .setbar.rounds .see { width: auto; padding: 0 11px; margin: 0 6px; }
+#clock { min-height: 36px; } #clock:active { transform: scale(1.1, .85); } .hud .space { position: relative; }
+#watch { position: absolute; left: 50%; top: 50%; translate: -50% -50%; min-width: 210px; padding: 14px 26px 16px; background: #1b1e2ed9; color: #fff; font-size: 52px; clip-path: polygon(14px 0, 100% 0, calc(100% - 14px) 100%, 0 100%); }
 .sets { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; overflow: hidden; margin: 6px 0 8px; }
 .sets.many { grid-auto-columns: calc((100% - 18px) / 4 - 7px); overflow-x: auto; scrollbar-width: none; margin: 6px -16px 8px; padding: 0 16px 2px; }
 .sets > div { display: grid; gap: 3px; background: #1b1e2ed9; padding: 4px 5px 5px; clip-path: var(--cut); align-content: end; } .sets .now { background: var(--sun); } .sets .done { background: #0f7f72; }
