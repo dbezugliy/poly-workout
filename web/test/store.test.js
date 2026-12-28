@@ -299,3 +299,19 @@ test('every hairstyle builds, on every face shape', async () => {
   }
   assert.equal(new Set(HAIR).size, HAIR.length); assert.ok(seen.size > HAIR.length - 3)
 })
+test('bodyweight moves can carry extra weight', () => {
+  const p = S.newProfile('A'), run = (lb, t) => { p.draft = S.newDraft(t, 0.5); const k = S.makePick(p, 'dips', 3); if (lb != null) k.lb = lb; S.startLive(p, [k], t); S.finishLive(p, true); return S.completeWorkout(p, t + 1000) }
+  const day = 864e5, t = Date.UTC(2026, 0, 5, 17)
+  const a = run(null, t); assert.equal(a.items[0].sets[0].lb, 0); assert.equal(S.current(p, 'dips', 'add'), null); assert.ok(!S.amount(a.items[0]).includes('lb'))
+  const b = run(25, t + day); assert.equal(S.current(p, 'dips', 'add'), 25); assert.ok(S.amount(b.items[0]).endsWith('+25 lb')); assert.equal(b.items[0].up, undefined)
+  assert.equal(S.makePick(p, 'dips', 3).lb, 25)
+  S.amend(p, b, 0, b.items[0].sets.map((s) => ({ ...s, lb: 10 }))); assert.equal(S.current(p, 'dips', 'add'), 10)
+  S.dropWorkout(p, b); assert.equal(S.current(p, 'dips', 'add'), null)
+  const k = { ex: 'dips', sets: [{ lb: 5, reps: 8 }] }; S.editSet(k, 0, 'lb', null); assert.equal(k.sets[0].lb, 0)
+  assert.equal(S.canAdd('bench'), false)
+})
+test('bench moves without the bar leave the Smith machine free', async () => {
+  const { arrange } = await import('../src/partners.js')
+  for (const id of ['benchcrunch', 'dbbench', 'dbfly']) assert.equal(arrange(id, [], 0).me.at, 'floor')
+  const a = arrange('benchcrunch', ['incline'], 1); assert.equal(a.me.at, 'floor'); assert.equal(a.guests[0].at, 'middle')
+})

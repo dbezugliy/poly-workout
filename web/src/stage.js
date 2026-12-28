@@ -306,7 +306,7 @@ export class Stage {
     if (this.mood && (this.next -= dt) <= 0) { this.mood.go(this.marks); this.next = this.mood.every * (0.8 + Math.random() * 0.4) }
     if (!this.ex && this.clip.hit && was < this.clip.hit && is >= this.clip.hit) for (const [k, size] of [['burst', 0.62], ['spark', 0.24]]) this.marks.add(k, { x: 0, y: 0, dy: 0, life: 0.42, size, at: new THREE.Vector3(this.focus.x, 1.24, this.focus.z) })
     this.angle += dt * 0.2
-    const a = this.arc ? this.arc[0] + Math.sin(this.angle * 1.2) * this.arc[1] : this.angle
+    const a = this.arc ? this.arc[0] + Math.sin(this.angle * Math.min(1.2, 1.4 / this.arc[1])) * this.arc[1] : this.angle
     const r = this.distance()
     const y = this.focus.y + r * Math.cos(this.polar)
     this.cam.position.set(this.focus.x + Math.sin(a) * r * Math.sin(this.polar), Math.min(this.room.size.H - 0.3, y), this.focus.z + Math.cos(a) * r * Math.sin(this.polar))

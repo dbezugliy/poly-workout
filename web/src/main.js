@@ -70,15 +70,15 @@ const screens = {
       <div class="dock"><button class="btn wide" data-do="live"><span class="bob">Let's go</span></button></div></div>`
   },
   live() {
-    const L = me().draft.live, k = L.list[L.i], ex = BY_ID[k.ex], w = S.isWeighted(k.ex), last = S.lastTime(me(), k.ex), unit = ex.timed ? 'sec' : 'reps'
+    const L = me().draft.live, k = L.list[L.i], ex = BY_ID[k.ex], w = S.hasLb(k.ex, k.sets), add = !S.isWeighted(k.ex), last = S.lastTime(me(), k.ex), unit = ex.timed ? 'sec' : 'reps'
     return `<div class="screen hud full" style="padding-bottom:calc(var(--bottom) + 14px)"><div class="row lifthead"><button class="plate quit" data-do="quit" aria-label="Stop this section">${icon.x}</button><span class="plate">${secName(L.section).name}</span><button class="plate num" id="clock" data-do="watch" aria-label="Stopwatch">0:00</button><h1 class="${ex.name.length > 20 ? 'long' : ''}">${ex.name}</h1></div>
       <div id="bud">${buddyStrip()}</div>
       ${L.list.length > 1 ? `<div class="combo">${L.list.map((x, i) => `<button class="${i === L.i ? 'on' : ''} ${x.sets.every((q) => q.done) ? 'done' : ''}" data-do="show:${i}">${BY_ID[x.ex].name}</button>`).join('')}</div>` : ''}
       <div class="space">${L.watch ? WATCH : ''}</div>
-      <div class="row setbar ${ex.rounds ? 'rounds' : ''}"><p class="plate last">${last ? `${ex.rounds ? 'Last' : 'Last time,'} ${shortDate(last.t)}` : 'First time'}</p><span class="grow"></span>${ex.rounds ? `<button class="see" data-do="card:${k.ex}" aria-label="See the card">Card</button>` : ''}<button data-do="sets:-1" aria-label="One set less" ${k.sets.length > 1 ? '' : 'disabled'}>−</button><b>${k.sets.length} ${ex.rounds ? 'round' : 'set'}${k.sets.length === 1 ? '' : 's'}</b><button data-do="sets:1" aria-label="One set more" ${k.sets.length < S.MANY ? '' : 'disabled'}>+</button></div>
+      <div class="row setbar ${ex.rounds ? 'rounds' : S.canAdd(k.ex) && !w ? 'rounds adds' : ''}"><p class="plate last">${last ? `${ex.rounds || (add && !w) ? 'Last' : 'Last time,'} ${shortDate(last.t)}` : 'First time'}</p><span class="grow"></span>${ex.rounds ? `<button class="see" data-do="card:${k.ex}" aria-label="See the card">Card</button>` : add && !w ? '<button class="see" data-do="addlb" aria-label="Add weight">Add lb</button>' : ''}<button data-do="sets:-1" aria-label="One set less" ${k.sets.length > 1 ? '' : 'disabled'}>−</button><b>${k.sets.length} ${ex.rounds ? 'round' : 'set'}${k.sets.length === 1 ? '' : 's'}</b><button data-do="sets:1" aria-label="One set more" ${k.sets.length < S.MANY ? '' : 'disabled'}>+</button></div>
       <div class="sets ${k.sets.length > 4 ? 'many' : ''}">${k.sets.map((q, i) => `<div class="${i === L.s && !q.done ? 'now' : ''} ${q.done ? 'done' : ''}">
         <span class="was">${last?.sets[i] ? S.setText(k.ex, last.sets[i]).replace('failure', 'fail') : '–'}</span>
-        ${w ? `<button class="num" data-do="cell:${i}:lb" aria-label="Set ${i + 1} weight">${q.lb ?? '?'}<small>lb</small></button>` : ''}${ex.rounds ? '' : `<button class="num" data-do="cell:${i}:reps" aria-label="Set ${i + 1} ${unit}">${q.fail && !q.reps ? '<span class="until">Failure</span>' : `${q.reps}<small>${q.fail ? 'to fail' : unit}</small>`}</button>`}
+        ${w ? `<button class="num" data-do="cell:${i}:lb" aria-label="Set ${i + 1} ${add ? 'added ' : ''}weight">${add ? '+' : ''}${q.lb ?? '?'}<small>lb</small></button>` : ''}${ex.rounds ? '' : `<button class="num" data-do="cell:${i}:reps" aria-label="Set ${i + 1} ${unit}">${q.fail && !q.reps ? '<span class="until">Failure</span>' : `${q.reps}<small>${q.fail ? 'to fail' : unit}</small>`}</button>`}
         <button class="tick" data-do="tick:${i}" aria-pressed="${q.done}" aria-label="Set ${i + 1} done">${q.done ? icon.tick : i + 1}</button></div>`).join('')}</div>
       <div class="finish"><button class="btn ink pm" data-do="nudge:-1" aria-label="Lower">−</button><button class="btn" data-do="finish">Finish</button><button class="btn teal pm" data-do="nudge:1" aria-label="Improve">+</button></div></div>`
   },
@@ -247,7 +247,7 @@ function setupCard(k, i) {
   return `<div class="card ${setup.length === 1 ? 'solo' : ''}" style="--n:${i};--g:${g(k.ex)}"><div class="row">${ex.dare ? '' : `<div class="thumb">${flip(k.ex)}</div>`}<div class="grow"><h3>${ex.name}</h3><div class="chips" style="margin-top:8px">${quick.map(([r, t]) => `<button class="${k.reps === r ? 'on' : ''}" data-do="reps:${i}:${r}">${t}</button>`).join('')}${rounds ? `<p>${dareLine(ex.dare)}</p>` : ''}</div></div></div>
     ${types.length ? `<div class="chips slide" style="margin-top:10px">${types.map((t) => `<button class="${t.id === k.ex ? 'on' : ''}" data-do="kind:${i}:${t.id}">${t.type}</button>`).join('')}</div>` : ''}
     ${last ? `<p style="margin-top:8px">Last time: ${S.amount({ ex: k.ex, sets: last.sets })}</p>` : ''}
-    ${rounds ? `<div class="chips" style="margin-top:10px">${[[3, 'Level 1'], [5, 'Level 2'], [7, 'Level 3']].map(([n, t]) => `<button class="${k.n === n ? 'on' : ''}" data-do="rounds:${i}:${n}">${t}</button>`).join('')}</div><button class="btn small sun wide" style="margin-top:10px" data-do="card:${k.ex}">See the card</button>` : line(ex.timed ? 'Time' : 'Reps', 'reps', k.reps, ex.timed ? 'sec' : '')}${line(rounds ? 'Rounds' : 'Sets', 'n', k.n)}${w ? line(ex.ladder ? 'Start at' : 'Weight', 'lb', k.lb ?? '?', 'lb') : ''}</div>`
+    ${rounds ? `<div class="chips" style="margin-top:10px">${[[3, 'Level 1'], [5, 'Level 2'], [7, 'Level 3']].map(([n, t]) => `<button class="${k.n === n ? 'on' : ''}" data-do="rounds:${i}:${n}">${t}</button>`).join('')}</div><button class="btn small sun wide" style="margin-top:10px" data-do="card:${k.ex}">See the card</button>` : line(ex.timed ? 'Time' : 'Reps', 'reps', k.reps, ex.timed ? 'sec' : '')}${line(rounds ? 'Rounds' : 'Sets', 'n', k.n)}${w ? line(ex.ladder ? 'Start at' : 'Weight', 'lb', k.lb ?? '?', 'lb') : k.lb ? line('Added', 'lb', `+${k.lb}`, 'lb') : S.canAdd(k.ex) ? `<button class="btn small paper wide addlb" data-do="type:${i}:lb">Add weight</button>` : ''}</div>`
 }
 function dayCards(days) {
   const when = new Date(day + 'T12:00').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })
@@ -320,9 +320,9 @@ function toast(t) { $('.toast')?.remove(); const d = document.createElement('div
 const logged = (where) => (where === 'now' ? me().draft : me().sessions.find((s) => s.id === where))
 let fixing = null
 function fixSheet(first) {
-  const { ex: id, sets } = fixing, ex = BY_ID[id], w = S.isWeighted(id), y = $('.fixes', over)?.scrollTop ?? 0
+  const { ex: id, sets } = fixing, ex = BY_ID[id], w = S.hasLb(id, sets), add = !S.isWeighted(id), y = $('.fixes', over)?.scrollTop ?? 0
   const rows = ex.rounds ? `<div class="setbar rounds fixn"><button data-do="fix-less:0" aria-label="One round less" ${sets.length > 1 ? '' : 'disabled'}>−</button><b>${sets.length} ${sets.length === 1 ? 'round' : 'rounds'}</b><button data-do="fix-more" aria-label="One round more">+</button></div>`
-    : `<div class="fixes">${sets.map((s, i) => `<div class="fixrow"><span>Set ${i + 1}</span>${w ? `<button class="num" data-do="fix-set:${i}:lb" aria-label="Set ${i + 1} weight">${s.lb || '?'} <small>lb</small></button>` : ''}<button class="num" data-do="fix-set:${i}:reps" aria-label="Set ${i + 1} ${ex.timed ? 'seconds' : 'reps'}">${s.fail && !s.reps ? '<small>Failure</small>' : `${s.reps} <small>${s.fail ? 'to fail' : ex.timed ? 'sec' : 'reps'}</small>`}</button><button class="cut" data-do="fix-less:${i}" aria-label="Remove set ${i + 1}" ${sets.length > 1 ? '' : 'disabled'}>${icon.x}</button></div>`).join('')}</div><button class="btn small sky wide" style="margin-top:10px" data-do="fix-more">Add a set</button>`
+    : `<div class="fixes">${sets.map((s, i) => `<div class="fixrow"><span>Set ${i + 1}</span>${w ? `<button class="num" data-do="fix-set:${i}:lb" aria-label="Set ${i + 1} weight">${add ? `+${s.lb || 0}` : s.lb || '?'} <small>lb</small></button>` : ''}<button class="num" data-do="fix-set:${i}:reps" aria-label="Set ${i + 1} ${ex.timed ? 'seconds' : 'reps'}">${s.fail && !s.reps ? '<small>Failure</small>' : `${s.reps} <small>${s.fail ? 'to fail' : ex.timed ? 'sec' : 'reps'}</small>`}</button><button class="cut" data-do="fix-less:${i}" aria-label="Remove set ${i + 1}" ${sets.length > 1 ? '' : 'disabled'}>${icon.x}</button></div>`).join('')}</div><button class="btn small sky wide" style="margin-top:10px" data-do="fix-more">Add a set</button>${add && !w ? '<button class="btn small paper wide" style="margin-top:8px" data-do="fix-add">Add weight</button>' : ''}`
   over.innerHTML = `<div class="sheet"><h2>${ex.name}</h2>${rows}<div class="row" style="margin-top:12px"><button class="btn paper grow" data-do="close">Cancel</button><button class="btn grow" data-do="fix-save">Save</button></div><button class="link" data-do="fix-drop">Remove this exercise</button></div>`
   if (!first) { still('.sheet'); const box = $('.fixes', over); if (box) box.scrollTop = y }
 }
@@ -333,16 +333,16 @@ function applyFix(sets) {
   if (view === 'review' && !w.items.length) go('pick'); else refresh()
 }
 function ask(title, text, yes, act) { over.innerHTML = `<div class="sheet"><h2>${title}</h2><p>${text}</p><div class="row" style="margin-top:16px"><button class="btn paper grow" data-do="close">Keep it</button><button class="btn grow" data-do="${act}">${yes}</button></div></div>` }
-const SLOT = { 12: '12 reps', 8: '8 reps', max: 'Max', best: 'Best' }
-const unitOf = (id) => (S.isWeighted(id) ? 'lb' : BY_ID[id].timed ? 'sec' : 'reps')
+const SLOT = { 12: '12 reps', 8: '8 reps', max: 'Max', best: 'Best', add: 'Added' }
+const unitOf = (id, slot) => (S.isWeighted(id) || slot === 'add' ? 'lb' : BY_ID[id].timed ? 'sec' : 'reps')
 function weightSheet(id) {
   const p = me()
   // Edits start from the numbers as they were when the sheet opened, so tapping down and back up keeps the dates.
   if (sheet?.id !== id) sheet = { id, base: structuredClone(p.w[id]?.hist ?? {}) }
-  const u = unitOf(id), slots = S.slotsOf(p, id)
+  const slots = S.slotsOf(p, id)
   const top = Math.max(1, ...state.profiles.flatMap((q) => slots.map((s) => S.current(q, id, s) ?? 0)))
   const any = slots.some((s) => S.current(p, id, s))
-  over.innerHTML = `<div class="sheet"><h2>${BY_ID[id].name}</h2>${slots.map((s) => `<div class="step"><span>${SLOT[s]}</span><button class="btn sky" data-do="w:${id}:${s}:-1" aria-label="Lower ${SLOT[s]}">−</button><button class="num" data-slot="${s}" data-do="wtype:${id}:${s}" aria-label="Type ${SLOT[s]}">${S.current(p, id, s) ?? '–'} <small>${u}</small></button><button class="btn sky" data-do="w:${id}:${s}:1" aria-label="Raise ${SLOT[s]}">+</button></div>`).join('')}
+  over.innerHTML = `<div class="sheet"><h2>${BY_ID[id].name}</h2>${slots.map((s) => `<div class="step"><span>${SLOT[s]}</span><button class="btn sky" data-do="w:${id}:${s}:-1" aria-label="Lower ${SLOT[s]}">−</button><button class="num" data-slot="${s}" data-do="wtype:${id}:${s}" aria-label="Type ${SLOT[s]}">${S.current(p, id, s) ?? '–'} <small>${unitOf(id, s)}</small></button><button class="btn sky" data-do="w:${id}:${s}:1" aria-label="Raise ${SLOT[s]}">+</button></div>`).join('')}
     ${S.isWeighted(id) ? `<button class="check ${p.w[id]?.useMax ? 'on' : ''}" role="switch" aria-checked="${!!p.w[id]?.useMax}" data-do="use-max:${id}"><i>${icon.tick}</i>Track a max</button>` : ''}
     ${any ? `<div class="graph"><div class="bars" style="grid-template-columns:repeat(${slots.length},1fr)">${slots.map((s) => `<button data-do="focus:${id}:${s}" aria-label="Open ${SLOT[s]} progress" ${S.current(p, id, s) ? '' : 'disabled'}><div class="set">${state.profiles.map((q, i) => { const v = S.current(q, id, s) ?? 0; return `<i style="--v:${(v / top) * 82};--c:${BARS[i % 6]};--n:${i}"><span>${v || ''}</span></i>` }).join('')}</div><p>${SLOT[s]}</p></button>`).join('')}</div>${state.profiles.length > 1 ? `<div class="legend">${state.profiles.map((q, i) => `<span><i style="--c:${BARS[i % 6]}"></i>${esc(q.name)}</span>`).join('')}</div>` : ''}<p class="open">Tap a bar to see each step up</p></div>` : ''}
     <button class="btn wide" style="margin-top:16px" data-do="close">Done</button></div>`
@@ -352,7 +352,7 @@ const BARS = ['#8a7fe0', '#ff9330', '#e0405a', '#1fb8a6', '#18a0ff', '#ffc62b']
 function focusSheet(id, slot, at) {
   const p = me(), slots = S.slotsOf(p, id).filter((s) => S.current(p, id, s))
   slot = slots.includes(slot) ? slot : slots[0]
-  const h = S.histOf(p, id, slot), u = unitOf(id), i = at == null ? h.length - 1 : +at, big = Math.max(1, ...h.slice(1).map((x, j) => x.v - h[j].v))
+  const h = S.histOf(p, id, slot), u = unitOf(id, slot), i = at == null ? h.length - 1 : +at, big = Math.max(1, ...h.slice(1).map((x, j) => x.v - h[j].v))
   const cur = h[i], next = h[i + 1], lim = S.dateLimits(p, id, slot, i)
   const say = next ? `You were at <b>${cur.v} ${u}</b> from ${longDate(cur.t)} until ${longDate(next.t)}, when you reached ${next.v} ${u}.` : `You reached <b>${cur.v} ${u}</b> on ${longDate(cur.t)}. This is where you are now.`
   over.innerHTML = `<div class="sheet focus"><h2>${BY_ID[id].name}</h2><div class="chips">${slots.map((s) => `<button class="${s === slot ? 'on' : ''}" data-do="focus:${id}:${s}">${SLOT[s]}</button>`).join('')}</div>
@@ -383,7 +383,7 @@ function holdUp(id, canPick) {
 /** A Darebee workout held up: their own page, card and muscle chart included, in a window over ours. */
 function holdCard(id, canPick, done) {
   const m = BY_ID[id].dare, on = canPick && me().draft?.picks.includes(id)
-  over.innerHTML = `<div class="zoom page" style="--g:${g(id)}"><h2>${BY_ID[id].name}</h2><p class="tip">${dareLine(m)} · ${GEAR[m.e]}<br>${done}</p>
+  over.innerHTML = `<div class="zoom page" style="--g:${g(id)}"><div class="row"><h2 class="grow">${BY_ID[id].name}</h2><button class="copy" data-do="copy-link:${id}">Copy link</button></div><p class="tip">${dareLine(m)} · ${GEAR[m.e]}<br>${done}</p>
     <div class="hole" role="status">${globalThis.Native?.card ? 'Getting the card from darebee.com…' : `<a href="${dareUrl(id)}" target="_blank" rel="noopener">Open the card on darebee.com</a>`}</div>
     <div class="row"><button class="btn paper grow" data-do="close">Close</button>${canPick ? `<button class="btn grow" data-do="zoompick:${id}">${on ? 'Remove' : 'Select'}</button>` : ''}</div></div>`
   buzz(25)
@@ -466,7 +466,7 @@ const tellNow = (list, section, lifting) => tell({ k: 'now', section, lifting, l
 function buddySheet(quiet) {
   const b = me().buddy, people = b ? Object.values(b.people) : []
   const typed = $('#code')?.value ?? ''
-  over.innerHTML = b ? `<div class="sheet buddies"><h2>Workout buddies</h2><p>Your friend opens this same button on their phone and types in this code.</p><div class="readout num" style="font-size:26px;margin-top:12px">${showCode(b.code)}</div>
+  over.innerHTML = b ? `<div class="sheet buddies"><h2>Workout buddies</h2><p>Your friend opens this same button on their phone and enters this code.</p><div class="row copyrow"><div class="readout num grow">${showCode(b.code)}</div><button class="btn small sky" data-do="copy-code">Copy</button></div>
       <p>${people.length ? `Connected with <b>${people.map(esc).join(', ')}</b>.` : 'Waiting for your friend.'} ${link?.up ? '' : 'Trying to get online.'}</p><p style="margin-top:8px">When either of you picks a workout, the other sees it and can tap Join. Your characters also train together in the gym. Weights stay private.</p>
       <button class="btn wide" style="margin-top:16px" data-do="close">Done</button><button class="link" data-do="unbuddy">Disconnect</button></div>`
     : `<div class="sheet buddies"><h2>Workout buddies</h2><p>Link phones with a friend to see each other's workouts as you pick them. Weights stay private.</p><button class="btn wide" style="margin:16px 0 6px" data-do="host">Get a code</button>
@@ -477,7 +477,16 @@ function buddySheet(quiet) {
 function pair(code) { me().buddy = { code, people: {} }; save(); connect(); buddySheet(true) }
 
 // ---------------------------------------------------------------- actions
+/** Puts text on the clipboard. The button itself says so, since the Darebee page would cover a message. */
+async function copy(text, el) {
+  let ok = true
+  try { if (globalThis.Native?.copy) Native.copy(text); else await navigator.clipboard.writeText(text) } catch { ok = false }
+  const was = (el.was ??= el.textContent); el.textContent = ok ? 'Copied' : 'Try again'; buzz(15)
+  clearTimeout(el.back); el.back = setTimeout(() => (el.textContent = was), 1800)
+}
 const actions = {
+  'copy-code': (_, __, el) => copy(showCode(me().buddy.code), el),
+  'copy-link': (id, _, el) => copy(dareUrl(id), el),
   buddy: () => buddySheet(),
   dark(el) { wipe(state.dark ? '#ffc62b' : '#0f1220', () => { state.dark = !state.dark; save(); theme(); refresh() }, from); buzz(15) },
   host: () => pair(newCode()),
@@ -544,21 +553,22 @@ const actions = {
   },
   confirm() { const p = me(), sec = secName(p.draft.section); setup = p.draft.picks.map((id) => S.makePick(p, id, sec.sets)); tellNow(setup, sec.id, false); go('setup') },
   rounds(i, n) { setup[i].n = +n; recard(+i, 'n') },
-  reps(i, r) { const k = setup[i]; k.reps = +r; k.lb = S.suggest(me(), k.ex, k.reps) ?? k.lb; recard(+i) },
+  reps(i, r) { const k = setup[i]; k.reps = +r; if (S.isWeighted(k.ex)) k.lb = S.suggest(me(), k.ex, k.reps) ?? k.lb; recard(+i) },
   kind(i, id) { setup[i] = { ...S.makePick(me(), id, setup[i].n, true), n: setup[i].n }; recard(+i) },
   set(i, f, dir) {
     const k = setup[i]
     if (f === 'lb' && k.lb == null) return actions.type(i, f)
     change(k, f, k[f] + dir * (f === 'lb' ? S.STEP : f === 'reps' && BY_ID[k.ex].timed ? 5 : 1)); recard(+i, f)
   },
-  type(i, f) { const k = setup[i]; askNumber({ lb: 'Weight', reps: BY_ID[k.ex].timed ? 'Time' : 'Reps', n: 'Sets' }[f], { lb: 'lb', reps: BY_ID[k.ex].timed ? 'sec' : 'reps', n: 'sets' }[f], k[f], (v) => change(k, f, v), () => recard(+i, f)) },
+  type(i, f) { const k = setup[i]; askNumber({ lb: S.isWeighted(k.ex) ? 'Weight' : 'Added weight', reps: BY_ID[k.ex].timed ? 'Time' : 'Reps', n: 'Sets' }[f], { lb: 'lb', reps: BY_ID[k.ex].timed ? 'sec' : 'reps', n: 'sets' }[f], k[f] || null, (v) => change(k, f, v), () => recard(+i, f)) },
   live() { tellNow(setup, me().draft.section, true); S.startLive(me(), setup); save(); buzz(30); go('live') },
   show(i) { const L = me().draft.live; L.i = +i; toOpenSet(L); save(); playLive(); stage.pop(); refresh() },
   cell(i, f) {
     const L = me().draft.live, k = L.list[L.i], timed = BY_ID[k.ex].timed
-    askNumber(`Set ${+i + 1}`, f === 'lb' ? 'lb' : timed ? 'sec' : 'reps', f === 'reps' ? k.sets[i][f] || null : k.sets[i][f], (v) => S.editSet(k, +i, f, v), () => { refresh(); stage.label(S.amount(k)) },
+    askNumber(`Set ${+i + 1}`, f === 'lb' ? 'lb' : timed ? 'sec' : 'reps', k.sets[i][f] || null, (v) => S.editSet(k, +i, f, v), () => { refresh(); stage.label(S.amount(k)) },
       f === 'reps' && [k.sets[i].fail ? 'Not to failure' : 'Until failure', () => S.setFail(me(), k, +i)])
   },
+  addlb() { actions.cell(me().draft.live.s, 'lb') },
   tick(i) {
     const L = me().draft.live, was = L.i, q = L.list[L.i].sets[i]
     if (q.done) { q.done = false; L.s = +i; save(); refresh(); return }
@@ -582,15 +592,15 @@ const actions = {
   },
   nudge(dir) {
     const L = me().draft.live, k = L.list[L.i]; if (BY_ID[k.ex].rounds) return actions.sets(dir)
-    const q = k.sets[L.s], f = S.isWeighted(k.ex) ? 'lb' : 'reps', step = f === 'lb' ? S.STEP : BY_ID[k.ex].timed ? 5 : 1
+    const q = k.sets[L.s], f = S.isWeighted(k.ex) || q.lb > 0 ? 'lb' : 'reps', step = f === 'lb' ? S.STEP : BY_ID[k.ex].timed ? 5 : 1
     if (q[f] == null || (f === 'reps' && !q.reps)) return actions.cell(L.s, f)
     const was = q[f]
     S.editSet(k, L.s, f, was + dir * step); save()
     if (q[f] === was) return
     refresh(); stage.label(S.amount(k)); buzz(20)
-    const el = ui.querySelectorAll(`[data-do^="cell"][data-do$="${f}"]`)[L.s]; thump(el, 1.4)
+    const el = ui.querySelectorAll(`[data-do^="cell"][data-do$="${f}"]`)[L.s]; if (el) thump(el, 1.4)
     stage.react(+dir > 0 ? 'up' : 'down')
-    if (+dir > 0) { stage.pop(); burst(el, ['#1fb8a6', '#ffc62b', '#ffffff']) }
+    if (+dir > 0) { stage.pop(); if (el) burst(el, ['#1fb8a6', '#ffc62b', '#ffffff']) }
   },
   quit() {
     const L = me().draft.live, n = S.ticked(L), name = secName(L.section).name
@@ -606,6 +616,7 @@ const actions = {
     askNumber(`Set ${+i + 1}`, f === 'lb' ? 'lb' : timed ? 'sec' : 'reps', s[f] || null, (v) => { s[f] = f === 'lb' ? Math.max(0, Math.min(1500, Math.round((v || 0) * 10) / 10)) : Math.max(s.fail ? 0 : 1, Math.min(3600, Math.round(v || 0))) }, () => fixSheet(),
       f === 'reps' && [s.fail ? 'Not to failure' : 'Until failure', () => S.setFail(me(), fixing, +i)])
   },
+  'fix-add'() { askNumber('Added weight', 'lb', null, (v) => fixing.sets.forEach((s) => (s.lb = Math.max(0, Math.min(1500, Math.round((v || 0) * 10) / 10)))), () => fixSheet()) },
   'fix-less'(i) { fixing.sets.splice(+i, 1); buzz(12); fixSheet() },
   'fix-more'() { if (fixing.sets.length < S.MANY) fixing.sets.push({ ...fixing.sets.at(-1) }); buzz(12); fixSheet() },
   'fix-save'() { applyFix(fixing.sets); toast('Saved') },
@@ -628,10 +639,10 @@ const actions = {
   w(id, slot, dir) {
     const v = S.current(me(), id, slot)
     if (v == null) return actions.wtype(id, slot)
-    setWeight(id, slot, Math.max(1, v + dir * (S.isWeighted(id) ? S.STEP : BY_ID[id].timed ? 5 : 1)))
+    setWeight(id, slot, Math.max(1, v + dir * (unitOf(id, slot) === 'lb' ? S.STEP : BY_ID[id].timed ? 5 : 1)))
     save(); weightSheet(id); still('.sheet, .bars i'); thump($(`[data-slot="${slot}"]`), 0.8); buzz(8)
   },
-  wtype(id, slot) { askNumber(SLOT[slot], unitOf(id), S.current(me(), id, slot), (v) => setWeight(id, slot, v), () => { weightSheet(id); still('.sheet') }) },
+  wtype(id, slot) { askNumber(SLOT[slot], unitOf(id, slot), S.current(me(), id, slot), (v) => setWeight(id, slot, v), () => { weightSheet(id); still('.sheet') }) },
   'use-max'(id) { const p = me(), w = (p.w[id] ??= {}); w.useMax = !w.useMax; save(); weightSheet(id); still('.sheet, .bars i'); buzz(12) },
   focus(id, slot, at) { const open = !!$('.focus', over); focusSheet(id, slot, typeof at === 'string' ? at : null); if (open) still('.sheet, .tower button'); if (typeof at === 'string') { thump($('.tower .on'), 0.6); buzz(10) } },
   be(id) { state.active = id; save(); connect(); runsAsked = 0; syncRuns(); setTicketLook(me().char); stage.setLook(me().char); stage.pop(); refresh(); toast(`${me().name} is up`) },
@@ -654,10 +665,10 @@ const actions = {
 function named() { if (form.name.trim()) { document.activeElement?.blur(); return true } thump($('#name')); $('#name')?.focus(); return false }
 function remake() { const top = $('#maker').scrollTop, y = [...ui.querySelectorAll('#maker .chips')].map((c) => c.scrollLeft); $('#maker').innerHTML = makerPart(); ui.querySelectorAll('#maker .chips').forEach((c, i) => (c.scrollLeft = y[i])); $('#maker').scrollTop = top; relook(); buzz(8) }
 function change(k, f, v) {
-  if (v == null) { if (f === 'lb') k.lb = null; return }
+  if (v == null) { if (f === 'lb') k.lb = S.isWeighted(k.ex) ? null : 0; return }
   if (f === 'n') k.n = Math.max(1, Math.min(S.MANY, Math.round(v)))
   if (f === 'lb') k.lb = Math.max(0, Math.min(1500, v))
-  if (f === 'reps') { const was = S.slotFor(k.reps); k.reps = Math.max(1, Math.min(3600, Math.round(v))); if (S.slotFor(k.reps) !== was) k.lb = S.suggest(me(), k.ex, k.reps) ?? k.lb }
+  if (f === 'reps') { const was = S.slotFor(k.reps); k.reps = Math.max(1, Math.min(3600, Math.round(v))); if (S.isWeighted(k.ex) && S.slotFor(k.reps) !== was) k.lb = S.suggest(me(), k.ex, k.reps) ?? k.lb }
 }
 function setWeight(id, slot, v) {
   const w = (me().w[id] ??= {}); w.hist ??= {}

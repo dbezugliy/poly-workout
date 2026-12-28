@@ -7,14 +7,17 @@ export const STEP = 5
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6)
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
 export const isWeighted = (id) => !!BY_ID[id].weighted
+/** Bodyweight moves can carry extra weight, such as a vest or a plate. It sits in the same lb field, 0 when there is none. */
+export const canAdd = (id) => !isWeighted(id) && !BY_ID[id].rounds
+export const hasLb = (id, sets) => isWeighted(id) || (canAdd(id) && sets.some((s) => s.lb > 0))
 
 export const newProfile = (name, char) => ({ id: uid(), name: name.trim().slice(0, 14) || 'Lifter', char: { ...GRAY, ...char }, w: {}, favs: {}, types: {}, sessions: [], runs: [], seen: {}, buddy: null, draft: null })
 
 // ---- progress. p.w[id] = { hist: { 12: [{ v, t }], 8, max, best }, useMax }
 // Every entry is a step up from the one before. Weighted moves track lb at 12 and 8 reps, and a max if switched on.
 // Only sets of exactly 8 count as an 8, and 12 or more count as a 12.
-// Bodyweight moves track their best reps or seconds.
-export const slotsOf = (p, id) => (isWeighted(id) ? ['12', '8', ...(p.w[id]?.useMax ? ['max'] : [])] : ['best'])
+// Bodyweight moves track their best reps or seconds, and the most weight added.
+export const slotsOf = (p, id) => (isWeighted(id) ? ['12', '8', ...(p.w[id]?.useMax ? ['max'] : [])] : ['best', 'add'])
 export const slotFor = (reps) => (reps >= 12 ? '12' : reps === 8 ? '8' : reps === 1 ? 'max' : null)
 export const histOf = (p, id, slot) => p.w[id]?.hist?.[slot] ?? []
 export const current = (p, id, slot) => histOf(p, id, slot).at(-1)?.v ?? null
@@ -120,7 +123,7 @@ export function makePick(p, id, n, exact = false) {
 }
 /** Weight to start from: your number for that rep range, or empty if you have none yet. */
 export function suggest(p, id, reps) {
-  if (!isWeighted(id)) return 0
+  if (!isWeighted(id)) return canAdd(id) ? lastTime(p, id)?.sets[0]?.lb || 0 : 0
   return current(p, id, slotFor(reps) ?? '8') ?? lastTime(p, id)?.sets[0]?.lb ?? null
 }
 /** Weights for each set.
@@ -138,6 +141,7 @@ export function startLive(p, picks, now = Date.now()) {
 export function editSet(k, i, field, v) {
   const old = k.sets[i][field]
   v = field === 'lb' ? (v == null ? null : clamp(Math.round(v * 10) / 10, 0, 1500)) : clamp(Math.round(v || 0), 0, 3600)
+  if (v == null && !isWeighted(k.ex)) v = 0
   k.sets[i][field] = v
   if (field === 'lb' && !BY_ID[k.ex].ladder) for (let j = i + 1; j < k.sets.length && !k.sets[j].done && k.sets[j].lb === old; j++) k.sets[j].lb = v
 }
@@ -195,6 +199,7 @@ export function finishLive(p, everything) {
       if (!slot || (slot === 'max' && !p.w[k.ex]?.useMax)) continue
       const was = current(p, k.ex, slot)
       if (improve(p, k.ex, slot, v, d.start) && was) item.up = Math.max(item.up ?? 0, v - was)
+      if (slot === 'best') improve(p, k.ex, 'add', s.lb, d.start)
     }
     d.items.push(item)
   }
@@ -216,7 +221,7 @@ export function dropMove(d) {
 }
 
 // ---- changing what is already logged. w is a finished workout, or the draft of the current one.
-const bestIn = (p, items, id, slot) => Math.max(0, ...items.filter((k) => k.ex === id).flatMap((k) => k.sets).filter((s) => slot === 'best' || slotFor(s.reps) === slot).map((s) => (slot === 'best' ? s.reps : s.lb) || 0))
+const bestIn = (p, items, id, slot) => Math.max(0, ...items.filter((k) => k.ex === id).flatMap((k) => k.sets).filter((s) => slot === 'best' || slot === 'add' || slotFor(s.reps) === slot).map((s) => (slot === 'best' ? s.reps : s.lb) || 0))
 /** Files a number under the day it was reached, if it was a step up then. Later steps typed in by hand are never overruled. */
 function fileStep(p, id, slot, v, t) {
   if (!v) return
@@ -241,7 +246,7 @@ export function amend(p, w, i, sets) {
   })
   if (!rounds) for (const s of all) if (s.start >= w.start) for (const k of s.items) if (k.ex === id) {
     let up = 0
-    for (const slot of slots) { const h = histOf(p, id, slot), at = h.findIndex((x) => x.t === s.start && x.v === bestIn(p, [k], id, slot)); if (at > 0) up = Math.max(up, h[at].v - h[at - 1].v) }
+    for (const slot of slots) if (slot !== 'add') { const h = histOf(p, id, slot), at = h.findIndex((x) => x.t === s.start && x.v === bestIn(p, [k], id, slot)); if (at > 0) up = Math.max(up, h[at].v - h[at - 1].v) }
     if (up) k.up = Math.round(up * 10) / 10; else delete k.up
   }
   if (w === p.draft && !w.items.some((k) => k.section === section)) w.done = w.done.filter((x) => x !== section)
@@ -274,13 +279,14 @@ export function monthCells(year, month) {
   const lead = new Date(year, month, 1).getDay(), n = new Date(year, month + 1, 0).getDate()
   return [...Array(lead).fill(null), ...Array.from({ length: n }, (_, i) => dayKey(new Date(year, month, i + 1, 12)))]
 }
-export const setText = (id, s) => { const r = s.fail && !s.reps ? 'failure' : `${s.reps}${BY_ID[id].timed ? 's' : ''}`; return s.lb ? `${s.lb}×${r}` : r }
+const plus = (id) => (isWeighted(id) ? '' : '+')
+export const setText = (id, s) => { const r = s.fail && !s.reps ? 'failure' : `${s.reps}${BY_ID[id].timed ? 's' : ''}`; return s.lb ? `${plus(id)}${s.lb}×${r}` : r }
 /** "4 × 12 · 145 lb" when all sets match, otherwise each set. */
 export function amount(k) {
   if (BY_ID[k.ex].rounds) return `${k.sets.length} ${k.sets.length === 1 ? 'round' : 'rounds'}`
   const t = k.sets.map((s) => setText(k.ex, s)), a = k.sets[0]
   if (new Set(t).size > 1) return t.join(', ')
-  return `${k.sets.length} × ${a.fail && !a.reps ? 'until failure' : a.reps + (BY_ID[k.ex].timed ? ' sec' : '')}${a.lb ? ` · ${a.lb} lb` : ''}`
+  return `${k.sets.length} × ${a.fail && !a.reps ? 'until failure' : a.reps + (BY_ID[k.ex].timed ? ' sec' : '')}${a.lb ? ` · ${plus(k.ex)}${a.lb} lb` : ''}`
 }
 
 /** Takes in activities read from the phone since a time. Ones deleted at the source since then go away; older ones stay. */

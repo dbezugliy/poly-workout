@@ -1,6 +1,8 @@
 package com.polyworkout.app
 
 import android.annotation.SuppressLint
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.pm.ApplicationInfo
 import android.graphics.Color
 import android.os.Bundle
@@ -110,6 +112,10 @@ class MainActivity : ComponentActivity() {
 
         @JavascriptInterface fun buzz(ms: Int) {
             getSystemService(Vibrator::class.java)?.vibrate(VibrationEffect.createOneShot(ms.coerceIn(1, 200).toLong(), VibrationEffect.DEFAULT_AMPLITUDE))
+        }
+
+        @JavascriptInterface fun copy(text: String) = runOnUiThread {
+            getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("Poly Workout", text))
         }
 
         @JavascriptInterface fun keepOn(on: Boolean) = runOnUiThread {

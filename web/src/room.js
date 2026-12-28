@@ -376,6 +376,6 @@ export const STATIONS = {
   wall: { x: 0.02, z: 4.6, turn: PI / 2, arc: [PI / 2 - 0.15, 0.6] },
   dips: { x: 3.0, z: 4.0, turn: PI / 2 },
   mats: { x: 7.05, z: 3.8, turn: 0 },
-  pullbar: { x: 3.4, z: 2.2, turn: PI },
+  pullbar: { x: 3.4, z: 2.2, turn: PI, arc: [PI / 2, 1.9] },
   stairs: { x: 3.65, z: D - 0.02, turn: 0, arc: [PI, 1.0] },
 }
