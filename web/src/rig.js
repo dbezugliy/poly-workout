@@ -320,9 +320,7 @@ export class Rig {
     this.head = buildHead(L)
     this.fists = [0, 1].map((s) => this.makeHand(L, s ? -1 : 1))
     this.shoes = [0, 1].map(() => this.makeShoe(L))
-    const logo = new THREE.Mesh(new THREE.RingGeometry(0.022, 0.045, 5), new THREE.MeshLambertMaterial({ color: L.accent, side: THREE.DoubleSide }))
-    this.logo = logo
-    this.body.add(this.torso.mesh, this.head, logo, ...this.legs.map((t) => t.mesh), ...this.arms.map((t) => t.mesh), ...this.fists, ...this.shoes)
+    this.body.add(this.torso.mesh, this.head, ...this.legs.map((t) => t.mesh), ...this.arms.map((t) => t.mesh), ...this.fists, ...this.shoes)
   }
   makeHand(L, s) {
     const h = new THREE.Group(), m = solid(L.skin)
@@ -340,8 +338,8 @@ export class Rig {
       const m = new THREE.Mesh(b, solid(c)); m.position.set(x, y, z); m.castShadow = true; g.add(m)
     }
     box(0.125, 0.04, 0.3, 0, -0.07, 0.055, '#f4f2ea')
-    box(0.115, 0.07, 0.14, 0, -0.02, 0.125, L.shoe, 0.1)
-    box(0.115, 0.11, 0.14, 0, 0.0, -0.015, L.shoe)
+    box(0.115, 0.07, 0.14, 0, -0.02, 0.125, L.accent, 0.1)
+    box(0.115, 0.11, 0.14, 0, 0.0, -0.015, L.accent)
     box(0.05, 0.03, 0.09, 0, 0.022, 0.09, '#f4f2ea', -0.6)
     return g
   }
@@ -363,8 +361,6 @@ export class Rig {
     for (const [h, rx, ry] of spec) { const b = spine(h); rings.push({ c: b.pt, x: b.x, y: b.f, rx, ry }) }
     this.torso.update(rings)
     const chest = spine(0.36)
-    this.logo.position.copy(chest.pt).addScaledVector(chest.f, 0.12 * (1 + L.chest * 0.34) + 0.002)
-    this.logo.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(chest.x, chest.u, chest.f))
     // head
     const nk = spine(0.58), hp = p.head * rad
     const hu = V().copy(nk.u).multiplyScalar(Math.cos(hp)).addScaledVector(nk.f, Math.sin(hp)), hf = V().crossVectors(nk.x, hu)

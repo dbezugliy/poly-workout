@@ -65,14 +65,14 @@ const screens = {
   },
   live() {
     const L = me().draft.live, k = L.list[L.i], ex = BY_ID[k.ex], w = S.isWeighted(k.ex), last = S.lastTime(me(), k.ex), unit = ex.timed ? 'sec' : 'reps'
-    return `<div class="screen hud full" style="padding-bottom:calc(var(--bottom) + 14px)"><div class="row"><span class="plate">${secName(L.section).name}</span><span class="plate num" id="clock">0:00</span></div>
+    return `<div class="screen hud full" style="padding-bottom:calc(var(--bottom) + 14px)"><div class="row lifthead"><span class="plate">${secName(L.section).name}</span><span class="plate num" id="clock">0:00</span><h1 class="${ex.name.length > 20 ? 'long' : ''}">${ex.name}</h1></div>
       <div id="bud">${buddyStrip()}</div>
-      <h1>${ex.name}</h1>${L.list.length > 1 ? `<div class="combo">${L.list.map((x, i) => `<button class="${i === L.i ? 'on' : ''} ${x.sets.every((q) => q.done) ? 'done' : ''}" data-do="show:${i}">${BY_ID[x.ex].name}</button>`).join('')}</div>` : ''}
+      ${L.list.length > 1 ? `<div class="combo">${L.list.map((x, i) => `<button class="${i === L.i ? 'on' : ''} ${x.sets.every((q) => q.done) ? 'done' : ''}" data-do="show:${i}">${BY_ID[x.ex].name}</button>`).join('')}</div>` : ''}
       <div class="space"></div>
       <div class="row setbar"><p class="plate last">${last ? `Last time, ${shortDate(last.t)}` : 'First time'}</p><span class="grow"></span><button data-do="sets:-1" aria-label="One set less" ${k.sets.length > 1 ? '' : 'disabled'}>−</button><b>${k.sets.length} ${k.sets.length === 1 ? 'set' : 'sets'}</b><button data-do="sets:1" aria-label="One set more" ${k.sets.length < 12 ? '' : 'disabled'}>+</button></div>
       <div class="sets">${k.sets.map((q, i) => `<div class="${i === L.s && !q.done ? 'now' : ''} ${q.done ? 'done' : ''}">
-        <span class="was">${last?.sets[i] ? S.setText(k.ex, last.sets[i]) : '–'}</span>
-        ${w ? `<button class="num" data-do="cell:${i}:lb" aria-label="Set ${i + 1} weight">${q.lb ?? '?'}<small>lb</small></button>` : ''}<button class="num" data-do="cell:${i}:reps" aria-label="Set ${i + 1} ${unit}">${q.reps}<small>${unit}</small></button>
+        <span class="was">${last?.sets[i] ? S.setText(k.ex, last.sets[i]).replace('failure', 'fail') : '–'}</span>
+        ${w ? `<button class="num" data-do="cell:${i}:lb" aria-label="Set ${i + 1} weight">${q.lb ?? '?'}<small>lb</small></button>` : ''}<button class="num" data-do="cell:${i}:reps" aria-label="Set ${i + 1} ${unit}">${q.fail && !q.reps ? '<span class="until">Failure</span>' : `${q.reps}<small>${q.fail ? 'to fail' : unit}</small>`}</button>
         <button class="tick" data-do="tick:${i}" aria-pressed="${q.done}" aria-label="Set ${i + 1} done">${q.done ? icon.tick : i + 1}</button></div>`).join('')}</div>
       <div class="finish"><button class="btn ink pm" data-do="nudge:-1" aria-label="Lower">−</button><button class="btn" data-do="finish">Finish</button><button class="btn teal pm" data-do="nudge:1" aria-label="Improve">+</button></div></div>`
   },
@@ -129,13 +129,13 @@ const shades = (t) => `linear-gradient(90deg,${[0.08, 0.3, 0.5, 0.7, 0.94].map((
 const tone = (f) => { const [h, sat, l] = toHsl(form.char[f]), t = form.tones[f]; return t && t.hex === form.char[f] ? t : (form.tones[f] = { h, s: sat, l, hex: form.char[f] }) }
 /** A few everyday colors, then one slider for any color and one for how light it is. */
 const paint2 = (name, f, quick) => { const t = tone(f); return `<label>${name}</label><div class="mix" data-mix="${f}"><div class="swatches">${quick.map((c) => `<button class="${form.char[f] === c ? 'on' : ''}" style="--c:${c}" data-do="tint:${f}:${c}" aria-label="${name} ${c}"></button>`).join('')}</div><input type="range" class="hue" style="--track:${HUES};--c:${form.char[f]}" min="0" max="0.999" step="0.001" value="${t.h}" data-in="hue:${f}" aria-label="${name}, color"><input type="range" class="hue shade" style="--track:${shades(t)};--c:${form.char[f]}" min="0.06" max="0.95" step="0.005" value="${t.l}" data-in="shade:${f}" aria-label="${name}, light or dark"></div>` }
-const PLAIN = ['#1f2029', '#8b919c', '#f2f0e6'], NATURAL = ['#1d1719', '#3d2a22', '#6b4630', '#9c6f45', '#dcb565', '#c9ccd4']
+const PLAIN = ['#1f2029', '#8b919c', '#ffffff'], NATURAL = ['#1d1719', '#3d2a22', '#6b4630', '#9c6f45', '#dcb565', '#c9ccd4']
 const makerPart = () => ({
   head: () => `<label>Skin<input type="range" class="hue" style="--track:linear-gradient(90deg,${[0, 0.2, 0.4, 0.6, 0.8, 1].map(skinAt).join(',')});--c:${form.char.skin}" min="0" max="1" step="0.01" value="${skinPos(form.char.skin)}" data-in="skin"></label>` + styles('Face shape', 'shape', SHAPES) + styles('Glasses', 'glasses', GLASSES) + (form.char.glasses ? paint2('Frame color', 'glassesColor', PLAIN) : ''),
   face: () => styles('Eyes', 'eyes', EYES) + (form.char.eyes ? paint2('Eye color', 'eyeColor', ['#2a1d18', '#5a4636', '#8a6a3c']) : '') + styles('Mouth', 'mouth', MOUTHS) + styles('Blush', 'blush', ['Off', 'On']),
   hair: () => styles('Hairstyle', 'style', HAIR) + paint2('Hair color', 'hair', NATURAL),
-  top: () => styles('Top', 'topStyle', TOPS) + paint2('Top color', 'top', PLAIN) + paint2('Trim', 'accent', PLAIN),
-  bottom: () => styles('Bottoms', 'bottomStyle', BOTTOMS) + paint2('Bottoms color', 'bottom', PLAIN) + paint2('Shoes', 'shoe', PLAIN),
+  top: () => styles('Top', 'topStyle', TOPS) + paint2('Top color', 'top', PLAIN) + paint2('Wristbands and shoes', 'accent', PLAIN),
+  bottom: () => styles('Bottoms', 'bottomStyle', BOTTOMS) + paint2('Bottoms color', 'bottom', PLAIN) + paint2('Shoes and wristbands', 'accent', PLAIN),
   body: () => `<div class="sizes">${Object.entries(SIZES).map(([k, [t, max]]) => slider(t, k, max)).join('')}</div>`,
 })[part]()
 /** Follows a color slider without redrawing it under the finger. */
@@ -202,10 +202,10 @@ function setupCard(k, i) {
   const p = me(), ex = BY_ID[k.ex], w = S.isWeighted(k.ex), last = S.lastTime(p, k.ex), types = typesOf(k.ex)
   const quick = w ? [[12, '12'], [8, '8'], ...(p.w[k.ex]?.useMax ? [[1, 'MAX']] : [])] : ex.timed ? [[30, '30s'], [45, '45s'], [60, '60s']] : [[10, '10'], [15, '15'], [20, '20']]
   const line = (name, f, val, unit) => `<div class="step"><span>${name}</span><button class="btn sky" data-do="set:${i}:${f}:-1" aria-label="Less ${name}">−</button><button class="num" data-do="type:${i}:${f}" aria-label="Type ${name}">${val}${unit ? ` <small>${unit}</small>` : ''}</button><button class="btn sky" data-do="set:${i}:${f}:1" aria-label="More ${name}">+</button></div>`
-  return `<div class="card ${setup.length === 1 ? 'solo' : ''}" style="--n:${i};--g:${g(k.ex)}"><div class="row"><div class="thumb">${flip(k.ex)}</div><div class="grow"><h3>${ex.name}</h3><div class="chips" style="margin-top:8px">${quick.map(([r, t]) => `<button class="${k.reps === r ? 'on' : ''}" data-do="reps:${i}:${r}">${t}</button>`).join('')}</div></div></div>
+  return `<div class="card ${setup.length === 1 ? 'solo' : ''}" style="--n:${i};--g:${g(k.ex)}"><div class="row"><div class="thumb">${flip(k.ex)}</div><div class="grow"><h3>${ex.name}</h3><div class="chips" style="margin-top:8px">${quick.map(([r, t]) => `<button class="${!k.fail && k.reps === r ? 'on' : ''}" data-do="reps:${i}:${r}">${t}</button>`).join('')}<button class="${k.fail ? 'on' : ''}" data-do="fail:${i}">Failure</button></div></div></div>
     ${types.length ? `<div class="chips slide" style="margin-top:10px">${types.map((t) => `<button class="${t.id === k.ex ? 'on' : ''}" data-do="kind:${i}:${t.id}">${t.type}</button>`).join('')}</div>` : ''}
     ${last ? `<p style="margin-top:8px">Last time: ${S.amount({ ex: k.ex, sets: last.sets })}</p>` : ''}
-    ${line(ex.timed ? 'Time' : 'Reps', 'reps', k.reps, ex.timed ? 'sec' : '')}${line('Sets', 'n', k.n)}${w ? line(ex.ladder ? 'Start at' : 'Weight', 'lb', k.lb ?? '?', 'lb') : ''}</div>`
+    ${k.fail ? `<div class="step"><span>${ex.timed ? 'Time' : 'Reps'}</span><span class="num until">Until failure</span></div>` : line(ex.timed ? 'Time' : 'Reps', 'reps', k.reps, ex.timed ? 'sec' : '')}${line('Sets', 'n', k.n)}${w ? line(ex.ladder ? 'Start at' : 'Weight', 'lb', k.lb ?? '?', 'lb') : ''}</div>`
 }
 function dayCards(days) {
   const when = new Date(day + 'T12:00').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })
@@ -242,7 +242,7 @@ function show(next) {
 /** Keeps the current exercise's name in sight, and the lifter in the space between the names and the sets. */
 function layLive() {
   if (view !== 'live') return
-  const on = $('.combo .on', ui), top = $('.combo', ui) ?? $('h1', ui), h = ui.clientHeight || innerHeight
+  const on = $('.combo .on', ui), top = $('.combo', ui) ?? $('#bud', ui), h = ui.clientHeight || innerHeight
   stage.between((top.offsetTop + top.offsetHeight) / h, $('.setbar', ui).offsetTop / h)
   if (on) on.parentElement.scrollLeft = on.offsetLeft - (on.parentElement.clientWidth - on.offsetWidth) / 2
 }
@@ -295,9 +295,9 @@ function focusSheet(id, slot, at) {
 }
 const longDate = (t) => new Date(t).toLocaleDateString('en-US', { month: 'long', day: 'numeric', ...(new Date(t).getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' }) })
 /** Number pad. done(value) gets null when left empty; back() runs either way. */
-function askNumber(title, unit, value, done, back) { pad = { title, unit, text: value == null ? '' : String(value), fresh: true, done, back }; drawPad(true) }
+function askNumber(title, unit, value, done, back, other) { pad = { title, unit, other, text: value == null ? '' : String(value), fresh: true, done, back }; drawPad(true) }
 function drawPad(first) {
-  over.innerHTML = `<div class="sheet"><h2>${pad.title}</h2><div class="readout num">${pad.text || '–'} <small>${pad.unit}</small></div><div class="keys">${['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', 'del'].map((k) => `<button class="btn paper" data-do="key:${k}" ${k === 'del' ? 'aria-label="Delete"' : ''}>${k === 'del' ? icon.back : k}</button>`).join('')}</div><div class="row" style="margin-top:10px"><button class="btn ink grow" data-do="close">Cancel</button><button class="btn grow" data-do="pad-ok">Set</button></div></div>`
+  over.innerHTML = `<div class="sheet"><h2>${pad.title}</h2><div class="readout num">${pad.text || '–'} <small>${pad.unit}</small></div><div class="keys">${['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', 'del'].map((k) => `<button class="btn paper" data-do="key:${k}" ${k === 'del' ? 'aria-label="Delete"' : ''}>${k === 'del' ? icon.back : k}</button>`).join('')}</div>${pad.other ? `<button class="btn small sun wide" style="margin-top:10px" data-do="pad-other">${pad.other[0]}</button>` : ''}<div class="row" style="margin-top:10px"><button class="btn ink grow" data-do="close">Cancel</button><button class="btn grow" data-do="pad-ok">Set</button></div></div>`
   if (!first) still('.sheet')
 }
 const still = (sel) => over.querySelectorAll(sel).forEach((e) => (e.style.animation = 'none'))
@@ -368,7 +368,7 @@ function connect() {
 }
 function drawBuddy() { const box = $('#bud', ui); if (box) { box.innerHTML = buddyStrip(); layLive() } if ($('.buddies', over)) buddySheet(true) }
 const tell = (m) => { const p = me(); return p?.buddy && link ? link.send({ ...m, id: p.id, name: p.name }) : false }
-const tellNow = (list, section, lifting) => tell({ k: 'now', section, lifting, list: list.map((k) => ({ ex: k.ex, n: k.n ?? k.sets.length, reps: k.reps ?? k.sets[0].reps })) })
+const tellNow = (list, section, lifting) => tell({ k: 'now', section, lifting, list: list.map((k) => ({ ex: k.ex, n: k.n ?? k.sets.length, reps: k.reps ?? k.sets[0].reps, fail: !!k.fail })) })
 function buddySheet(quiet) {
   const b = me().buddy, people = b ? Object.values(b.people) : []
   const typed = $('#code')?.value ?? ''
@@ -393,7 +393,7 @@ const actions = {
     p.draft ??= S.newDraft()
     const d = p.draft, root = (k) => BY_ID[k.ex].of ?? k.ex
     d.section = now.section; d.picks = [...new Set(now.list.map(root))]
-    setup = now.list.map((k) => ({ ...S.makePick(p, k.ex, k.n, true), n: k.n, reps: k.reps, lb: S.suggest(p, k.ex, k.reps) }))
+    setup = now.list.map((k) => ({ ...S.makePick(p, k.ex, k.n, true), n: k.n, reps: k.reps, fail: !!k.fail, lb: S.suggest(p, k.ex, k.reps) }))
     filter = 'all'; query = ''; save(); go('setup')
   },
   strava() { over.innerHTML = `<div class="sheet"><h2>Connect Strava</h2><p>Strava shares your runs with your phone's Health Connect, and this app reads them from there. It's free and needs no password.</p><ol><li>In the Strava app, open Settings and connect <b>Health Connect</b>.</li><li>Come back, tap the button below and allow exercise and distance.</li></ol><button class="btn wide" style="margin-top:16px" data-do="runs">Allow access</button><button class="link" data-do="close">Not now</button></div>` },
@@ -410,6 +410,7 @@ const actions = {
     if (k === 'del') pad.text = pad.text.slice(0, -1); else if (pad.text.length < 5 && !(k === '.' && pad.text.includes('.'))) pad.text += k
     buzz(8); drawPad(); thump($('.readout'), 0.4)
   },
+  'pad-other'() { const { other, back } = pad; pad = null; over.innerHTML = ''; other[1](); save(); back?.() },
   'pad-ok'() { const v = parseFloat(pad.text), { done, back } = pad; pad = null; over.innerHTML = ''; done(Number.isFinite(v) ? v : null); save(); back?.() },
   section(id) { const d = me().draft; if (d.section === id) return; d.section = id; d.picks = []; filter = 'all'; query = ''; save(); paint() },
   filter(k) { filter = k; query = ''; swapChips(k); relist() },
@@ -432,7 +433,8 @@ const actions = {
     if (!d.picks.includes(id)) { unstick(id); buzz(12) } else { stick(id, $('.face:not(.rear)', el)); buzz(18); thump(c); burst($('.pic', el), [g(id), '#ffc62b', '#ffffff'], 10) }
   },
   confirm() { const p = me(), sec = secName(p.draft.section); setup = p.draft.picks.map((id) => S.makePick(p, id, sec.sets)); tellNow(setup, sec.id, false); go('setup') },
-  reps(i, r) { const k = setup[i]; k.reps = +r; k.lb = S.suggest(me(), k.ex, k.reps) ?? k.lb; recard(+i) },
+  fail(i) { const k = setup[i]; k.fail = !k.fail; recard(+i, 'reps') },
+  reps(i, r) { const k = setup[i]; k.fail = false; k.reps = +r; k.lb = S.suggest(me(), k.ex, k.reps) ?? k.lb; recard(+i) },
   kind(i, id) { setup[i] = { ...S.makePick(me(), id, setup[i].n, true), n: setup[i].n }; recard(+i) },
   set(i, f, dir) {
     const k = setup[i]
@@ -444,7 +446,8 @@ const actions = {
   show(i) { const L = me().draft.live; L.i = +i; toOpenSet(L); save(); playLive(); stage.pop(); refresh() },
   cell(i, f) {
     const L = me().draft.live, k = L.list[L.i], timed = BY_ID[k.ex].timed
-    askNumber(`Set ${+i + 1}`, f === 'lb' ? 'lb' : timed ? 'sec' : 'reps', k.sets[i][f], (v) => S.editSet(k, +i, f, v), () => { refresh(); stage.label(S.amount(k)) })
+    askNumber(`Set ${+i + 1}`, f === 'lb' ? 'lb' : timed ? 'sec' : 'reps', f === 'reps' ? k.sets[i][f] || null : k.sets[i][f], (v) => S.editSet(k, +i, f, v), () => { refresh(); stage.label(S.amount(k)) },
+      f === 'reps' && [k.sets[i].fail ? 'Not to failure' : 'Until failure', () => S.setFail(me(), k, +i)])
   },
   tick(i) {
     const L = me().draft.live, was = L.i, q = L.list[L.i].sets[i]
@@ -463,7 +466,7 @@ const actions = {
   },
   nudge(dir) {
     const L = me().draft.live, k = L.list[L.i], q = k.sets[L.s], f = S.isWeighted(k.ex) ? 'lb' : 'reps', step = f === 'lb' ? S.STEP : BY_ID[k.ex].timed ? 5 : 1
-    if (q[f] == null) return actions.cell(L.s, f)
+    if (q[f] == null || (f === 'reps' && !q.reps)) return actions.cell(L.s, f)
     const was = q[f]
     S.editSet(k, L.s, f, was + dir * step); save()
     if (q[f] === was) return

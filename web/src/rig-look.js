@@ -10,13 +10,14 @@ export const SIZES = { chest: ['Chest', 2.5], shoulders: ['Shoulders', 2.5], arm
 export const SKIN = ['#fbe0cb', '#f0c49c', '#dda877', '#c98a5e', '#a56a43', '#7d5138', '#54362a', '#38231c']
 export const GRAY = {
   skin: '#b9bec7', shape: 0, eyes: 0, eyeColor: '#5a4636', mouth: 0, blush: 0, glasses: 0, glassesColor: '#1b1e2e', hair: '#8b919d', style: 0,
-  top: '#a3a9b4', topStyle: 0, bottom: '#7f8592', bottomStyle: 0, shoe: '#6d7380', accent: '#969ca8',
+  top: '#ffffff', topStyle: 0, bottom: '#7f8592', bottomStyle: 0, accent: '#969ca8',
   chest: 0, shoulders: 0, arms: 0, waist: 0, thighs: 0, calves: 0,
 }
 /** Characters saved before faces could be edited keep the face they had. */
 export function updateLook(c) {
   if (c.shape == null) Object.assign(c, { style: [0, 1, 2, 3, 4, 6, 6, 5, 7][c.style ?? 0], shape: c.chin > 0.4 ? 2 : 0, eyes: 1, mouth: 1, blush: 1 })
-  delete c.chin
+  delete c.chin; delete c.shoe // shoes share the accent color
+  if (c.top === '#a3a9b4') c.top = GRAY.top // the old gray starting shirt
   return { ...GRAY, ...c }
 }
 

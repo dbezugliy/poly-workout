@@ -1,3 +1,4 @@
+import { updateLook } from '../src/rig-look.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as S from '../src/store.js'
@@ -160,4 +161,16 @@ test('sets can be added and taken away during a workout', () => {
   assert.ok(S.resize(L, 1)); assert.deepEqual(k.sets[2], { lb: 100, reps: 9, done: false }); assert.equal(L.s, 2)
   assert.ok(S.resize(L, -1)); assert.equal(L.s, 1); assert.ok(S.resize(L, -1)); assert.equal(L.s, 0); assert.ok(!S.resize(L, -1)); assert.equal(k.sets.length, 1)
   for (let i = 0; i < 11; i++) assert.ok(S.resize(L, 1)); assert.ok(!S.resize(L, 1))
+})
+test('sets until failure can be planned, counted and repeated', () => {
+  const p = S.newProfile('A'); p.draft = S.newDraft(); S.startLive(p, [{ ex: 'bench', n: 3, reps: 12, fail: true, lb: 100 }])
+  const L = p.draft.live, k = L.list[0]; assert.equal(S.amount(k), '3 × until failure · 100 lb')
+  S.editSet(k, 0, 'reps', 17); S.setFail(p, k, 2); assert.deepEqual(k.sets.map((s) => [s.reps, !!s.fail]), [[17, true], [0, true], [12, false]])
+  S.setFail(p, k, 2); S.resize(L, 1); assert.deepEqual([k.sets[3].fail, k.sets[3].reps], [true, 0]); assert.equal(S.amount(k), '100×17, 100×failure, 100×failure, 100×failure')
+  S.finishLive(p, true); S.completeWorkout(p); assert.equal(S.current(p, 'bench', '12'), 100)
+  const again = S.makePick(p, 'bench', 4); assert.deepEqual([again.fail, again.lb, again.reps], [true, 100, 17])
+})
+test('an untouched gray shirt turns white and a chosen color stays', () => {
+  assert.equal(updateLook({ shape: 0, top: '#a3a9b4', shoe: '#111111' }).top, '#ffffff')
+  const c = updateLook({ shape: 0, top: '#123456', shoe: '#111111' }); assert.equal(c.top, '#123456'); assert.ok(!('shoe' in c))
 })

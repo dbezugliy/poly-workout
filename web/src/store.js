@@ -93,15 +93,17 @@ export function makePick(p, id, n, exact = false) {
   if (!exact) id = p.types[id] ?? id
   const ex = BY_ID[id], last = lastTime(p, id)
   const reps = last?.sets[0]?.reps || ex.reps || 12
-  return { ex: id, n: ex.ladder ?? n, reps, lb: suggest(p, id, reps) }
+  const fail = !!last?.sets[0]?.fail
+  return { ex: id, n: ex.ladder ?? n, reps, fail, lb: (fail && last.sets[0].lb) || suggest(p, id, reps) }
 }
 /** Weight to start from: your number for that rep range, or empty if you have none yet. */
 export function suggest(p, id, reps) {
   if (!isWeighted(id)) return 0
   return current(p, id, slotFor(reps) ?? '8') ?? lastTime(p, id)?.sets[0]?.lb ?? null
 }
-/** Weights for each set. A ladder climbs by 5 lb to the middle and comes back down. */
-export const plan = (k) => Array.from({ length: k.n }, (_, i) => ({ lb: k.lb && BY_ID[k.ex].ladder ? k.lb + Math.min(i, k.n - 1 - i) * STEP : k.lb, reps: k.reps, done: false }))
+/** Weights for each set. A set to failure has fail set, and 0 reps until someone types in how many it was.
+ * A ladder climbs by 5 lb to the middle and comes back down. */
+export const plan = (k) => Array.from({ length: k.n }, (_, i) => ({ lb: k.lb && BY_ID[k.ex].ladder ? k.lb + Math.min(i, k.n - 1 - i) * STEP : k.lb, reps: k.fail ? 0 : k.reps, done: false, ...(k.fail ? { fail: true } : {}) }))
 
 // ---- lifting
 export function startLive(p, picks, now = Date.now()) {
@@ -117,12 +119,17 @@ export function editSet(k, i, field, v) {
   k.sets[i][field] = v
   if (field === 'lb' && !BY_ID[k.ex].ladder) for (let j = i + 1; j < k.sets.length && !k.sets[j].done && k.sets[j].lb === old; j++) k.sets[j].lb = v
 }
+/** Turns "until failure" on or off for one set. */
+export function setFail(p, k, i) {
+  const s = k.sets[i]
+  if (s.fail) { delete s.fail; s.reps ||= k.sets.find((x) => !x.fail && x.reps)?.reps ?? makePick(p, k.ex, 1, true).reps } else { s.fail = true; s.reps = 0 }
+}
 /** One set more, like the last one, or the last one less. False when there is no room to. */
 export function resize(live, dir) {
   const k = live.list[live.i], n = k.sets.length
   if (n + dir < 1 || n + dir > 12) return false
   if (dir > 0) {
-    k.sets.push({ ...k.sets[n - 1], done: false })
+    const like = k.sets[n - 1]; k.sets.push({ ...like, done: false, reps: like.fail ? 0 : like.reps })
     if (k.sets[live.s].done) live.s = k.sets.findIndex((s) => !s.done)
   } else {
     k.sets.pop()
@@ -156,7 +163,7 @@ export const ticked = (live) => live.list.reduce((a, k) => a + k.sets.filter((s)
 export function finishLive(p, everything) {
   const d = p.draft
   for (const k of d.live.list) {
-    const sets = k.sets.filter((s) => everything || s.done).map(({ lb, reps }) => ({ lb: lb ?? 0, reps }))
+    const sets = k.sets.filter((s) => everything || s.done).map(({ lb, reps, fail }) => ({ lb: lb ?? 0, reps, ...(fail ? { fail } : {}) }))
     if (!sets.length) continue
     const item = { ex: k.ex, section: d.live.section, sets }
     for (const s of sets) {
@@ -194,12 +201,12 @@ export function monthCells(year, month) {
   const lead = new Date(year, month, 1).getDay(), n = new Date(year, month + 1, 0).getDate()
   return [...Array(lead).fill(null), ...Array.from({ length: n }, (_, i) => dayKey(new Date(year, month, i + 1, 12)))]
 }
-export const setText = (id, s) => { const r = `${s.reps}${BY_ID[id].timed ? 's' : ''}`; return s.lb ? `${s.lb}×${r}` : r }
+export const setText = (id, s) => { const r = s.fail && !s.reps ? 'failure' : `${s.reps}${BY_ID[id].timed ? 's' : ''}`; return s.lb ? `${s.lb}×${r}` : r }
 /** "4 × 12 · 145 lb" when all sets match, otherwise each set. */
 export function amount(k) {
   const t = k.sets.map((s) => setText(k.ex, s)), a = k.sets[0]
   if (new Set(t).size > 1) return t.join(', ')
-  return `${k.sets.length} × ${a.reps}${BY_ID[k.ex].timed ? ' sec' : ''}${a.lb ? ` · ${a.lb} lb` : ''}`
+  return `${k.sets.length} × ${a.fail && !a.reps ? 'until failure' : a.reps + (BY_ID[k.ex].timed ? ' sec' : '')}${a.lb ? ` · ${a.lb} lb` : ''}`
 }
 
 /** Takes in activities read from the phone since a time. Ones deleted at the source since then go away; older ones stay. */
@@ -211,10 +218,10 @@ export function mergeRuns(p, list, since) {
 const KEY = 'poly-workout'
 const empty = () => ({ v: 2, active: null, profiles: [] })
 const OLD_LOOKS = [
-  { skin: '#f0c49c', hair: '#3f5bd6', top: '#f2f0e6', bottom: '#23263a', shoe: '#f4431f', accent: '#f4431f', style: 1 },
-  { skin: '#c98a5e', hair: '#23181c', top: '#ffb81f', bottom: '#3b4a34', shoe: '#f7f5ee', accent: '#ffb81f', style: 2 },
-  { skin: '#f6d3b8', hair: '#e8622c', top: '#2fc4b2', bottom: '#2a3150', shoe: '#2a3150', accent: '#2fc4b2', style: 4 },
-  { skin: '#7d5138', hair: '#e9e4d8', top: '#2b2d3a', bottom: '#f4431f', shoe: '#e9e4d8', accent: '#18a0ff', style: 5 },
+  { skin: '#f0c49c', hair: '#3f5bd6', top: '#f2f0e6', bottom: '#23263a', accent: '#f4431f', style: 1 },
+  { skin: '#c98a5e', hair: '#23181c', top: '#ffb81f', bottom: '#3b4a34', accent: '#ffb81f', style: 2 },
+  { skin: '#f6d3b8', hair: '#e8622c', top: '#2fc4b2', bottom: '#2a3150', accent: '#2fc4b2', style: 4 },
+  { skin: '#7d5138', hair: '#e9e4d8', top: '#2b2d3a', bottom: '#f4431f', accent: '#18a0ff', style: 5 },
 ]
 /** Version 1 kept one weight per rep range and one number for all sets. */
 function upgrade(p) {

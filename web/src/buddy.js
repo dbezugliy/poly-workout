@@ -27,7 +27,7 @@ export function readMessage(m) {
   if (!out.k) return null
   if (out.k === 'now') {
     const sec = SECTIONS.find((s) => s.id === m.section), int = (v, a, b) => Math.max(a, Math.min(b, Math.round(v) || a))
-    const list = (Array.isArray(m.list) ? m.list : []).filter((x) => x && Object.hasOwn(BY_ID, x.ex)).slice(0, sec ? 12 : 0).map((x) => ({ ex: x.ex, n: int(x.n, 1, 12), reps: int(x.reps, 1, 3600) }))
+    const list = (Array.isArray(m.list) ? m.list : []).filter((x) => x && Object.hasOwn(BY_ID, x.ex)).slice(0, sec ? 12 : 0).map((x) => ({ ex: x.ex, n: int(x.n, 1, 12), reps: int(x.reps, 1, 3600), ...(x.fail ? { fail: true } : {}) }))
     if (!list.length) return null
     Object.assign(out, { section: sec.id, list, lifting: !!m.lifting })
   }
