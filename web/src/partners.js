@@ -2,7 +2,7 @@
 import * as THREE from 'three'
 import { Rig, liveliness } from './rig.js'
 import { Gear } from './gear.js'
-import { BY_ID, clipAt } from './exercises.js'
+import { BY_ID, clipAt, settle } from './exercises.js'
 import { FINISHES } from './finish.js'
 import { STATIONS } from './room.js'
 
@@ -13,7 +13,7 @@ const PI = Math.PI, COLUMN = 0.72   // how far each cable column is from the mid
 function needs(ex) {
   if (!['smith', 'cable'].includes(ex.station)) return ex.station
   const c = ex.gear.cable
-  return ex.gear.bar === 'smith' ? 'rack' : c ? (c.mid || c.one || c.split || c.alt === 'mid' ? 'cable' : 'cables') : 'bench'
+  return ex.gear.bar === 'smith' ? 'rack' : c ? (c.mid || c.one || c.split || c.alt ? 'cable' : 'cables') : 'bench'
 }
 /** The places an exercise can be done, best first. Each is a list of what it takes up. Bench moves without the bar stay on the open floor, so the rack is free. */
 const places = (ex, guest) => ({
@@ -27,9 +27,13 @@ function spot(ex, [at], busy) {
   if (AT[at] || !c) return { ...s, at, ex }
   const x = s.x + (s.facing ? c.z + 0.02 : 0)
   if (at === 'middle') return { ...s, x, at, ex }
-  // A single cable runs from one side column, so stand in front of that one, and further out when the rack is in use.
-  const k = at === 'right' ? 1 : -1, way = s.turn > 0 ? -1 : 1, out = busy.has('middle') ? 0.38 : 0
-  return { ...s, x, z: s.z + k * (COLUMN + out) - way * c.x, at, ex: out ? { ...ex, gear: { ...ex.gear, cable: { ...c, x: c.x - way * k * out } } } : ex }
+  // A single cable runs from one side column, so stand there and leave the other one free.
+  // When the rack is in use, stand further out: away from the machine, or to the side when facing it.
+  const k = at === 'right' ? 1 : -1, col = s.z + k * COLUMN, out = busy.has('middle') ? 0.5 : 0, moved = (more) => (out ? { ...ex, gear: { ...ex.gear, cable: { ...c, ...more } } } : ex)
+  // Side on, with the column beside you and the working arm out in the open.
+  if (c.alt === 'side') return { x: s.x + 0.02 + c.x + out, z: col - c.z, turn: 0, arc: s.arc, at, ex: moved({ x: c.x + out }) }
+  if (s.facing) return { ...s, x, z: col + k * out * 0.76 - c.x, at, ex: moved({ x: c.x - k * out * 0.76 }) }
+  return { ...s, x: x + out, z: col + c.x, at, ex: moved({ z: c.z - out }) }
 }
 /** Places you and up to n guests. Guests take the other exercises where there is room; null means stand by and support. */
 export function arrange(id, others, n) {
@@ -90,7 +94,7 @@ export class Guest {
     this.leave()
     const g = this.rig.group
     g.position.set(at.x, 0, at.z); g.rotation.y = at.turn; scene.add(g)
-    this.act = act; this.secs = act.ex?.secs ?? act.secs; this.t = (act.late ?? Math.random()) * this.secs; this.frame = null
+    this.at = at; this.act = act; this.secs = act.ex?.secs ?? act.secs; this.t = (act.late ?? Math.random()) * this.secs; this.frame = null
     if (act.ex) { this.gear = new Gear(act.ex, { inRoom: true }); g.add(this.gear.group) }
     if (act.bottle) { this.bottle = bottle(); g.add(this.bottle) }
     this.rig.gloom(false); this.rig.dizzy(false); this.rig.express(act.face ?? null)
@@ -99,9 +103,8 @@ export class Guest {
     g.traverse((o) => { if (!o.isMesh && !o.isSprite) return; if (!o.userData.own) { o.material = o.material.clone(); o.userData.own = true; o.userData.solid = o.material.opacity; if (o.castShadow && !o.material.transparent) o.material.side = THREE.FrontSide; o.material.transparent = true } this.mats.push(o) })
     this.fade(1)
     const box = new THREE.Box3()
-    for (let i = 0; i < 8; i++) { this.pose(i / 8, [new THREE.Vector3(0.3, 1, 0), new THREE.Vector3(-0.3, 1, 0)]); this.rig.points().forEach((p) => box.expandByPoint(p)) }
-    g.updateMatrixWorld(true)
-    const size = box.getSize(new THREE.Vector3()); this.middle = g.localToWorld(box.getCenter(new THREE.Vector3())); this.wide = Math.max(0.3, Math.hypot(size.x, size.z) / 2)
+    for (let i = 0; i < 8; i++) { this.pose(i / 8, [new THREE.Vector3(0.3, 1, 0), new THREE.Vector3(-0.3, 1, 0)]); g.updateMatrixWorld(true); this.rig.points().forEach((p) => box.expandByPoint(g.localToWorld(p))) }
+    const size = box.getSize(new THREE.Vector3()); this.middle = box.getCenter(new THREE.Vector3()); this.wide = Math.max(0.3, Math.hypot(size.x, size.z) / 2)
   }
   leave() {
     if (this.gear) { this.rig.group.remove(this.gear.group); this.gear.dispose(); this.gear = null }
@@ -121,6 +124,7 @@ export class Guest {
       p = liveliness(src.base, src.keys, k)
     }
     this.rig.apply(p, t); this.gear?.update(this.rig.hands, t, this.rig.joints)
+    if (act.ex) settle(this.rig.group, this.at, act.ex, t)
     if (this.bottle) { const h = this.rig.hands[1], up = Math.max(0, Math.min(1, (h.y - 1.05) / 0.42)); this.bottle.position.set(h.x, h.y + 0.02, h.z); this.bottle.rotation.x = -up * 1.95 }
   }
   update(dt, fps, hands, cam, focus) {

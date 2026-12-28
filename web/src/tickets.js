@@ -3,7 +3,7 @@ import * as THREE from 'three'
 import { Rig, liveliness, GRAY } from './rig.js'
 import { muscleFigure } from './anatomy.js'
 import { Gear } from './gear.js'
-import { BY_ID, clipAt } from './exercises.js'
+import { BY_ID, clipAt, settle } from './exercises.js'
 import { FINISHES } from './finish.js'
 
 const CELL = 112, COLS = 6, ROWS = 4, FRAMES = COLS * ROWS
@@ -15,6 +15,7 @@ const sizeOf = (id) => (id.startsWith('b:') ? BIG : CELL), plain = (id) => id.re
 export const sheets = new Map()
 const live = new Set()
 
+const HERE = { x: 0, z: 0, turn: 0 }
 function setup() {
   gl = new THREE.WebGLRenderer({ antialias: false, alpha: true, preserveDrawingBuffer: true, powerPreference: 'low-power' })
   gl.setPixelRatio(1); gl.setScissorTest(true)
@@ -60,12 +61,12 @@ function bake(id) {
   if (plain(id).startsWith('f:')) return bakeFinish(id)
   const ex = BY_ID[plain(id)], gear = new Gear(ex)
   scene.add(gear.group)
-  const pose = (t) => { const [src, k] = clipAt(ex, t); rig.apply(liveliness(src.base, src.keys, k)); gear.update(rig.hands, t, rig.joints) }
+  const pose = (t) => { const [src, k] = clipAt(ex, t); rig.apply(liveliness(src.base, src.keys, k)); gear.update(rig.hands, t, rig.joints); for (const g of [rig.group, gear.group]) { settle(g, HERE, ex, t); g.updateMatrixWorld() } }
   const pts = []
-  for (let i = 0; i < 10; i++) { pose(i / 10); pts.push(...rig.points()); if (gear.bar) for (const s of [-1, 1]) pts.push(gear.bar.position.clone().add(new THREE.Vector3(s * (ex.gear.bar === 'smith' ? 0.6 : 0.3), 0, 0))) }
+  for (let i = 0; i < 10; i++) { pose(i / 10); pts.push(...rig.points().map((p) => rig.group.localToWorld(p))); if (gear.bar) for (const s of [-1, 1]) pts.push(gear.bar.position.clone().add(new THREE.Vector3(s * (ex.gear.bar === 'smith' ? 0.6 : 0.3), 0, 0))) }
   aim(pts, ex.az, ex.el, !ex.gear.hang)
   shoot(id, pose)
-  scene.remove(gear.group); gear.dispose()
+  scene.remove(gear.group); gear.dispose(); rig.group.position.set(0, 0, 0); rig.group.rotation.y = 0
 }
 /** Points the camera so everything in pts fits, with a shadow underneath. */
 function aim(pts, azimuth, height, shadow) {

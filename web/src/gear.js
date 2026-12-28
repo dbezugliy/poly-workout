@@ -1,5 +1,6 @@
 // Equipment the lifter touches. Shared by the little ticket loops and the full room.
 import * as THREE from 'three'
+import { stance } from './exercises.js'
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z)
 const X = V(1), UP = V(0, 1), cache = {}
@@ -80,16 +81,18 @@ export class Gear {
     if (g.wheel) this.wheel = add(group(at(cyl(0.11, 0.06, '#2b2e3a', 10), 0, 0, 0, 0, 0, Math.PI / 2), at(cyl(0.07, 0.07, RED, 8), 0, 0, 0, 0, 0, Math.PI / 2), at(cyl(0.017, 0.32, STEEL, 6), 0, 0, 0, 0, 0, Math.PI / 2)))
     if (g.cuff) this.cuff = add(cyl(0.078, 0.06, '#14151c', 8))
     if (g.cable) {
-      const c = g.cable, single = c.mid || c.one || c.split || c.alt === 'mid'
+      const c = g.cable, single = c.mid || c.one || c.split || c.alt
       // hands: which hand each cable ends at; -1 is the middle of the bar.
-      // alt: one cable that changes sides with the lifter. near and cross: it comes from the column on that side, or from the far one.
+      // alt: one cable for one limb at a time. mid: straight ahead or behind. near: in line with the working arm. side: beside you, reaching across.
       this.cables = (c.mid ? [-1] : c.one || c.alt ? [0] : [0, 1]).map((i) => {
-        const line = add(cyl(0.007, 1, '#2b2e3a', 4)), anchor = V(single ? c.x : i ? -c.x : c.x, c.y, c.z)
+        const line = add(cyl(0.007, 1, '#2b2e3a', 4)), anchor = V(c.alt === 'side' ? -c.x : single || !i ? c.x : -c.x, c.y, c.z)
         return { line, anchor, i }
       })
-      for (const x of single ? [c.x] : [c.x, -c.x]) {
-        add(at(cyl(0.05, 0.05, RED, 8), x, c.y, c.z, 0, 0, Math.PI / 2))
-        if (!inRoom) add(at(box(0.09, 2.15, 0.09, FRAME), x, 1.07, c.z + 0.07))
+      // The column stands on its own, so it stays put while the lifter turns.
+      this.post = add(new THREE.Group())
+      for (const x of single ? [c.alt === 'side' ? -c.x : c.x] : [c.x, -c.x]) {
+        this.post.add(at(cyl(0.05, 0.05, RED, 8), x, c.y, c.z, 0, 0, Math.PI / 2))
+        if (!inRoom) this.post.add(c.alt === 'side' ? at(box(0.09, 2.15, 0.09, FRAME), x - 0.07, 1.07, c.z) : at(box(0.09, 2.15, 0.09, FRAME), x, 1.07, c.z + 0.07))
       }
     }
     if (g.rope) {
@@ -126,10 +129,11 @@ export class Gear {
     if (this.rope) { this.rope.position.copy(mid); this.rope.rotation.x = (t - 0.5) * Math.PI * 2 }
     // Up the ladder and back: the dumbbells in hand grow and shrink with each curl.
     if (this.ex.gear.rack) { const k = [0.75, 1, 1.25, 1][Math.min(3, Math.floor(t * 4))]; this.held.forEach((m) => m.scale.setScalar(k)) }
+    if (alt) { const s = stance(this.ex, t); this.post.position.set(-s.x, 0, -s.z).applyAxisAngle(UP, -s.turn); this.post.rotation.y = -s.turn; this.post.updateMatrix() }
     this.cables?.forEach(({ line, anchor, i }) => {
       const end = i < 0 ? mid : hands[alt ? side + (this.cuff ? 2 : 0) : i].clone()
       if (this.ex.gear.bar === 'ez') end.copy(mid).x += i ? -0.4 : 0.4
-      const near = Math.abs(anchor.x) * (side ? -1 : 1), from = alt === 'cross' || alt === 'near' ? V(alt === 'near' ? near : -near, anchor.y, anchor.z) : anchor
+      const from = alt ? anchor.clone().applyMatrix4(this.post.matrix) : anchor
       if (this.ex.gear.handle) {
         // The cable clips to the side of the handle that faces the pulley, clear of the forearm.
         const n = alt ? side : i, off = V().subVectors(from, end); off.addScaledVector(fore[n], -off.dot(fore[n])).normalize()

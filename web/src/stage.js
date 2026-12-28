@@ -2,7 +2,7 @@
 import * as THREE from 'three'
 import { Rig, liveliness, GRAY } from './rig.js'
 import { Gear } from './gear.js'
-import { BY_ID, GROUPS, clipAt } from './exercises.js'
+import { BY_ID, GROUPS, clipAt, settle } from './exercises.js'
 import { FINISHES } from './finish.js'
 import { Marks, MOODS } from './marks.js'
 import { buildRoom, STATIONS } from './room.js'
@@ -202,10 +202,9 @@ export class Stage {
     this.room.bands.visible = !['smith', 'dips'].includes(ex.station) && !STATIONS[ex.station].facing
     // Aim at the middle of the whole movement.
     const box = new THREE.Box3()
-    for (let i = 0; i < 12; i++) { this.pose(i / 12); this.rig.points().forEach((p) => box.expandByPoint(p)) }
-    this.rig.group.updateMatrixWorld()
+    for (let i = 0; i < 12; i++) { this.pose(i / 12); this.rig.group.updateMatrixWorld(); this.rig.points().forEach((p) => box.expandByPoint(this.rig.group.localToWorld(p))) }
     const c = box.getCenter(new THREE.Vector3()), size = box.getSize(new THREE.Vector3())
-    this.focus = this.rig.group.localToWorld(c)
+    this.focus = c
     this.span = [Math.max(0.72, Math.hypot(size.x, size.z) / 2), size.y / 2 + 0.12]
     this.angle = this.arc ? 0 : this.station.turn + (ex.az * Math.PI) / 180
     this.label(sub)
@@ -272,6 +271,7 @@ export class Stage {
       this.kneeler.express(this.frame % 4 < 2 ? 'broken' : 'broken2')
     }
     this.gear?.update(this.rig.hands, t, this.rig.joints)
+    if (this.ex) settle(this.rig.group, this.station, this.station.ex ?? this.ex, t)
   }
   step(force) {
     const rate = (!this.ex && this.clip.fps) || FPS, f = Math.floor(this.t * rate)

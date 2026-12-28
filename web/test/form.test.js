@@ -76,3 +76,34 @@ test('one workout has one celebration, every one can come up, and none comes twi
     assert.deepEqual([...got].sort(), all.sort()); for (const k of all) assert.ok(FINISH_NAMES[k])
   }
 })
+
+const { arrange } = await import('../src/partners.js'), { settle } = await import('../src/exercises.js')
+test('one cable takes one side of the machine, so a friend can use the other', () => {
+  const ones = ['curlone', 'cablelat', 'cablefront', 'cablekick', 'cableext', 'cablerow', 'triceppd', 'cablecurl']
+  for (const a of ones) for (const b of ones) if (a !== b) { const p = arrange(a, [b], 1); assert.deepEqual([p.me.at, p.guests[0]?.at], ['right', 'left'], `${a} and ${b}`) }
+  const three = arrange('cablelat', ['curlone', 'bench'], 2); assert.deepEqual([three.me, ...three.guests].map((s) => s.at), ['right', 'left', 'middle'])
+})
+test('friends sharing the machine never touch, and their cables stay clear', () => {
+  const key = (s) => s.ex.id + s.at + JSON.stringify(s.ex.gear.cable), clouds = new Map(), checked = new Set()
+  const cloud = (s) => {
+    if (!clouds.has(key(s))) {
+      if (s.ex.gear.cable) assert.deepEqual(clips(s.ex, { look: GRAY }), [], key(s))
+      const out = []
+      for (let i = 0; i < 12; i++) {
+        const [src, k] = clipAt(s.ex, i / 12)
+        rig.apply(liveliness(src.base, src.keys, k), i / 12); settle(rig.group, s, s.ex, i / 12); rig.group.updateMatrixWorld(true); rig.body.updateMatrix()
+        for (const p of [rig.head.position, ...rig.joints.flatMap((j) => Object.values(j))]) out.push(rig.group.localToWorld(p.clone().applyMatrix4(rig.body.matrix)))
+      }
+      clouds.set(key(s), out)
+    }
+    return clouds.get(key(s))
+  }
+  const machine = EXERCISES.filter((e) => ['smith', 'cable'].includes(e.station))
+  for (const a of machine) for (const b of machine) {
+    const p = arrange(a.id, [b.id], 1), g = p.guests[0]; if (!g || a === b) continue
+    const id = key(p.me) + key(g); if (checked.has(id)) continue; checked.add(id)
+    let d = 9; for (const x of cloud(p.me)) for (const y of cloud(g)) d = Math.min(d, x.distanceTo(y))
+    assert.ok(d > 0.18, `${a.id} and ${b.id}: ${d.toFixed(2)} m apart`)
+  }
+  rig.group.position.set(0, 0, 0); rig.group.rotation.y = 0
+})

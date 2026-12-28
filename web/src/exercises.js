@@ -124,10 +124,10 @@ export const EXERCISES = [
   E('curl21', 'Cable Curl 21s', 'biceps', 'sf', 1, 'cable', { bar: 'ez', cable: { x: 0.72, y: 0.22, z: 0.72 } }, elbowIn, [[0, 34], [0.12, 146], [0.15, 146], [0.27, 34], [0.39, 146], [0.42, 146], [0.54, 34], [0.61, 84], [0.68, 34], [0.75, 84], [0.81, 146], [0.87, 84], [0.92, 146], [1, 34]].map(([t, a]) => [t, { fore: dir(a, 3 - a / 24) }]), { az: 20, secs: 7 }),
   // swap: the clip plays on one side, then on the other.
   E('curlone', 'Single Arm Cable Curl', 'biceps', 'sf', 1, 'cable', { cable: { x: 0, y: 0.22, z: 0.72, alt: 'mid' }, handle: true }, { ...elbowIn, foreR: dir(8, -4) }, curlKeys(36), { az: 55, secs: 4.4, swap: true }),
-  E('cablefront', 'Cable Front Raise', 'shoulders', 'sf', 1, 'smith', { cable: { x: 0.72, y: 0.22, z: -0.02, alt: 'near' }, handle: true }, { hip: [0, 0.93, 0.5], pitch: 3, foot: [0.16, 0.09, 0.5], upR: dir(2, -4), foreR: dir(10, -4) }, rep({ up: dir(2, 12), fore: dir(10, 14) }, { up: dir(92, 4), fore: dir(98, 2) }), { az: 62, secs: 4.8, swap: true }),
-  E('cablelat', 'Cable Side Raise', 'shoulders', 'sf', 1, 'cable', { cable: { x: 0.72, y: 0.22, z: 0.72, alt: 'cross' }, handle: true }, { foot: [0.13, 0.09, 0], upR: dir(2, -6), foreR: dir(10, -4) }, rep({ up: [-0.16, -0.9, 0.42], fore: [-0.24, -0.86, 0.45] }, { up: [0.97, 0, 0.24], fore: [0.93, 0, 0.38] }), { az: 14, secs: 4.8, swap: true }),
+  E('cablefront', 'Cable Front Raise', 'shoulders', 'sf', 1, 'smith', { cable: { x: 0.24, y: 0.22, z: -0.02, alt: 'near' }, handle: true }, { hip: [0, 0.93, 0.5], pitch: 3, foot: [0.16, 0.09, 0.5], upR: dir(2, -4), foreR: dir(10, -4) }, rep({ up: dir(2, 12), fore: dir(10, 14) }, { up: dir(92, 4), fore: dir(98, 2) }), { az: 62, secs: 4.8, swap: true }),
+  E('cablelat', 'Cable Side Raise', 'shoulders', 'sf', 1, 'cable', { cable: { x: 0.62, y: 0.22, z: 0.32, alt: 'side' }, handle: true }, { foot: [0.13, 0.09, 0], upR: dir(2, -6), foreR: dir(10, -4) }, rep({ up: [-0.16, -0.9, 0.42], fore: [-0.24, -0.86, 0.45] }, { up: [0.97, 0, 0.24], fore: [0.93, 0, 0.38] }), { az: 14, secs: 4.8, swap: true }),
   E('punch', 'Cable Punch-outs', 'chest', 'sfe', 1, 'smith', { cable: { x: 0.72, y: 1.3, z: -0.02 }, handle: true }, { ...stagger, pitch: 8, up: dir(8, 14), fore: dir(140, -14), upR: dir(8, -14), foreR: dir(140, 14) }, [[0, {}], [0.18, { twist: -28, up: dir(90, -4), fore: dir(93, -16) }], [0.27, { twist: -28, up: dir(90, -4), fore: dir(93, -16) }], [0.48, {}], [0.68, { twist: 28, upR: dir(90, 4), foreR: dir(93, 16) }], [0.77, { twist: 28, upR: dir(90, 4), foreR: dir(93, 16) }], [0.98, {}], [1, {}]], { az: 38, secs: 2.6 }),
-  E('cablekick', 'Cable Side Kicks', 'legs', 'sf', 1, 'cable', { cable: { x: 0.72, y: 0.16, z: 0.72, alt: 'cross' }, cuff: true }, { hip: [0, 0.94, 0], foot: [0.1, 0.09, -0.03], hand: [0.2, 1.0, 0.04], elbow: [1, 0, -0.4], thighR: null, shinR: null, ankle: 0 }, rep({ ...legs(9, 1) }, { hip: [-0.05, 0.93, 0], ...legs(12, 40) }), { az: 12, secs: 4.4, swap: true }),
+  E('cablekick', 'Cable Side Kicks', 'legs', 'sf', 1, 'cable', { cable: { x: 0.66, y: 0.16, z: 0.36, alt: 'side' }, cuff: true }, { hip: [0, 0.94, 0], foot: [0.1, 0.09, -0.03], hand: [0.2, 1.0, 0.04], elbow: [1, 0, -0.4], thighR: null, shinR: null, ankle: 0 }, rep({ ...legs(9, 1) }, { hip: [-0.05, 0.93, 0], ...legs(12, 40) }), { az: 12, secs: 4.4, swap: true }),
   E('cableext', 'Standing Cable Leg Extension', 'legs', 'sf', 1, 'smith', { cable: { x: 0, y: 0.3, z: -0.02, alt: 'mid' }, cuff: true }, { hip: [0, 0.94, 0.5], foot: [0.1, 0.09, 0.5], hand: [0.2, 1.05, 0.54], elbow: [1, 0, -0.4], thighR: null, shinR: null, ankle: 0, ...legs(0, 1) }, [[0, {}], [0.16, { thigh: dir(62), shin: dir(-32) }], [0.42, { thigh: dir(66), shin: dir(64) }], [0.52, { thigh: dir(66), shin: dir(64) }], [0.8, { thigh: dir(62), shin: dir(-32) }], [0.96, {}], [1, {}]], { az: 68, secs: 5.2, swap: true }),
   // ---- Bench area
   E('dbbench', 'Dumbbell Bench', 'chest', 'mse', 1, 'smith', { ...flatB.gear, db: 'x' }, flatB.pose, rep({ hand: [0.2, 1.03, -0.04] }, { hand: [0.4, 0.67, 0.02] }), { az: 58, el: 22 }),
@@ -288,6 +288,22 @@ function otherSide(ex) {
     flipped.set(ex, { base: {}, keys: ex.keys.map(([t, k]) => [t, flip(k)]) })
   }
   return flipped.get(ex)
+}
+
+/**
+ * One cable never moves, so the lifter does. Where they stand at time t, measured from where they start: { x, z, turn }.
+ * near: a small step across, so the other arm lines up. side: a turn on the spot, past the column, so the other side faces out.
+ */
+export function stance(ex, t) {
+  const c = ex.gear.cable
+  if (!ex.swap || !['near', 'side'].includes(c?.alt)) return { x: 0, z: 0, turn: 0 }
+  const s = (t + 0.04) % 1, k = s < 0.08 ? 1 - s / 0.08 : s < 0.5 ? 0 : s < 0.58 ? (s - 0.5) / 0.08 : 1
+  return c.alt === 'near' ? { x: 2 * c.x * k, z: 0, turn: 0 } : { x: 0, z: 2 * c.z * k, turn: -Math.PI * k }
+}
+/** Puts a lifter, with whatever they hold, where they stand at time t. at is where the exercise is done. */
+export function settle(group, at, ex, t) {
+  const s = stance(ex, t), sin = Math.sin(at.turn), cos = Math.cos(at.turn)
+  group.position.set(at.x + s.x * cos + s.z * sin, 0, at.z - s.x * sin + s.z * cos); group.rotation.y = at.turn + s.turn
 }
 
 /** What to show at time t (0 to 1): the exercise whose keys apply, and its own time. */
