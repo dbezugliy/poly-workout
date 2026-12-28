@@ -5,8 +5,8 @@ export const SHAPES = ['Oval', 'Round', 'Square', 'Long', 'Heart', 'Chiseled']
 export const EYES = ['None', 'Classic', 'Wide', 'Sleepy', 'Fierce', 'Dots', 'Happy']
 export const MOUTHS = ['None', 'Smirk', 'Smile', 'Grin', 'Flat', 'Open']
 export const GLASSES = ['None', 'Square', 'Round', 'Shades']
-/** Name and largest value. Sizes start at -1, and 0 is the plain figure. */
-export const SIZES = { chest: ['Chest', 2.5], shoulders: ['Shoulders', 2.5], arms: ['Biceps', 1.8], waist: ['Waist', 1.5], thighs: ['Thighs', 1.5], calves: ['Calves', 1.5] }
+/** Name, largest value, and smallest when that is below -1. 0 is the plain figure. */
+export const SIZES = { chest: ['Chest', 2.5], shoulders: ['Shoulders', 2.5], arms: ['Biceps', 1.8], waist: ['Waist', 4], thighs: ['Thighs', 1.5, -2], calves: ['Calves', 1.5, -2] }
 export const SKIN = ['#fbe0cb', '#f0c49c', '#dda877', '#c98a5e', '#a56a43', '#7d5138', '#54362a', '#38231c']
 export const GRAY = {
   skin: '#b9bec7', shape: 0, eyes: 0, eyeColor: '#5a4636', mouth: 0, blush: 0, glasses: 0, glassesColor: '#1b1e2e', hair: '#8b919d', style: 0,
@@ -26,7 +26,7 @@ export function safeLook(c) {
   const out = { ...GRAY }, most = { shape: SHAPES, eyes: EYES, mouth: MOUTHS, blush: [0, 1], glasses: GLASSES, style: HAIR, topStyle: TOPS, bottomStyle: BOTTOMS }
   if (c && typeof c === 'object') for (const k in GRAY) {
     const v = c[k]
-    if (typeof GRAY[k] === 'string') { if (/^#[0-9a-f]{6}$/i.test(v)) out[k] = v } else if (Number.isFinite(v)) out[k] = SIZES[k] ? Math.max(-1, Math.min(SIZES[k][1], v)) : Math.max(0, Math.min(most[k].length - 1, Math.round(v)))
+    if (typeof GRAY[k] === 'string') { if (/^#[0-9a-f]{6}$/i.test(v)) out[k] = v } else if (Number.isFinite(v)) out[k] = SIZES[k] ? Math.max(SIZES[k][2] ?? -1, Math.min(SIZES[k][1], v)) : Math.max(0, Math.min(most[k].length - 1, Math.round(v)))
   }
   return out
 }

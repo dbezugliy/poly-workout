@@ -16,6 +16,14 @@ const IDLE = {
   keys: [[0, { hand: [0.2, 0.93, 0.1], handR: [-0.27, 0.86, 0.05], hip: [0.02, 0.89, 0] }], [0.5, { hand: [0.2, 0.95, 0.11], handR: [-0.28, 0.88, 0.07], hip: [0.02, 0.87, 0], pitch: 3, head: 5 }], [1, { hand: [0.2, 0.93, 0.1], handR: [-0.27, 0.86, 0.05], hip: [0.02, 0.89, 0] }]],
 }
 
+/** A small boxing ring: four posts and three ropes a side. */
+function ring() {
+  const g = new THREE.Group(), R = 1.22, bar = (w, h, d, c, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshLambertMaterial({ color: c, flatShading: true })); m.position.set(x, y, z); m.castShadow = true; g.add(m) }
+  for (const x of [-R, R]) for (const z of [-R, R]) { bar(0.08, 1.2, 0.08, '#2b2e3a', x, 0.6, z); bar(0.13, 0.22, 0.13, x === z ? '#e2231a' : x > z ? '#ffffff' : '#2563eb', x, 1.02, z) }
+  ;[['#2563eb', 0.44], ['#ffffff', 0.74], ['#e2231a', 1.04]].forEach(([c, y]) => { for (const k of [-R, R]) { bar(2 * R, 0.024, 0.024, c, 0, y, k); bar(0.024, 0.024, 2 * R, c, k, y, 0) } })
+  return g
+}
+
 export class Stage {
   constructor(canvas) {
     this.canvas = canvas
@@ -118,6 +126,7 @@ export class Stage {
   }
   place(s) {
     this.near = 2.2; this.polar = 75 * Math.PI / 180
+    this.rig.dress(); this.mate?.rig.dress(); if (this.ropes) this.ropes.visible = false
     this.mate = null; this.quad.material.uniforms.burn.value = 0
     if (this.bag) { this.bag.removeFromParent(); this.bag = null }
     this.rig.gloom(false)
@@ -152,10 +161,11 @@ export class Stage {
     if (!c) this.stepBack()
     this.rig.dizzy(!!c?.dizzy); this.feel(c ? c.mood : 'music', c?.face, c?.gloom)
     this.guests.forEach((g, i) => { const { at, act } = c ? audience(i, c.watch) : beside(i, IDLE); g.put(this.scene, at, act); if (c?.burn) g.leave() })
+    if (c?.ring) { this.ropes ??= ring(); this.ropes.visible = true; this.ropes.position.set(this.focus.x, 0, this.focus.z); this.scene.add(this.ropes) }
     if (pair) {
       const set = (rig, { at: [x, z, turn] }) => { rig.group.position.set(home.x + x, 0, home.z + z); rig.group.rotation.y = turn; this.scene.add(rig.group) }
       const other = pair[1], rig = mate.rig
-      mate.leave(); mate.fade(1); set(this.rig, pair[0]); set(rig, other)
+      mate.leave(); mate.fade(1); this.rig.dress(pair[0].costume); rig.dress(other.costume); set(this.rig, pair[0]); set(rig, other)
       this.mate = { rig, clip: other }; rig.express(other.face ?? null); rig.gloom(!!other.gloom); rig.dizzy(!!other.dizzy)
       if (c.burn) this.burn(pair[0].bag ? this.rig : rig)
     }
@@ -277,8 +287,10 @@ export class Stage {
     const rate = (!this.ex && this.clip.fps) || FPS, f = Math.floor(this.t * rate)
     if (!force && f === this.frame) return
     this.frame = f
-    this.pose((f / rate / this.secs) % 1)
+    this.pose(this.phase(f / rate))
   }
+  /** How far through the clip, 0 to 1. Some only repeat their last part. */
+  phase(t) { const k = t / this.secs, from = (!this.ex && this.clip.loop) || 0; return k < 1 ? k : from + ((k - 1) % (1 - from)) }
   resize() {
     const w = this.canvas.clientWidth, h = this.canvas.clientHeight
     if (!w || !h || (w === this.w && h === this.h)) return
@@ -300,7 +312,7 @@ export class Stage {
     if (!this.w) return
     this.t += dt; this.age = (this.age ?? 0) + dt
     if (this.knock && (this.knock.t += dt) > 1.1) this.knock = null
-    const was = ((this.t - dt) / this.secs) % 1, is = (this.t / this.secs) % 1
+    const was = this.phase(this.t - dt), is = this.phase(this.t)
     this.step(!!this.knock)
     if (this.flash > 0 && (this.flash -= dt) <= 0) { this.rig.express(this.face); this.rig.gloom(this.gloomy) }
     if (this.mood && (this.next -= dt) <= 0) { this.mood.go(this.marks); this.next = this.mood.every * (0.8 + Math.random() * 0.4) }

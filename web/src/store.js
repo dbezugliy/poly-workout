@@ -178,12 +178,21 @@ export function tick(live) {
     }
     return false
   }
-  const n = live.list.length, rounds = Math.max(...live.list.map((x) => x.sets.length))
-  for (let step = 1; step <= n * rounds; step++) {
-    const at = live.s * n + live.i + step, i = at % n, s = Math.floor(at / n) % rounds
-    if (live.list[i].sets[s] && !live.list[i].sets[s].done) { live.i = i; live.s = s; return true }
+  // Round by round, whichever one you started with: the earliest open set, and among equals the next one along.
+  let next = null
+  for (let step = 1; step <= live.list.length; step++) {
+    const i = (live.i + step) % live.list.length, s = live.list[i].sets.findIndex((x) => !x.done)
+    if (s >= 0 && (!next || s < next.s)) next = { i, s }
   }
-  return false
+  if (next) Object.assign(live, next)
+  return !!next
+}
+/** Puts the exercises in a new order, given as their old places. You stay on the one you are doing. */
+export function reorder(live, order) {
+  const n = live.list.length
+  if (order.length !== n || new Set(order).size !== n || !order.every((i) => live.list[i])) return false
+  live.list = order.map((i) => live.list[i]); live.i = order.indexOf(live.i)
+  return true
 }
 export const unticked = (live) => live.list.reduce((a, k) => a + k.sets.filter((s) => !s.done).length, 0)
 export const ticked = (live) => live.list.reduce((a, k) => a + k.sets.filter((s) => s.done).length, 0)

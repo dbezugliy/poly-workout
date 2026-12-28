@@ -315,3 +315,11 @@ test('bench moves without the bar leave the Smith machine free', async () => {
   for (const id of ['benchcrunch', 'dbbench', 'dbfly']) assert.equal(arrange(id, [], 0).me.at, 'floor')
   const a = arrange('benchcrunch', ['incline'], 1); assert.equal(a.me.at, 'floor'); assert.equal(a.guests[0].at, 'middle')
 })
+test('a superset can change order while lifting, and goes round by round from wherever you start', () => {
+  const p = S.newProfile('A'); p.draft = S.newDraft(); p.draft.section = 'super'
+  S.startLive(p, ['dips', 'curl', 'hammer'].map((ex) => ({ ex, n: 2, reps: 12, lb: 20 }))); const L = p.draft.live, names = () => L.list.map((k) => k.ex)
+  L.i = 1; assert.ok(S.reorder(L, [2, 0, 1])); assert.deepEqual([names(), L.i], [['hammer', 'dips', 'curl'], 2])
+  assert.ok(!S.reorder(L, [0, 0, 1])); assert.ok(!S.reorder(L, [0, 1])); assert.deepEqual(names(), ['hammer', 'dips', 'curl'])
+  const seen = []; do seen.push(names()[L.i] + L.s); while (S.tick(L))
+  assert.deepEqual(seen, ['curl0', 'hammer0', 'dips0', 'curl1', 'hammer1', 'dips1'])
+})

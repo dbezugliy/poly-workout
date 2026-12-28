@@ -180,6 +180,9 @@ svg { display: block; fill: currentColor; }
 .sets .num { min-height: 40px; padding: 0; background: var(--paper); color: var(--text); font-size: clamp(12px, 3.8vw, 16px); white-space: nowrap; } .sets small { margin-left: 3px; font: 600 12px 'Chakra Petch'; text-transform: none; }
 .sets button { transition: transform .5s var(--spring); } .sets button:active { transform: scale(1.1, .82); }
 .tick { min-height: 40px; display: grid; place-items: center; background: #ffffff2e; color: #fff; font: 400 18px 'Zen Dots'; } .sets .now .tick { background: var(--ink); } .sets .done .tick { background: var(--teal); } .tick svg { width: 28px; height: 28px; }
+.combo.shake { touch-action: none; } .combo.shake button { animation: shake .26s ease-in-out infinite alternate; } .combo.shake button:nth-child(even) { animation-delay: -.13s; animation-duration: .23s; }
+.combo .grab { z-index: 2; position: relative; animation: none !important; scale: 1.08; } @keyframes shake { from { rotate: -1.6deg; } to { rotate: 1.6deg; } }
+.mid { position: absolute; inset: 12% 18%; background: none; }
 .combo .done:not(.on) { background: var(--teal); }
 
 /* picked tickets, stuck behind the confirm button */

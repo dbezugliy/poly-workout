@@ -73,8 +73,8 @@ const screens = {
     const L = me().draft.live, k = L.list[L.i], ex = BY_ID[k.ex], w = S.hasLb(k.ex, k.sets), add = !S.isWeighted(k.ex), last = S.lastTime(me(), k.ex), unit = ex.timed ? 'sec' : 'reps'
     return `<div class="screen hud full" style="padding-bottom:calc(var(--bottom) + 14px)"><div class="row lifthead"><button class="plate quit" data-do="quit" aria-label="Stop this section">${icon.x}</button><span class="plate">${secName(L.section).name}</span><button class="plate num" id="clock" data-do="watch" aria-label="Stopwatch">0:00</button><h1 class="${ex.name.length > 20 ? 'long' : ''}">${ex.name}</h1></div>
       <div id="bud">${buddyStrip()}</div>
-      ${L.list.length > 1 ? `<div class="combo">${L.list.map((x, i) => `<button class="${i === L.i ? 'on' : ''} ${x.sets.every((q) => q.done) ? 'done' : ''}" data-do="show:${i}">${BY_ID[x.ex].name}</button>`).join('')}</div>` : ''}
-      <div class="space">${L.watch ? WATCH : ''}</div>
+      ${L.list.length > 1 ? `<div class="combo ${sorting ? 'shake' : ''}">${L.list.map((x, i) => `<button class="${i === L.i ? 'on' : ''} ${x.sets.every((q) => q.done) ? 'done' : ''}" data-do="show:${i}">${BY_ID[x.ex].name}</button>`).join('')}</div>` : ''}
+      <div class="space"><button class="mid" data-do="watch" aria-label="Stopwatch"></button><div id="lap">${L.watch ? WATCH : ''}</div></div>
       <div class="row setbar ${ex.rounds ? 'rounds' : S.canAdd(k.ex) && !w ? 'rounds adds' : ''}"><p class="plate last">${last ? `${ex.rounds || (add && !w) ? 'Last' : 'Last time,'} ${shortDate(last.t)}` : 'First time'}</p><span class="grow"></span>${ex.rounds ? `<button class="see" data-do="card:${k.ex}" aria-label="See the card">Card</button>` : add && !w ? '<button class="see" data-do="addlb" aria-label="Add weight">Add lb</button>' : ''}<button data-do="sets:-1" aria-label="One set less" ${k.sets.length > 1 ? '' : 'disabled'}>−</button><b>${k.sets.length} ${ex.rounds ? 'round' : 'set'}${k.sets.length === 1 ? '' : 's'}</b><button data-do="sets:1" aria-label="One set more" ${k.sets.length < S.MANY ? '' : 'disabled'}>+</button></div>
       <div class="sets ${k.sets.length > 4 ? 'many' : ''}">${k.sets.map((q, i) => `<div class="${i === L.s && !q.done ? 'now' : ''} ${q.done ? 'done' : ''}">
         <span class="was">${last?.sets[i] ? S.setText(k.ex, last.sets[i]).replace('failure', 'fail') : '–'}</span>
@@ -137,7 +137,7 @@ const screens = {
 // ---------------------------------------------------------------- character creator
 const PARTS = [['head', 'Head'], ['face', 'Face'], ['hair', 'Hair'], ['top', 'Top'], ['bottom', 'Legs'], ['body', 'Body']]
 const styles = (name, f, list) => `<label>${name}</label><div class="chips ${list.length > 9 ? 'two' : ''}">${list.map((t, i) => `<button class="${form.char[f] === i ? 'on' : ''}" data-do="style:${f}:${i}">${t}</button>`).join('')}</div>`
-const slider = (name, f, max) => `<label class="size">${name}<input type="range" min="-1" max="${max}" step="0.1" value="${form.char[f]}" data-in="size:${f}"></label>`
+const slider = (name, f, max, min = -1) => `<label class="size">${name}<input type="range" min="${min}" max="${max}" step="0.1" value="${form.char[f]}" data-in="size:${f}"></label>`
 const HUES = `linear-gradient(90deg,${Array.from({ length: 13 }, (_, i) => fromHsl((i / 12) % 1, 0.85, 0.52)).join(',')})`
 const shades = (t) => `linear-gradient(90deg,${[0.08, 0.3, 0.5, 0.7, 0.94].map((l) => fromHsl(t.h, t.s, l)).join(',')})`
 // Remembers hue while a color is dragged through gray, white or black.
@@ -151,7 +151,7 @@ const makerPart = () => ({
   hair: () => styles('Hairstyle', 'style', HAIR) + paint2('Hair color', 'hair', NATURAL),
   top: () => styles('Top', 'topStyle', TOPS) + paint2('Top color', 'top', PLAIN) + paint2('Wristbands and shoes', 'accent', PLAIN),
   bottom: () => styles('Bottoms', 'bottomStyle', BOTTOMS) + paint2('Bottoms color', 'bottom', PLAIN) + paint2('Shoes and wristbands', 'accent', PLAIN),
-  body: () => `<div class="sizes">${Object.entries(SIZES).map(([k, [t, max]]) => slider(t, k, max)).join('')}</div>`,
+  body: () => `<div class="sizes">${Object.entries(SIZES).map(([k, [t, max, min]]) => slider(t, k, max, min)).join('')}</div>`,
 })[part]()
 /** Follows a color slider without redrawing it under the finger. */
 function mixed(f) {
@@ -247,7 +247,7 @@ function setupCard(k, i) {
   return `<div class="card ${setup.length === 1 ? 'solo' : ''}" style="--n:${i};--g:${g(k.ex)}"><div class="row">${ex.dare ? '' : `<div class="thumb">${flip(k.ex)}</div>`}<div class="grow"><h3>${ex.name}</h3><div class="chips" style="margin-top:8px">${quick.map(([r, t]) => `<button class="${k.reps === r ? 'on' : ''}" data-do="reps:${i}:${r}">${t}</button>`).join('')}${rounds ? `<p>${dareLine(ex.dare)}</p>` : ''}</div></div></div>
     ${types.length ? `<div class="chips slide" style="margin-top:10px">${types.map((t) => `<button class="${t.id === k.ex ? 'on' : ''}" data-do="kind:${i}:${t.id}">${t.type}</button>`).join('')}</div>` : ''}
     ${last ? `<p style="margin-top:8px">Last time: ${S.amount({ ex: k.ex, sets: last.sets })}</p>` : ''}
-    ${rounds ? `<div class="chips" style="margin-top:10px">${[[3, 'Level 1'], [5, 'Level 2'], [7, 'Level 3']].map(([n, t]) => `<button class="${k.n === n ? 'on' : ''}" data-do="rounds:${i}:${n}">${t}</button>`).join('')}</div><button class="btn small sun wide" style="margin-top:10px" data-do="card:${k.ex}">See the card</button>` : line(ex.timed ? 'Time' : 'Reps', 'reps', k.reps, ex.timed ? 'sec' : '')}${line(rounds ? 'Rounds' : 'Sets', 'n', k.n)}${w ? line(ex.ladder ? 'Start at' : 'Weight', 'lb', k.lb ?? '?', 'lb') : k.lb ? line('Added', 'lb', `+${k.lb}`, 'lb') : S.canAdd(k.ex) ? `<button class="btn small paper wide addlb" data-do="type:${i}:lb">Add weight</button>` : ''}</div>`
+    ${rounds ? `<button class="btn small sun wide" style="margin-top:10px" data-do="card:${k.ex}">See the card</button>` : line(ex.timed ? 'Time' : 'Reps', 'reps', k.reps, ex.timed ? 'sec' : '')}${line(rounds ? 'Rounds' : 'Sets', 'n', k.n)}${w ? line(ex.ladder ? 'Start at' : 'Weight', 'lb', k.lb ?? '?', 'lb') : k.lb ? line('Added', 'lb', `+${k.lb}`, 'lb') : S.canAdd(k.ex) ? `<button class="btn small paper wide addlb" data-do="type:${i}:lb">Add weight</button>` : ''}</div>`
 }
 function dayCards(days) {
   const when = new Date(day + 'T12:00').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })
@@ -552,7 +552,6 @@ const actions = {
     if (!d.picks.includes(id)) { unstick(id); buzz(12) } else { stick(id, $('.face:not(.rear)', el)); buzz(18); thump(c); burst($('.pic', el) ?? el, [g(id), '#ffc62b', '#ffffff'], 10) }
   },
   confirm() { const p = me(), sec = secName(p.draft.section); setup = p.draft.picks.map((id) => S.makePick(p, id, sec.sets)); tellNow(setup, sec.id, false); go('setup') },
-  rounds(i, n) { setup[i].n = +n; recard(+i, 'n') },
   reps(i, r) { const k = setup[i]; k.reps = +r; if (S.isWeighted(k.ex)) k.lb = S.suggest(me(), k.ex, k.reps) ?? k.lb; recard(+i) },
   kind(i, id) { setup[i] = { ...S.makePick(me(), id, setup[i].n, true), n: setup[i].n }; recard(+i) },
   set(i, f, dir) {
@@ -579,10 +578,10 @@ const actions = {
     refresh()
     if (more) $('.sets .now')?.scrollIntoView({ inline: 'nearest', block: 'nearest' }); else { thump($('[data-do=finish]')); toast('All sets done') }
   },
-  /** The clock keeps running on top; tapping it opens a fresh stopwatch, and another tap puts that away. */
+  /** The clock keeps running on top. Tapping it, or the middle of the screen, opens a fresh stopwatch, and another tap puts that away. */
   watch() {
     const L = me().draft.live
-    if (L.watch) { delete L.watch; $('#watch')?.remove() } else { L.watch = Date.now(); $('.space', ui).innerHTML = WATCH; thump($('#watch'), 0.8) }
+    if (L.watch) { delete L.watch; $('#watch')?.remove() } else { L.watch = Date.now(); $('#lap').innerHTML = WATCH; thump($('#watch'), 0.8) }
     save(); buzz(18)
   },
   sets(dir) {
@@ -689,18 +688,60 @@ function recard(i, f) {
   thump(fresh.querySelectorAll('.step .num')[{ reps: 0, n: 1, lb: 2 }[f] ?? 2], 0.9)
 }
 
+// Hold an exercise at the top of a running workout and they all start to shake: now they can be dragged into another order.
+let sorting = false, drag = null
+/** Shaking stops with a tap. Before the first set is done, a new order also starts from its first exercise. */
+function settleOrder() {
+  sorting = false; drag = null; $('.combo', ui)?.classList.remove('shake')
+  const L = me().draft?.live; if (!L || view !== 'live') return
+  if (moved && !S.ticked(L) && L.i) actions.show(0); else layLive()
+  moved = false
+}
+let moved = false
+function grab(el, x) { const r = el.getBoundingClientRect(); drag = { el, x, by: x - r.left, went: false }; el.classList.add('grab') }
+function dragTo(x) {
+  const { el, by } = drag, row = el.parentElement; if (!row) { drag = null; return }
+  drag.x = x
+  const at = x - row.getBoundingClientRect().left + row.scrollLeft - by, mid = at + el.offsetWidth / 2
+  for (;;) {
+    const a = el.previousElementSibling, b = el.nextElementSibling
+    const past = a && mid < a.offsetLeft + a.offsetWidth / 2 ? a : b && mid > b.offsetLeft + b.offsetWidth / 2 ? b : null
+    if (!past) break
+    const from = past.offsetLeft
+    past === a ? el.after(past) : el.before(past)
+    past.animate([{ translate: `${from - past.offsetLeft}px` }, { translate: '0px' }], { duration: 260, easing: 'cubic-bezier(.2,1.5,.4,1)' }); buzz(10)
+  }
+  el.style.translate = `${at - el.offsetLeft}px -3px`
+}
+function drop() {
+  const { el } = drag, row = el.parentElement; drag = null
+  el.classList.remove('grab'); el.animate([{ translate: el.style.translate }, { translate: '0px 0px' }], { duration: 240, easing: 'cubic-bezier(.2,1.5,.4,1)' }); el.style.translate = ''
+  if (!row) return
+  const order = [...row.children].map((b) => +b.dataset.do.split(':')[1])
+  if (order.some((v, i) => v !== i) && S.reorder(me().draft.live, order)) { moved = true; [...row.children].forEach((b, i) => { b.dataset.do = 'show:' + i }); save() }
+}
+// Once one is in hand, the finger moves it and not the row underneath.
+document.addEventListener('touchmove', (e) => { if (drag) e.preventDefault() }, { passive: false })
+
 // Swipe a picture sideways to turn it over.
 let swipe = null, swiped = 0, hold = 0, held = false
 document.addEventListener('pointerdown', (e) => {
   const el = e.target.closest('.flip'), card = e.target.closest('.ticket, .thumb, .wrow[data-do]')
   held = false; clearTimeout(hold); swipe = null
+  const move = view === 'live' && !over.innerHTML && e.target.closest('.combo button')
+  if (move) {
+    if (sorting) return grab(move, e.clientX)
+    swipe = { x: e.clientX, y: e.clientY }
+    hold = setTimeout(() => { held = true; swipe = null; sorting = true; moved = false; move.parentElement.classList.add('shake'); grab(move, e.clientX); drag.went = true; dragTo(e.clientX); buzz(30) }, 420)
+    return
+  }
   if (e.target.closest('.fav')) return
   if (el || card) swipe = { el, x: e.clientX, y: e.clientY }
   // Hold a workout to lift it up for a closer look.
   if (card && !over.innerHTML) hold = setTimeout(() => { held = true; swipe = null; holdUp($('.flip', card)?.dataset.id ?? card.dataset.id ?? card.dataset.do.split(':')[1], !!card.closest('.ticket')) }, 420)
 })
-document.addEventListener('pointermove', (e) => { if (swipe && Math.hypot(e.clientX - swipe.x, e.clientY - swipe.y) > 12) clearTimeout(hold) })
-document.addEventListener('pointercancel', () => { clearTimeout(hold); swipe = null })
+document.addEventListener('pointermove', (e) => { if (drag) { if (!drag.went && Math.abs(e.clientX - drag.x) < 7) return; drag.went = held = true; return dragTo(e.clientX) } if (swipe && Math.hypot(e.clientX - swipe.x, e.clientY - swipe.y) > 12) clearTimeout(hold) })
+document.addEventListener('pointercancel', () => { clearTimeout(hold); swipe = null; if (drag) drop() })
 // More Darebee tickets appear as the end comes near.
 document.addEventListener('scroll', (e) => {
   const s = e.target; if (view !== 'pick' || !dare || !s.classList?.contains('picking') || !$('.more', s) || s.scrollHeight - s.scrollTop - s.clientHeight > 700) return
@@ -709,6 +750,7 @@ document.addEventListener('scroll', (e) => {
 document.addEventListener('contextmenu', (e) => { if (!e.target.matches('input')) e.preventDefault() })
 document.addEventListener('pointerup', (e) => {
   clearTimeout(hold)
+  if (drag) return drop()
   if (!swipe?.el) return
   const dx = e.clientX - swipe.x, dy = e.clientY - swipe.y
   if (Math.abs(dx) > 32 && Math.abs(dx) > Math.abs(dy) * 1.3) { swiped = performance.now(); turnOver(swipe.el, Math.sign(dx)) }
@@ -736,6 +778,7 @@ document.addEventListener('input', (e) => {
 document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('input')) e.target.blur() })
 document.addEventListener('click', (e) => {
   if (held || performance.now() - swiped < 350) { held = false; return }
+  if (sorting) return settleOrder()
   if (e.target === over) return actions.close()
   if (['home', 'crew'].includes(view) && !e.target.closest('button, .card, #tabs, #over') && stage.poke(e.clientX, e.clientY)) return buzz(25)
   const el = e.target.closest('[data-do]'); if (!el || el.disabled) return
@@ -747,7 +790,8 @@ document.addEventListener('click', (e) => {
 /** Android's back button. Returns true when the app handled it. */
 window.goBack = () => {
   from = null
-  if (over.innerHTML) actions.close()
+  if (sorting) settleOrder()
+  else if (over.innerHTML) actions.close()
   else if (view === 'person' && !state.profiles.length) return false
   else if (view === 'person' || view === 'gallery') go('crew')
   else if (view === 'replay') go('gallery')
@@ -766,6 +810,11 @@ function loop(now) {
   requestAnimationFrame(loop)
   if (stageOn) stage.render(now)
   tickTickets(now)
+  if (drag?.went) {
+    // Near the edge the row moves along, so an exercise can go past the ones in sight.
+    const row = drag.el.parentElement, r = row?.getBoundingClientRect(), step = !r ? 0 : drag.x < r.left + 34 ? -5 : drag.x > r.right - 34 ? 5 : 0
+    if (step) { row.scrollLeft += step; dragTo(drag.x) }
+  }
   if (view === 'live') {
     const L = me().draft.live; if (!L) return
     for (const [id, t0] of [['#clock', L.t0], ['#watch', L.watch]]) {

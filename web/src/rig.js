@@ -21,7 +21,7 @@ class Tube {
     const c = new THREE.Color()
     let k = 0
     const put = (color, n, shade) => { c.set(color).multiplyScalar(shade); for (let i = 0; i < n; i++) { col[k++] = c.r; col[k++] = c.g; col[k++] = c.b } }
-    colors.forEach((color) => { for (let s = 0; s < sides; s++) put(color, 6, s % 2 ? 1 : 0.94) })
+    colors.forEach((color) => { for (let s = 0; s < sides; s++) put(Array.isArray(color) ? color[s % 2] : color, 6, s % 2 ? 1 : 0.94) })
     put(colors[0], sides * 3, 1)
     put(colors[colors.length - 1], sides * 3, 1)
     const g = new THREE.BufferGeometry()
@@ -269,19 +269,21 @@ export class Rig {
     this.body.traverse((o) => { o.geometry?.dispose() })
     this.body.clear()
     const mat = flat()
-    const L = look
-    this.look = L
+    this.look = look
+    const ref = look.costume === 'ref', L = ref ? { ...look, topStyle: 0, bottomStyle: 1, bottom: '#1d1f29', accent: '#1d1f29' } : look, shirt = ref ? ['#ffffff', '#1d1f29'] : L.top
     for (const k in this.maps ?? {}) this.maps[k].dispose()
     this.maps = {}; const worn = this.worn, gloomy = !!this.lines; this.worn = this.lines = null
     const tank = L.topStyle === 1, long = L.topStyle === 2, pants = L.bottomStyle === 1
-    this.torso = new Tube(8, [L.bottom, L.bottom, L.bottom, L.top, L.top, L.top, L.top, L.skin, L.skin], mat)
+    this.torso = new Tube(8, [L.bottom, L.bottom, L.bottom, shirt, shirt, shirt, shirt, L.skin, L.skin], mat)
     const sock = L.skin === GRAY.skin ? '#cdd1d8' : '#f4f2ea'
     const legColors = pants ? [...Array(11).fill(L.bottom), L.accent] : [L.bottom, L.bottom, L.bottom, L.skin, L.skin, L.skin, sock, sock, L.accent, sock, L.accent, sock]
-    const arm = tank ? L.skin : L.top
+    const arm = tank ? L.skin : shirt
     const armColors = [arm, arm, arm, ...Array(4).fill(long ? L.top : L.skin), L.accent, L.accent]
     this.legSpec = LEG.map(([t, x, y]) => {
       const k = t <= 1 ? 1 + L.thighs * 0.3 * Math.min(1, Math.max(0, t + 0.2) * 2) : 1 + L.calves * 0.38 * Math.max(0, 1 - Math.abs(t - 1.35) / 0.45)
-      const loose = pants && t > 0.52 ? 1.22 : 1
+      // Below -1 the whole lower leg thins out, not just the muscle.
+      const thin = t > 1 ? 1 + Math.min(0, L.calves + 1) * 0.3 + Math.min(0, L.thighs + 1) * 0.3 * Math.max(0, 1 - (t - 1) / 0.3) : 1
+      const loose = (pants && t > 0.52 ? 1.22 : 1) * thin
       return [t, x * k * loose, y * k * loose]
     })
     this.armSpec = ARM.map(([t, r]) => {
@@ -299,6 +301,11 @@ export class Rig {
     if (this.swirls) { this.swirls = null; this.dizzy(true) }
     if (worn) this.express(worn)
     if (gloomy) this.gloom(true)
+  }
+  /** Something to wear for a show: 'red' or 'blue' boxing gloves, 'ref' for a referee, or nothing to change back. */
+  dress(costume = null) {
+    const { costume: was = null, ...own } = this.look
+    if (costume !== was) this.setLook(costume ? { ...own, costume } : own)
   }
   /** Puts on one of FACES, or the person's own face again. A blank face stays blank. */
   express(name) {
@@ -330,7 +337,13 @@ export class Rig {
     })
   }
   makeHand(L, s) {
-    const h = new THREE.Group(), m = solid(L.skin)
+    const h = new THREE.Group(), glove = { red: '#e2231a', blue: '#2563eb' }[L.costume], m = solid(glove ?? L.skin)
+    if (glove) {
+      const add = (geo, c, x, y, z, sx = 1, sy = 1, sz = 1) => { const o = new THREE.Mesh(geo, solid(c)); o.position.set(x, y, z); o.scale.set(sx, sy, sz); o.castShadow = true; h.add(o) }
+      add(new THREE.IcosahedronGeometry(0.088, 1), glove, 0, 0, 0.06, 0.95, 0.9, 1.12); add(new THREE.DodecahedronGeometry(0.036, 0), glove, -s * 0.07, 0.025, 0.05, 1, 1, 1.4)
+      const cuff = new THREE.CylinderGeometry(0.06, 0.056, 0.07, 7); cuff.rotateX(Math.PI / 2); add(cuff, '#f4f2ea', 0, 0, -0.035)
+      return h
+    }
     const palm = new THREE.Mesh(new THREE.DodecahedronGeometry(0.052, 0), m); palm.scale.set(0.95, 0.85, 1.15); palm.position.z = 0.03
     const thumb = new THREE.Mesh(new THREE.BoxGeometry(0.026, 0.026, 0.06), m); thumb.position.set(-s * 0.045, 0.02, 0.035); thumb.rotation.y = -s * 0.5
     palm.castShadow = true
@@ -365,11 +378,12 @@ export class Rig {
     const hip = V(...p.hip)
     // sh pins the shoulders, for moves that roll up from them.
     if (p.sh) { hip.set(0, 0, 0); for (let i = 0; i < 6; i++) hip.addScaledVector(at((0.86 * (i + 0.5)) / 6).u, -0.43 / 6); hip.add(V(...p.sh)) }
-    const L = this.look, wa = 1 + L.waist * 0.26, reach = 0.165 + L.shoulders * 0.022 + L.chest * 0.012
-    const spec = [[-0.09, 0.07, 0.07], [-0.05, 0.135, 0.105], [0.03, 0.145, 0.108], [0.1, 0.125 * wa, 0.1 * wa], [0.13, 0.13 * wa, 0.105 * wa], [0.28, 0.14 * (1 + L.chest * 0.1), 0.11 * (1 + L.chest * 0.16)], [0.38, 0.165 * (1 + L.chest * 0.13), 0.122 * (1 + L.chest * 0.34)], [0.46, 0.15 * (1 + L.shoulders * 0.14), 0.092 * (1 + L.chest * 0.1)], [0.5, 0.055, 0.055], [0.6, 0.05, 0.05]]
+    // Past 1.5 the belly also grows forward, over the belt.
+    const L = this.look, big = Math.max(0, L.waist - 1.5), wa = 1 + Math.min(1.5, L.waist) * 0.26 + big * 0.12, wy = wa + big * 0.16, reach = 0.165 + L.shoulders * 0.022 + L.chest * 0.012
+    const spec = [[-0.09, 0.07, 0.07], [-0.05, 0.135, 0.105], [0.03, 0.145 * (1 + big * 0.09), 0.108 * (1 + big * 0.14), big * 0.012], [0.1, 0.125 * wa, 0.1 * wy, big * 0.024], [0.13, 0.13 * wa, 0.105 * wy, big * 0.024], [0.28, 0.14 * (1 + L.chest * 0.1 + big * 0.07), 0.11 * (1 + L.chest * 0.16 + big * 0.1), big * 0.01], [0.38, 0.165 * (1 + L.chest * 0.13), 0.122 * (1 + L.chest * 0.34)], [0.46, 0.15 * (1 + L.shoulders * 0.14), 0.092 * (1 + L.chest * 0.1)], [0.5, 0.055, 0.055], [0.6, 0.05, 0.05]]
     const rings = []
     const spine = (h) => { const s = h / 0.5, b = at(s); const pt = V().copy(hip); const n = 6; for (let i = 0; i < n; i++) pt.addScaledVector(at((s * (i + 0.5)) / n).u, h / n); return { ...b, pt } }
-    for (const [h, rx, ry] of spec) { const b = spine(h); rings.push({ c: b.pt, x: b.x, y: b.f, rx, ry }) }
+    for (const [h, rx, ry, out = 0] of spec) { const b = spine(h); rings.push({ c: b.pt.addScaledVector(b.f, out), x: b.x, y: b.f, rx, ry }) }
     this.torso.update(rings); this.rings = rings
     this.chest = spine(0.34)
     // head

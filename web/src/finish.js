@@ -78,6 +78,37 @@ const bowed = { hip: [0, 0.27, -0.24], pitch: 56, bend: 24, head: 6, hand: [0.17
 const SOBS = Array.from({ length: 41 }, (_, i) => [i / 40, i % 2 ? { bend: 26.5, head: 9, hip: [0, 0.275, -0.24] } : { bend: i % 8 ? 24 : 21 }])
 const tall = { hip: [0, 0.9, 0], pitch: 0, head: 21, hand: [0.24, 0.86, 0.02], elbow: [0.4, 0, -1], foot: [0.12, 0.09, 0.02], footR: [-0.13, 0.09, -0.03] }
 
+// The fight: nobody ever lands one. Beats are shared, so when one throws, the other is already on the way out of it.
+const RING = 1.2
+const fists = { hand: [0.1, 1.33, 0.33], handR: [-0.12, 1.29, 0.25] }
+const box = { hip: [0, 0.82, 0], pitch: 12, twist: -14, head: -6, ...fists, elbow: [0.6, -1, 0], foot: [0.13, 0.09, 0.2], footR: [-0.16, 0.11, -0.2], toeR: 28, knee: [0.25, 0, 1], lean: 0.01 }
+const bounce = { hip: [0, 0.86, 0.01], hand: [0.1, 1.37, 0.33], handR: [-0.12, 1.33, 0.25] }
+const jab = { hip: [0.02, 0.8, 0.14], pitch: 15, twist: -34, hand: [0.02, 1.38, 0.8], handR: [-0.12, 1.28, 0.36] }
+const cross = { hip: [0.02, 0.79, 0.2], pitch: 18, twist: 40, hand: [0.14, 1.3, 0.4], handR: [0.02, 1.4, 0.88], footR: [-0.16, 0.14, -0.16], toeR: 50 }
+const slip = (k) => ({ hip: [k * 0.1, 0.77, 0.02], lean: k * 17, twist: k * 16, hand: [0.1 + k * 0.29, 1.25, 0.31], handR: [-0.12 + k * 0.29, 1.21, 0.25] })
+const duck = (k = 0, more = {}) => ({ hip: [k * 0.13, 0.47, -0.08], pitch: 30, lean: k * 9 || 0.01, head: -26, twist: 0, hand: [0.11 + k * 0.2, 0.99, 0.42], handR: [-0.11 + k * 0.2, 0.96, 0.38], ...more })
+const back = { hip: [0, 0.8, -0.14], pitch: -21, head: 6, hand: [0.13, 1.33, 0.12], handR: [-0.13, 1.31, 0.1], footR: [-0.16, 0.09, -0.28], toeR: 5 }
+const windup = { hip: [-0.02, 0.8, -0.05], twist: 38, handR: [-0.34, 1.22, 0.02], elbowR: [-1, 0, -0.5] }
+const hook = { hip: [0.03, 0.8, 0.16], pitch: 17, twist: 62, hand: [0.18, 1.3, 0.32], handR: [0.3, 1.36, 0.72], elbowR: [-1, 0.2, 0], toeR: 50 }
+const rising = { hip: [-0.03, 0.88, 0.16], pitch: 2, twist: -40, hand: [0.0, 1.62, 0.62], handR: [-0.13, 1.3, 0.3], elbow: [0.4, -1, 0], toe: 10 }
+const low = { hip: [0, 0.36, -0.06], pitch: 34, head: -28, hand: [0.3, 0.62, 0.3], handR: [-0.32, 0.4, -0.04], elbowR: [-1, 0.2, -0.6] }
+const sweep = (x, z) => ({ ...low, twist: 24, foot: [0.13, 0.09, 0.08], footR: [x, 0.13, z], kneeR: [0, 1, 0.3], toeR: -60 })
+const hop = { hip: [0, 1.02, -0.06], pitch: 20, head: 4, twist: 0, hand: [0.36, 1.32, 0.2], handR: [-0.36, 1.3, 0.16], foot: [0.13, 0.5, 0.1], footR: [-0.13, 0.46, -0.04], toe: 25, toeR: 30 }
+const FIGHT = [
+  [[0, {}], [0.03, bounce], [0.075, jab], [0.12, {}], [0.165, cross], [0.225, {}], [0.27, bounce], [0.325, duck(-1)], [0.4, duck(1, { twist: 22 })], [0.46, rising], [0.53, {}], [0.57, bounce], [0.62, back], [0.68, back], [0.735, { ...duck(0), hip: [0, 0.44, -0.04] }], [0.77, sweep(-0.6, 0.2)], [0.81, sweep(-0.2, 0.74)], [0.85, sweep(0.34, 0.6)], [0.91, duck(0)], [0.96, bounce], [1, {}]],
+  [[0, {}], [0.03, {}], [0.07, slip(1)], [0.115, {}], [0.16, duck(-0.5)], [0.21, duck(0.4)], [0.265, windup], [0.32, hook], [0.38, { ...hook, hip: [0.05, 0.82, 0.12] }], [0.45, back], [0.505, back], [0.565, windup], [0.615, cross], [0.68, {}], [0.735, bounce], [0.775, duck(0, { hip: [0, 0.6, -0.04] })], [0.815, hop], [0.85, hop], [0.89, duck(0, { hip: [0, 0.62, -0.04] })], [0.94, {}], [0.97, bounce], [1, {}]],
+]
+
+// The winner, barely on their feet, and the referee who holds up the glove. After the first time round only the holding repeats.
+const spent = { hip: [0, 0.78, -0.08], pitch: 36, bend: 18, head: 6, hand: [0.3, 0.6, 0.26], handR: [-0.3, 0.66, 0.26], elbow: [0.6, 0, -1], foot: [0.2, 0.09, 0.05], footR: [-0.2, 0.09, -0.05], toeR: 0, knee: [0.1, 0, 1], kneeR: [0.1, 0, 1] }
+const held = { ...spent, hip: [0, 0.79, -0.04], pitch: 22, bend: 14, head: -8, twist: -8, handR: [-0.3, 1.6, 0.1], elbowR: [-1, 0, 0.2] }
+const buckle = { ...held, hip: [0.05, 0.68, -0.05], pitch: 30, bend: 18, head: 4, handR: [-0.3, 1.52, 0.1], hand: [0.34, 0.5, 0.26] }
+const breath = { ...held, hip: [0.01, 0.76, -0.05], pitch: 25, bend: 19, head: 0 }
+const WON = [[0, spent], [0.07, { ...spent, bend: 23, head: 12 }], [0.13, spent], [0.24, held], [0.35, held], [0.47, breath], [0.57, held], [0.68, buckle], [0.77, buckle], [0.86, held], [1, held]]
+const judge = { hip: [0, 0.9, 0], hand: [0.33, 1.49, 0.09], elbow: [1, -0.4, 0], handR: [-0.27, 0.93, 0.03], elbowR: [-1, 0, -0.5], foot: [0.15, 0.09, 0.02], footR: [-0.15, 0.09, 0] }
+const bend2 = { ...judge, hip: [0.03, 0.82, -0.06], pitch: 24, head: 4, twist: -10, hand: [0.33, 0.74, 0.24] }, crowd = { ...judge, pitch: -4, head: -8, handR: [-0.52, 1.6, 0.2], elbowR: [-1, -0.4, 0] }
+const VERDICT = [[0, bend2], [0.13, bend2], [0.24, judge], [0.35, crowd], [0.47, { ...crowd, handR: [-0.5, 1.68, 0.16] }], [0.57, crowd], [0.68, { ...judge, hand: [0.33, 1.42, 0.09], twist: -14, pitch: 6, handR: [-0.3, 1.15, 0.25] }], [0.77, { ...judge, hand: [0.33, 1.42, 0.09], twist: -14, pitch: 6, handR: [-0.3, 1.15, 0.25] }], [0.86, judge], [1, crowd]]
+
 export const FINISHES = {
   cheer: { mood: 'party', face: 'happy', secs: 0.9, y: 1.05, span: [0.62, 1.15], base: { elbow: [1, 0, 0.2] }, keys: [[0, crouch], [0.45, { hip: [0, 1.1, 0], pitch: -6, head: -12, hand: [0.36, 1.98, 0], foot: [0.2, 0.36, -0.1], toe: 40 }], [1, crouch]] },
   puff: { mood: 'strain', face: 'tired', secs: 1.15, y: 0.72, span: [0.6, 0.86], base: { foot: [0.2, 0.09, 0], hand: [0.21, 0.56, 0.12], elbow: [1, 0.1, -0.3], knee: [0.3, 0, 1] }, keys: [[0, { hip: [0, 0.76, -0.22], pitch: 60, bend: 12, head: -18 }], [0.45, { hip: [0, 0.78, -0.2], pitch: 47, bend: 4, head: -34 }], [1, { hip: [0, 0.76, -0.22], pitch: 60, bend: 12, head: -18 }]] },
@@ -90,9 +121,12 @@ export const FINISHES = {
   cpr: { duo: [{ at: [0, 0.3, 0], face: 'open', mood: 'dazed', gloom: true, dizzy: true, base: limp, keys: JOLTS }, { at: [-0.53, -0.12, Math.PI / 2], face: 'shock', mood: 'strain', base: kneel, keys: PUMPS }], swap: true, watch: true, secs: 4.4, fps: 24, y: 0.5, span: [1.0, 0.8], polar: 62, arc: [0.75, 0.5] },
   // After the scene in My Hero Academia: one on their knees with a school bag, the other looking down at them, and the low sun tearing past both.
   sunset: { duo: [{ at: [0, -0.72, 0], face: 'broken', bag: true, base: bowed, keys: SOBS }, { at: [0, 0.78, Math.PI], base: tall, keys: [[0, {}], [0.5, { pitch: 1.5, head: 25 }], [1, {}]] }], swap: true, burn: true, secs: 10, y: 0.8, span: [1.4, 0.95], polar: 84, arc: [-Math.PI / 2, 0.16], close: [0.6, 0.86] },
+  brawl: { duo: [{ at: [0, 0, 0], costume: 'red', face: 'strain', mood: 'work', base: box, keys: FIGHT[0] }, { at: [0, RING, Math.PI], costume: 'blue', face: 'grit', mood: 'work', base: box, keys: FIGHT[1] }], swap: true, ring: true, secs: 5.4, fps: 24, y: 0.84, z: RING / 2, span: [1.0, 0.95], polar: 79, arc: [Math.PI / 2 - 0.2, 0.6] },
+  // loop: where it starts over after the first time through.
+  champ: { duo: [{ at: [0.28, 0, 0], costume: 'red', face: 'tired', mood: 'strain', base: {}, keys: WON }, { at: [-0.35, 0, 0], costume: 'ref', face: 'happy', mood: 'party', base: {}, keys: VERDICT }], swap: true, ring: true, loop: 0.35, secs: 6.4, y: 0.95, span: [0.78, 1.0], polar: 84, arc: [0, 0.5] },
 }
 /** Names for the gallery. */
-export const FINISH_NAMES = { cheer: 'Victory Jump', puff: 'Out of Breath', out: 'Wiped Out', wobble: 'Dizzy', flare: 'Breakdance', bump: 'Fist Bump', rest: 'Back to Back', cpr: 'CPR', sunset: 'Sunset' }
+export const FINISH_NAMES = { cheer: 'Victory Jump', puff: 'Out of Breath', out: 'Wiped Out', wobble: 'Dizzy', flare: 'Breakdance', bump: 'Fist Bump', rest: 'Back to Back', cpr: 'CPR', sunset: 'Sunset', brawl: 'Brawl', champ: 'Champion' }
 /** The celebration for a workout. luck (0 to 1) is drawn when the workout starts, so looking again gives the same one.
  * Never the one from the workout before. With a friend around it is something the two of you do together. */
 export function pickFinish(luck, before, friend = false) {

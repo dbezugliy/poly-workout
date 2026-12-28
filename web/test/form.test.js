@@ -107,3 +107,18 @@ test('friends sharing the machine never touch, and their cables stay clear', () 
   }
   rig.group.position.set(0, 0, 0); rig.group.rotation.y = 0
 })
+test('in the brawl nothing ever lands, and nobody sinks into the floor', async () => {
+  const { poseAt } = await import('../src/rig.js'), two = FINISHES.brawl.duo.map((part) => { const r = new Rig(GRAY); r.group.position.set(part.at[0], 0, part.at[1]); r.group.rotation.y = part.at[2]; return [r, part] })
+  let least = 9
+  for (let i = 0; i < 130; i++) {
+    const [a, b] = two.map(([r, part]) => {
+      r.apply(liveliness(part.base, part.keys, i / 130), 0); r.group.updateMatrixWorld(true)
+      const at = (p) => r.body.localToWorld(p.clone()); return { head: at(r.head.position), chest: at(r.chest.pt), fists: r.hands.slice(0, 2).map(at), feet: r.shoes.map((s) => at(s.position)) }
+    })
+    for (const [x, y] of [[a, b], [b, a]]) {
+      for (const p of x.fists) { least = Math.min(least, p.distanceTo(y.head)); assert.ok(p.distanceTo(y.head) > 0.24, `head hit at ${(i / 130).toFixed(3)}: ${p.distanceTo(y.head).toFixed(2)}`); assert.ok(p.distanceTo(y.chest) > 0.24, `body hit at ${(i / 130).toFixed(3)}`) }
+      for (const p of x.feet) { assert.ok(p.y > 0.05, `foot in the floor at ${i}`); for (const q of y.feet) assert.ok(p.distanceTo(q) > 0.14, `kick lands at ${(i / 130).toFixed(3)}: ${p.distanceTo(q).toFixed(2)}`) }
+    }
+  }
+  assert.ok(least < 0.45, `never close: ${least}`)
+})

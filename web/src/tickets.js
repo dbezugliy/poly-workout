@@ -93,12 +93,12 @@ function bakeFinish(id) {
   const c = FINISHES[plain(id).slice(2)], parts = c.duo ? [...c.duo] : [c], pts = []
   if (c.duo) { mate ??= new Rig(STAND_IN); scene.add(mate.group) }
   const cast = parts.map((part, i) => [i ? mate : rig, part])
-  for (const [r, part] of cast) { const [x, z, turn] = part.at ?? [0, 0, 0]; r.group.position.set(x, 0, z); r.group.rotation.y = turn; r.express(part.face ?? null) }
+  for (const [r, part] of cast) { const [x, z, turn] = part.at ?? [0, 0, 0]; r.group.position.set(x, 0, z); r.group.rotation.y = turn; r.dress(part.costume); r.express(part.face ?? null) }
   const pose = (t) => { for (const [r, part] of cast) { r.apply(part.fn ? part.fn(t) : liveliness(part.base, part.keys, t), t); r.group.updateMatrixWorld(true) } }
   for (let i = 0; i < 10; i++) { pose(i / 10); for (const [r] of cast) pts.push(...r.points().map((p) => r.group.localToWorld(p))) }
   aim(pts, c.duo ? 62 : 28, plain(id) === 'f:out' ? 48 : 14, true)
   shoot(id, pose)
-  for (const [r] of cast) { r.group.position.set(0, 0, 0); r.group.rotation.y = 0; r.express(null) }
+  for (const [r] of cast) { r.group.position.set(0, 0, 0); r.group.rotation.y = 0; r.dress(); r.express(null) }
   if (c.duo) scene.remove(mate.group)
 }
 
