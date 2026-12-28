@@ -78,7 +78,6 @@ svg { display: block; fill: currentColor; }
 .ticket::before, .ticket::after { content: ''; position: absolute; top: -6px; width: 30px; height: 14px; background: #b9b4f0d9; z-index: 2; }
 .ticket::before { left: -6px; transform: rotate(-38deg); } .ticket::after { right: -6px; transform: rotate(38deg); }
 .ticket .pic { background: linear-gradient(160deg, #ffffff42 0 34%, #fff0 34.4%), linear-gradient(180deg, var(--g), color-mix(in srgb, var(--g) 62%, #fff)); overflow: hidden; }
-.ticket canvas { display: block; width: 100%; aspect-ratio: 1; image-rendering: pixelated; }
 .ticket .nm { display: flex; align-items: center; min-height: 40px; padding: 5px 4px 0; font-size: 16px; line-height: 1.12; }
 .ticket:active { transform: scale(1.05, .9); transition-duration: .08s; }
 .ticket.on { transform: rotate(0) scale(1.05); box-shadow: 0 0 0 5px var(--ink), 0 12px 0 5px #0a4f9a55; z-index: 3; }
@@ -91,8 +90,8 @@ svg { display: block; fill: currentColor; }
 
 /* sets, reps, weight */
 .card { background: var(--paper); clip-path: var(--cut); padding: 14px; margin-bottom: 14px; }
-.card .thumb { width: 84px; height: 84px; flex: none; image-rendering: pixelated; background: var(--g); }
-.solo > .row { flex-direction: column; align-items: stretch; } .solo .thumb { width: 100%; height: min(38vh, 340px); object-fit: contain; } .solo h3 { font-size: 22px; }
+.card .thumb { width: 84px; height: 84px; flex: none; }
+.solo > .row { flex-direction: column; align-items: stretch; } .solo .thumb { width: 100%; height: min(34vh, 320px); } .thumb .flip { aspect-ratio: auto; height: 100%; } .card:not(.solo) .rear p { display: none; } .card:not(.solo) .rear canvas { height: 100%; } .solo h3 { font-size: 22px; }
 .card h3 { font-size: 17px; }
 .step { display: grid; grid-template-columns: 74px 56px 1fr 56px; align-items: center; margin-top: 10px; gap: 6px; }
 .step .num { text-align: center; font-size: 25px; } .step .num small { font: 600 14px 'Chakra Petch'; text-transform: none; }
@@ -103,13 +102,8 @@ svg { display: block; fill: currentColor; }
 .hud { color: #fff; }
 .plate { display: inline-block; background: var(--ink); color: #fff; padding: 7px 14px 8px; clip-path: polygon(9px 0, 100% 0, calc(100% - 9px) 100%, 0 100%); font-size: 15px; }
 .hud h1 { font-size: clamp(26px, 8.4vw, 38px); paint-order: stroke; -webkit-text-stroke: 8px var(--ink); margin: 8px 0; animation: drop .7s var(--spring); }
-.pips { display: flex; gap: 8px; margin: 12px 0; }
-.pips button { flex: 1; min-height: 50px; background: #1b1e2ec7; color: #cdd9ee; font: 400 17px 'Zen Dots'; clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%); transition: transform .55s var(--spring), background .15s; }
-.pips .on { background: var(--teal); color: #fff; } .pips button:active { transform: scale(1.1, .8); }
 .finish { display: grid; grid-template-columns: 76px 1fr 76px; gap: 8px; }
 .finish .btn { min-height: 78px; padding-inline: 6px; } .finish .pm { font-size: 34px; }
-.load { display: flex; justify-content: center; align-items: baseline; gap: 14px; color: #fff; margin-bottom: 8px; }
-.load .num { font-size: 40px; paint-order: stroke; -webkit-text-stroke: 9px var(--ink); } .load small { font-size: 17px; }
 .combo { display: flex; gap: 6px; } .combo button { flex: 1; min-height: 48px; padding: 4px 8px; font-size: 14px; line-height: 1.1; background: #1b1e2ec7; color: #fff; clip-path: polygon(7px 0, 100% 0, calc(100% - 7px) 100%, 0 100%); transition: transform .5s var(--spring); }
 .combo .on { background: var(--sun); color: var(--ink); transform: scale(1.04); }
 
@@ -130,13 +124,57 @@ svg { display: block; fill: currentColor; }
 .bars { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 14px; } .bars .set { height: 130px; display: flex; align-items: flex-end; gap: 5px; border-bottom: 3px solid var(--ink); } .bars i { flex: 1; min-width: 0; height: calc(var(--v) * 1%); background: linear-gradient(100deg, #ffffff4d 0 40%, #fff0 40.5%), var(--c); font: 600 13px 'Chakra Petch'; font-style: normal; text-align: center; animation: grow .8s var(--spring) backwards; transform-origin: bottom; animation-delay: calc(var(--n) * 60ms + 200ms); position: relative; } .bars i span { position: absolute; left: -8px; right: -8px; top: -19px; } .bars p { text-align: center; font-size: 14px; } @keyframes grow { from { transform: scaleY(0); } }
 .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 8px; font-size: 14px; } .legend i { display: inline-block; width: 12px; height: 12px; margin-right: 6px; background: var(--c); }
 
+/* search, favorites, turning a ticket over */
+.find { min-height: 48px; font-size: 17px; background: var(--paper); clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%); padding: 0 18px; flex: none; }
+.chips.slide { overflow-x: auto; scrollbar-width: none; margin-inline: -16px; padding: 4px 16px; flex: none; } .chips.slide button { flex: none; padding: 0 15px; } .card .chips.slide { margin-inline: 0; padding-inline: 0; }
+.slide::-webkit-scrollbar { display: none; }
+.none { grid-column: 1 / -1; color: #fff; }
+.tk { display: block; width: 100%; text-align: left; } .ticket .pic { overflow: visible; background: none; }
+.flip { position: relative; aspect-ratio: 1; perspective: 700px; touch-action: pan-y; }
+.face { position: absolute; inset: 0; overflow: hidden; backface-visibility: hidden; -webkit-backface-visibility: hidden; transition: transform .7s var(--spring-soft); background: linear-gradient(160deg, #ffffff42 0 34%, #fff0 34.4%), linear-gradient(180deg, var(--g), color-mix(in srgb, var(--g) 62%, #fff)); }
+.face canvas { display: block; width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; }
+.rear { transform: rotateY(180deg); background: linear-gradient(160deg, #ffffff14 0 34%, #fff0 34.4%), #2d3248; } .over .rear { transform: rotateY(360deg); } .over .face:not(.rear) { transform: rotateY(180deg); }
+.rear canvas { height: calc(100% - 40px); } .rear p { position: absolute; left: 6px; right: 6px; bottom: 5px; font-size: 13px; line-height: 1.15; text-align: center; color: #ffb3a5; } .rear b { color: #ff7a63; } .rear span { display: block; }
+.fav, .turn { position: absolute; width: 48px; height: 48px; display: grid; place-items: center; z-index: 4; transition: transform .55s var(--spring); } .fav { left: 4px; top: 4px; color: #1b1e2e59; } .fav.on { color: var(--sun); } .fav svg { width: 30px; height: 30px; stroke: #fff; stroke-width: 1.6; paint-order: stroke; overflow: visible; } .fav.on svg { stroke: var(--ink); } .fav:active, .turn:active { transform: scale(1.3, .75); }
+.turn { right: 4px; bottom: 48px; color: #fff; display: none; } .ticket.on .turn { display: grid; } .turn svg { width: 40px; height: 40px; padding: 8px; background: var(--ink); clip-path: polygon(50% 0, 96% 24%, 90% 80%, 48% 100%, 6% 78%, 4% 26%); }
+
+.ticket .rear p { right: 54px; text-align: left; } .ticket:has(.over) .stamp { display: none; }
+
+/* logging sets */
+.who.mid { align-self: center; font-size: 20px; padding-right: 20px; }
+.last { align-self: flex-start; font-size: 14px; }
+.sets { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(82px, 1fr); gap: 6px; overflow-x: auto; scrollbar-width: none; margin: 8px -16px 12px; padding: 0 16px 2px; }
+.sets > div { display: grid; gap: 4px; background: #1b1e2ed9; padding: 6px; clip-path: var(--cut); align-content: end; } .sets .now { background: var(--sun); } .sets .done { background: #0f7f72; }
+.sets .was { text-align: center; font-size: 14px; color: #cdd9ee; } .sets .now .was { color: var(--ink); } .sets .done .was { color: #fff; }
+.sets .num { min-height: 48px; background: var(--paper); color: var(--ink); font-size: 18px; } .sets small { display: block; font: 600 12px 'Chakra Petch'; text-transform: none; }
+.sets button { transition: transform .5s var(--spring); } .sets button:active { transform: scale(1.1, .82); }
+.tick { min-height: 48px; display: grid; place-items: center; background: #ffffff2e; color: #fff; font: 400 18px 'Zen Dots'; } .sets .now .tick { background: var(--ink); } .sets .done .tick { background: var(--teal); } .tick svg { width: 28px; height: 28px; }
+.combo .done:not(.on) { background: var(--teal); }
+
+/* number pad, progress tower */
+.readout { text-align: center; font-size: 40px; background: var(--mist); padding: 12px; margin-bottom: 10px; } .readout small { font: 600 18px 'Chakra Petch'; text-transform: none; }
+.keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; } .keys .btn { min-height: 56px; font-size: 21px; }
+.step button.num { min-height: 48px; background: var(--mist); }
+.wrow .nil { color: #55637c; }
+.check { display: flex; align-items: center; gap: 10px; min-height: 48px; margin-top: 8px; } .check i { width: 30px; height: 30px; display: grid; place-items: center; background: var(--mist); color: #0000; } .check svg { width: 20px; } .check.on i { background: var(--teal); color: #fff; }
+.graph { display: block; width: 100%; } .graph .open { text-align: center; margin-top: 6px; color: #0b62b8; font-size: 15px; }
+.focus .chips button { background: var(--mist); } .focus .chips .on { background: var(--ink); } .say { min-height: 66px; margin: 12px 0; font-size: 17px; }
+.tower { max-height: 46vh; overflow-y: auto; padding: 6px 26px 0; border-bottom: 4px solid var(--ink); }
+.tower button { width: 100%; height: var(--h); display: flex; align-items: center; justify-content: space-between; padding: 0 18px; color: var(--ink); background: linear-gradient(100deg, #ffffff66 0 40%, #ffffff3d 40.300%), var(--c); animation: arrive .7s var(--spring) backwards; animation-delay: calc(var(--n) * 90ms + 200ms); transition: transform .55s var(--spring); }
+.tower .on { transform: scaleX(1.1); outline: 4px solid var(--ink); outline-offset: -4px; position: relative; z-index: 1; } .tower .num { font-size: 21px; } .tower small { font-size: 15px; }
+
+/* character creator */
+.maker { padding-top: 22px; } #maker { height: 218px; overflow-y: auto; margin: 4px 0 10px; } .maker .chips button { background: var(--mist); } .maker .chips .on { background: var(--ink); } #maker .chips { overflow-x: auto; scrollbar-width: none; } #maker .chips button { flex: 1 0 auto; padding: 0 13px; }
+#maker label { margin-top: 8px; } .swatches { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 4px; } .swatches button { width: 46px; height: 46px; flex: none; background: linear-gradient(125deg, #ffffff40 0 42%, #fff0 42.5%), var(--c); clip-path: polygon(50% 0, 96% 24%, 90% 80%, 48% 100%, 6% 78%, 4% 26%); transition: transform .5s var(--spring); } .swatches .on { transform: scale(1.18); background: radial-gradient(circle, var(--c) 0 48%, var(--ink) 50%); }
+.sizes { display: grid; grid-template-columns: 1fr 1fr; gap: 0 18px; }
+input[type=range] { appearance: none; -webkit-appearance: none; min-height: 40px; padding: 0; background: linear-gradient(var(--ink), var(--ink)) center / 100% 6px no-repeat; touch-action: pan-y; } input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 32px; height: 36px; background: var(--red); clip-path: polygon(50% 0, 100% 24%, 100% 76%, 50% 100%, 0 76%, 0 24%); }
+
 /* sheets, questions, new person */
 #over:empty { display: none; } #over { position: fixed; inset: 0; z-index: 20; display: flex; align-items: flex-end; background: #0b1c3aa6; }
 .sheet { width: 100%; max-height: 88%; overflow-y: auto; background: var(--paper); padding: 24px 18px calc(var(--bottom) + 18px); clip-path: polygon(0 16px, 34% 0, 100% 12px, 100% 100%, 0 100%); animation: sheet .65s var(--spring-soft); } .sheet h2 { font-size: 21px; margin-bottom: 8px; }
 .panel { background: var(--paper); clip-path: polygon(0 14px, 40% 0, 100% 10px, 100% 100%, 0 100%); margin: 0 -16px calc(var(--bottom) * -1); padding: 26px 18px calc(var(--bottom) + 16px); animation: sheet .7s var(--spring-soft); }
 input { width: 100%; min-height: 54px; padding: 0 14px; font: 600 20px 'Chakra Petch'; color: var(--ink); background: var(--mist); border: 0; border-radius: 0; user-select: text; -webkit-user-select: text; }
 label { display: block; margin: 12px 0 5px; font-size: 15px; color: #4a5870; }
-.looks { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; } .looks button { padding: 8px 0; background: var(--mist); font-size: 14px; display: grid; justify-items: center; gap: 4px; transition: transform .55s var(--spring); } .looks .on { background: var(--ink); color: #fff; transform: scale(1.07); }
 .toast { position: fixed; left: 50%; top: calc(var(--top) + 150px); z-index: 40; translate: -50%; background: var(--sun); color: var(--ink); padding: 11px 22px; font: 400 16px 'Zen Dots'; white-space: nowrap; clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%); animation: drop .6s var(--spring); }
 .burst { position: fixed; z-index: 45; pointer-events: none; } .burst i { position: absolute; clip-path: polygon(50% 0, 100% 85%, 0 100%); }
 @media (min-width: 620px) { .screen { padding-inline: calc(50% - 290px); } .dock { left: calc(50% - 290px); right: calc(50% - 290px); } .tickets { grid-template-columns: repeat(3, 1fr); } .sheet { max-width: 580px; margin: auto; } }

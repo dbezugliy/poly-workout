@@ -1,6 +1,6 @@
 // The big 3D view: room, lifter, slow orbiting camera, chunky pixels and a fisheye lens.
 import * as THREE from 'three'
-import { Rig, liveliness, LOOKS } from './rig.js'
+import { Rig, liveliness, GRAY } from './rig.js'
 import { Gear } from './gear.js'
 import { BY_ID, GROUPS, clipAt } from './exercises.js'
 import { buildRoom, STATIONS } from './room.js'
@@ -36,7 +36,7 @@ export class Stage {
     this.scene.add(this.sun, this.sun.target)
     this.room = buildRoom()
     this.scene.add(this.room.root)
-    this.rig = new Rig(LOOKS[0])
+    this.rig = new Rig(GRAY)
     this.scene.add(this.rig.group)
     this.angle = 0
     this.t = 0
@@ -66,14 +66,21 @@ export class Stage {
     }))
     this.quadScene = new THREE.Scene(); this.quadScene.add(this.quad)
   }
-  setLook(i) { this.rig.setLook(LOOKS[i] ?? LOOKS[0]); this.step(true) }
-  place(station, dz = 0) {
+  setLook(look) { this.rig.setLook(look); this.step(true) }
+  /** Closer views for the character creator. */
+  look(at) {
+    const face = at === 'face'
+    this.focus.y = face ? 1.57 : 0.95; this.span = face ? [0.3, 0.2] : [0.55, 1.06]; this.near = face ? 0.95 : 2.2
+    this.arc = [0, face ? 0.55 : 0.95]; this.lift(face ? 0.24 : 0.2)
+  }
+  place(station, dz = 0, side = 0) {
+    this.near = 2.2
     const s = STATIONS[station]
     this.station = s
     this.rig.group.rotation.y = s.turn
     // For cable work the lifter faces the machine, so step back until the pulley meets the column.
-    this.rig.group.position.set(s.x + dz, 0, s.z)
-    this.focus = new THREE.Vector3(s.x + dz, 1, s.z)
+    this.rig.group.position.set(s.x + dz, 0, s.z + side)
+    this.focus = new THREE.Vector3(s.x + dz, 1, s.z + side)
     this.arc = s.arc
   }
   setGear(gear) {
@@ -81,10 +88,10 @@ export class Stage {
     this.gear = gear
     if (gear) { this.rig.group.add(gear.group) }
   }
-  idle(kind = 'idle', title = 'Poly Workout', sub = "Let's go") {
+  idle(kind = 'idle', title = 'Gym', sub = "Let's go") {
     this.room.drawScreen(title, sub, kind === 'cheer' ? '#f4431f' : '#18a0ff')
     this.ex = null; this.clip = kind === 'cheer' ? CHEER : IDLE; this.secs = kind === 'cheer' ? 0.9 : 2.6
-    this.place('mats'); this.arc = [0.15, 1.2]; this.setGear(null); this.room.spare.visible = true
+    this.place('mats'); this.arc = [0.15, 1.2]; this.setGear(null); this.room.spare.visible = this.room.bands.visible = true
     this.focus.y = kind === 'cheer' ? 1.05 : 0.98
     this.span = [0.62, kind === 'cheer' ? 1.15 : 1.0]
     this.step(true)
@@ -92,9 +99,12 @@ export class Stage {
   play(id, sub) {
     const ex = BY_ID[id]
     this.ex = ex; this.secs = ex.secs; this.t = 0
-    this.place(ex.station, STATIONS[ex.station].facing ? ex.gear.cable.z + 0.02 : 0)
+    this.place(ex.station, STATIONS[ex.station].facing ? ex.gear.cable.z + 0.02 : 0,
+      // A single cable runs from one side column, so stand in front of that one.
+      STATIONS[ex.station].facing && (ex.gear.cable.mid || ex.gear.cable.one || ex.gear.cable.split) ? 0.72 - ex.gear.cable.x : 0)
     this.setGear(new Gear(ex, { inRoom: true }))
     this.room.spare.visible = !(ex.gear.bench || ex.gear.cross)
+    this.room.bands.visible = ex.station !== 'smith' && !STATIONS[ex.station].facing
     // Aim at the middle of the whole movement.
     const box = new THREE.Box3()
     for (let i = 0; i < 12; i++) { this.pose(i / 12); this.rig.points().forEach((p) => box.expandByPoint(p)) }
@@ -110,14 +120,14 @@ export class Stage {
   /** Distance at which the whole movement fits, whatever the screen shape. */
   distance() {
     const v = (this.cam.fov * Math.PI) / 360, h = Math.atan(Math.tan(v) * this.cam.aspect)
-    return Math.max(2.2, (this.span[0] * 1.12) / Math.sin(h), (this.span[1] * 1.8) / Math.tan(v) + this.span[0] * 0.5)
+    return Math.max(this.near, (this.span[0] * 1.12) / Math.sin(h), (this.span[1] * 1.8) / Math.tan(v) + this.span[0] * 0.5)
   }
   /** Moves the picture up by a share of the screen, to clear the controls. */
   lift(k) { this.up = k; this.w = 0 }
   pose(t) {
     const [src, k] = this.ex ? clipAt(this.ex, t) : [this.clip, t]
     this.rig.apply(liveliness(src.base, src.keys, k))
-    this.gear?.update(this.rig.hands)
+    this.gear?.update(this.rig.hands, t)
   }
   step(force) {
     const f = Math.floor(this.t * FPS)

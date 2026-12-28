@@ -202,7 +202,8 @@ export function buildRoom() {
   // pull-up bar on its white brackets
   r.cyl(0.024, 1.36, '#22242e', 3.4, 2.14, 2.2, 0, 0, PI / 2, 7)
   for (const s of [-1, 1]) r.box(0.06, 0.62, 0.06, '#fbfaf4', 3.4 + s * 0.66, 2.4, 2.2)
-  r.box(0.05, 0.42, 0.02, '#ffc62b', 2.86, 1.95, 2.19, 0, 0, 0.03).box(0.05, 0.42, 0.02, '#e8ac14', 2.9, 1.95, 2.23, 0, 0, -0.03).box(0.08, 1.0, 0.02, '#6a3fa8', 3.96, 1.65, 2.2)
+  const b = new Build()   // on their own, so cable work can hide them from the camera's path
+  b.box(0.05, 0.42, 0.02, '#ffc62b', 2.86, 1.95, 2.19, 0, 0, 0.03).box(0.05, 0.42, 0.02, '#e8ac14', 2.9, 1.95, 2.23, 0, 0, -0.03).box(0.08, 1.0, 0.02, '#6a3fa8', 3.96, 1.65, 2.2)
   // ping pong table
   r.box(1.5, 0.05, 2.7, '#2f49b8', 11.6, 0.76, 3.1).box(1.52, 0.012, 0.03, '#fff', 11.6, 0.79, 1.77).box(0.02, 0.012, 2.7, '#fff', 11.6, 0.79, 3.1).box(1.7, 0.15, 0.015, '#22242e', 11.6, 0.86, 3.1)
   for (const [x, z] of [[10.95, 2], [12.25, 2], [10.95, 4.2], [12.25, 4.2]]) r.box(0.06, 0.74, 0.06, '#1b2a6b', x, 0.37, z)
@@ -225,6 +226,7 @@ export function buildRoom() {
   r.cyl(0.09, 0.05, '#22242e', 5.75, 0.09, 2.7, 0, 0, PI / 2, 10).cyl(0.012, 0.26, '#8d95a8', 5.75, 0.09, 2.7, 0, 0, PI / 2, 5)
   r.cyl(0.075, 0.7, '#2a6cf0', 3.9, 0.09, 0.95, PI / 2, 0, 0.7, 9)
   root.add(r.mesh(mat))
+  const bands = b.mesh(mat); root.add(bands)
 
   const machine = smithMachine(); machine.position.set(1.25, 0, 2.2); machine.rotation.y = PI / 2; root.add(machine)
   const spare = bench(0); spare.position.set(3.15, 0, 5.2); spare.rotation.y = PI / 2; root.add(spare)
@@ -250,9 +252,9 @@ export function buildRoom() {
     g.fillStyle = '#1b1e2e'; g.fillRect(0, 0, 256, 4); g.fillRect(0, 140, 256, 4); g.fillRect(0, 0, 4, 144); g.fillRect(252, 0, 4, 144)
     screenTex.needsUpdate = true
   }
-  drawScreen('POLY WORKOUT', "LET'S GO", '#18a0ff')
+  drawScreen('GYM', "LET'S GO", '#18a0ff')
 
-  return { root, walls, spare, drawScreen, size: { W, D, H }, cull(cam) {
+  return { root, walls, spare, bands, drawScreen, size: { W, D, H }, cull(cam) {
     walls.north.visible = cam.z > 0.15; walls.south.visible = cam.z < D - 0.15
     walls.west.visible = cam.x > 0.15; walls.east.visible = cam.x < W - 0.15
   } }
@@ -285,6 +287,7 @@ function notesTexture() {
 export const STATIONS = {
   smith: { x: 1.25, z: 2.2, turn: PI / 2, arc: [PI / 2, 1.1] },
   cable: { x: 1.25, z: 2.2, turn: -PI / 2, arc: [PI / 2, 1.15], facing: true },
+  wall: { x: 0.02, z: 6.4, turn: PI / 2, arc: [PI / 2, 1.1] },
   dips: { x: 3.0, z: 4.0, turn: PI / 2 },
   mats: { x: 7.05, z: 3.8, turn: 0 },
   pullbar: { x: 3.4, z: 2.2, turn: PI },

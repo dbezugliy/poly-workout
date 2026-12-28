@@ -60,13 +60,23 @@ export class Gear {
     this.oneHeld ||= !!(g.db && g.one)
     if (g.wheel) this.wheel = add(group(at(cyl(0.11, 0.06, '#2b2e3a', 10), 0, 0, 0, 0, 0, Math.PI / 2), at(cyl(0.07, 0.07, RED, 8), 0, 0, 0, 0, 0, Math.PI / 2), at(cyl(0.017, 0.32, STEEL, 6), 0, 0, 0, 0, 0, Math.PI / 2)))
     if (g.cable) {
-      this.cables = (g.cable.one ? [1] : [1, -1]).map((s) => {
-        const line = add(cyl(0.007, 1, '#2b2e3a', 4)), anchor = V(s * g.cable.x, g.cable.y, g.cable.z)
-        add(at(cyl(0.05, 0.05, RED, 8), anchor.x, anchor.y, anchor.z, 0, 0, Math.PI / 2))
-        return { line, anchor, i: s > 0 ? 0 : 1 }
+      const c = g.cable, single = c.mid || c.one || c.split
+      // hands: which hand each cable ends at; -1 is the middle of the bar.
+      this.cables = (c.mid ? [-1] : c.one ? [0] : [0, 1]).map((i) => {
+        const line = add(cyl(0.007, 1, '#2b2e3a', 4)), anchor = V(single ? c.x : i ? -c.x : c.x, c.y, c.z)
+        return { line, anchor, i }
       })
-      if (!inRoom) for (const s of [1, -1]) add(at(box(0.09, 2.15, 0.09, FRAME), s * Math.max(0.5, g.cable.x), 1.07, g.cable.z + 0.06))
+      for (const x of single ? [c.x] : [c.x, -c.x]) {
+        add(at(cyl(0.05, 0.05, RED, 8), x, c.y, c.z, 0, 0, Math.PI / 2))
+        if (!inRoom) add(at(box(0.09, 2.15, 0.09, FRAME), x, 1.07, c.z + 0.07))
+      }
     }
+    if (g.rope) {
+      const pts = Array.from({ length: 13 }, (_, i) => { const a = (i / 12) * Math.PI; return V(Math.cos(a) * 0.38, -Math.sin(a) * 0.97, 0) })
+      this.rope = add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 16, 0.011, 4), mat(RED)))
+    }
+    if (g.rack) [0.6, 0.8, 1, 1.2].forEach((k, i) => { const d = add(dumbbell('z')); d.scale.setScalar(k); d.position.set(-0.45 + i * 0.3, 0.065 * k, 0.5) })
+    if (g.wall && !inRoom) add(at(box(1.1, 1.75, 0.06, '#e6e9e6'), 0, 0.875, -0.02))
     if (g.hang && !inRoom) {
       add(at(cyl(0.024, 1.3, '#2b2e3a', 6), 0, 2.14, 0, 0, 0, Math.PI / 2))
       for (const s of [-1, 1]) add(at(box(0.05, 0.4, 0.05, '#f7f5ee'), s * 0.62, 2.32, 0))
@@ -75,7 +85,7 @@ export class Gear {
     if (g.stairs && !inRoom) for (let i = 1; i < 4; i++) add(at(box(0.8, 0.2 * (i + 1), 0.28, i % 2 ? '#d98d58' : '#e8a06a'), 0, 0.1 * (i + 1), 0.1 + i * 0.28))
     if (g.raiser) { const y = g.step; add(at(box(0.72, 0.07, 0.34, '#2f8f98'), 0, y + 0.125, 0.14)); for (const s of [-1, 1]) add(at(box(0.2, 0.09, 0.36, '#8b3fc4'), s * 0.26, y + 0.045, 0.14)) }
   }
-  update(hands) {
+  update(hands, t = 0) {
     const [L, R] = hands, mid = V().addVectors(L, R).multiplyScalar(0.5)
     if (this.bar) this.bar.position.copy(mid)
     if (this.held) this.held.forEach((m, i) => m.position.copy(this.oneHeld ? mid : hands[i]))
@@ -83,8 +93,11 @@ export class Gear {
     if (this.ex.gear.plate === 'two') this.held.forEach((m, i) => { m.position.y -= 0.13; m.position.x += i ? -0.03 : 0.03 })
     if (this.kb) { this.kb.position.copy(mid); if (this.ex.id === 'swing') this.kb.rotation.x = -Math.max(0, (mid.y - 0.6) * 2) }
     if (this.wheel) { this.wheel.position.copy(mid); this.wheel.rotation.x = mid.z * 9 }
+    if (this.rope) { this.rope.position.copy(mid); this.rope.rotation.x = (t - 0.5) * Math.PI * 2 }
+    // Up the ladder and back: the dumbbells in hand grow and shrink with each curl.
+    if (this.ex.gear.rack) { const k = [0.75, 1, 1.25, 1][Math.min(3, Math.floor(t * 4))]; this.held.forEach((m) => m.scale.setScalar(k)) }
     this.cables?.forEach(({ line, anchor, i }) => {
-      const end = hands[i], d = V().subVectors(anchor, end)
+      const end = i < 0 ? mid : hands[i], d = V().subVectors(anchor, end)
       line.position.copy(end).addScaledVector(d, 0.5)
       line.scale.y = d.length()
       line.quaternion.setFromUnitVectors(V(0, 1, 0), d.normalize())

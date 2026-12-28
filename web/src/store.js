@@ -1,32 +1,41 @@
-// Profiles, saved weights, the workout in progress and past sessions. No screen code here, so it can be tested alone.
-import { BY_ID, SECTIONS } from './exercises.js'
+// Profiles, progress, the workout in progress and past sessions. No screen code here, so it can be tested alone.
+import { BY_ID, SECTIONS, EXERCISES, GROUPS, typesOf } from './exercises.js'
+import { GRAY } from './rig-look.js'
 
-export const BENCH = { 12: 145, 8: 150, max: 180 }
-const SCALE = { 12: 1, 8: BENCH[8] / BENCH[12], max: BENCH.max / BENCH[12] }
 export const STEP = 5
-const round = (n) => Math.max(STEP, Math.round(n / STEP) * STEP)
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6)
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
+export const isWeighted = (id) => !!BY_ID[id].weighted
 
-export const isWeighted = (id) => BY_ID[id].seed > 0
-export const slotFor = (reps) => (reps <= 1 ? 'max' : reps >= 10 ? '12' : '8')
+export const newProfile = (name, char) => ({ id: uid(), name: name.trim().slice(0, 14) || 'Lifter', char: { ...GRAY, ...char }, w: {}, favs: {}, types: {}, sessions: [], draft: null })
 
-export function newProfile(name, look = 0, bench = BENCH[12]) {
-  return { id: uid(), name: name.trim().slice(0, 14) || 'LIFTER', look, bench, w: {}, sessions: [], draft: null }
+// ---- progress. p.w[id] = { hist: { 12: [{ v, t }], 8, max, best }, useMax }
+// Every entry is a step up from the one before. Weighted moves track lb at 12 and 8 reps, and a max if switched on.
+// Bodyweight moves track their best reps or seconds.
+export const slotsOf = (p, id) => (isWeighted(id) ? ['12', '8', ...(p.w[id]?.useMax ? ['max'] : [])] : ['best'])
+export const slotFor = (reps) => (reps >= 12 ? '12' : reps >= 8 ? '8' : reps === 1 ? 'max' : null)
+export const histOf = (p, id, slot) => p.w[id]?.hist?.[slot] ?? []
+export const current = (p, id, slot) => histOf(p, id, slot).at(-1)?.v ?? null
+const entry = (p, id) => { const w = (p.w[id] ??= {}); w.hist ??= {}; return w }
+
+/** You did better: adds a step. Several gains on one day count as one step. Returns true if it was better. */
+export function improve(p, id, slot, v, t) {
+  if (!v || v <= (current(p, id, slot) ?? 0)) return false
+  const h = (entry(p, id).hist[slot] ??= [])
+  if (h.length && dayKey(h.at(-1).t) === dayKey(t)) h.pop()
+  h.push({ v, t })
+  return true
 }
-/** Saved weight for an exercise at a rep range, or a starting guess scaled from the profile's bench. */
-export function weightOf(p, id, slot) {
-  const saved = p.w[id]?.[slot]
-  if (saved != null) return saved
-  const seed = BY_ID[id].seed
-  return seed ? round(seed * (p.bench / BENCH[12]) * SCALE[slot]) : 0
-}
-export function setWeight(p, id, slot, lb) { (p.w[id] ??= {})[slot] = Math.max(0, Math.min(995, lb)) }
-export const repsOf = (p, id) => p.w[id]?.reps ?? BY_ID[id].reps ?? 12
-export function makePick(p, id, sets) {
-  const reps = repsOf(p, id)
-  return { ex: id, sets, reps, lb: weightOf(p, id, slotFor(reps)) }
+/** Typed in by hand. Going lower is a correction, so steps above the new number go away. */
+export function setCurrent(p, id, slot, v, t = Date.now()) {
+  const h = (entry(p, id).hist[slot] ??= [])
+  if (!v) { h.length = 0; return }
+  v = clamp(Math.round(v * 10) / 10, 1, 9999)
+  while (h.length && (h.at(-1).v > v || (h.at(-1).v < v && dayKey(h.at(-1).t) === dayKey(t)))) h.pop()
+  if (h.at(-1)?.v !== v) h.push({ v, t })
 }
 
+// ---- choosing
 export const newDraft = (now = Date.now()) => ({ start: now, section: SECTIONS[0].id, picks: [], done: [], items: [], live: null })
 export function togglePick(draft, id) {
   const max = SECTIONS.find((s) => s.id === draft.section).max
@@ -36,33 +45,84 @@ export function togglePick(draft, id) {
   else return false
   return true
 }
-export function startLive(p, list, now = Date.now()) {
+export const isFav = (p, section, id) => !!p.favs[section]?.includes(id)
+export function toggleFav(p, section, id) {
+  const f = (p.favs[section] ??= [])
+  p.favs[section] = f.includes(id) ? f.filter((x) => x !== id) : [...f, id]
+}
+export function search(list, text) {
+  const words = text.toLowerCase().replace(/[^a-z0-9 ]/g, '').split(' ').filter(Boolean)
+  return list.filter((e) => { const hay = `${e.name} ${GROUPS[e.group].name}`.toLowerCase().replace(/[^a-z0-9 ]/g, ''); return words.every((w) => hay.includes(w) || hay.replace(/ /g, '').includes(w)) })
+}
+/** Tickets for a section: this section's favorites first, then what suits it. */
+export function ticketsFor(p, sec, group, text) {
+  const all = EXERCISES.filter((e) => !e.of), fav = (e) => isFav(p, sec.id, e.id)
+  const list = text ? search(all, text) : all.filter((e) => (group === 'all' ? fav(e) || e.cats.includes(sec.key) : e.group === group))
+  const big = 'sf'.includes(sec.key) ? 1 : 0   // accessory moves lead the superset and finisher
+  return list.map((e, i) => [e, i]).sort(([a, i], [b, j]) => fav(b) - fav(a) || big * (a.cats.includes('m') - b.cats.includes('m')) || i - j).map(([e]) => e)
+}
+
+/** The last finished session of an exercise. */
+export function lastTime(p, id) {
+  for (let i = p.sessions.length - 1; i >= 0; i--) { const k = p.sessions[i].items.find((x) => x.ex === id); if (k) return { sets: k.sets, t: p.sessions[i].start } }
+  return null
+}
+export function makePick(p, id, n, exact = false) {
+  if (!exact) id = p.types[id] ?? id
+  const ex = BY_ID[id], last = lastTime(p, id)
+  const reps = last?.sets[0]?.reps || ex.reps || 12
+  return { ex: id, n: ex.ladder ?? n, reps, lb: suggest(p, id, reps) }
+}
+/** Weight to start from: your number for that rep range, or empty if you have none yet. */
+export function suggest(p, id, reps) {
+  if (!isWeighted(id)) return 0
+  return current(p, id, slotFor(reps) ?? '8') ?? lastTime(p, id)?.sets[0]?.lb ?? null
+}
+/** Weights for each set. A ladder climbs by 5 lb to the middle and comes back down. */
+export const plan = (k) => Array.from({ length: k.n }, (_, i) => ({ lb: k.lb && BY_ID[k.ex].ladder ? k.lb + Math.min(i, k.n - 1 - i) * STEP : k.lb, reps: k.reps, done: false }))
+
+// ---- lifting
+export function startLive(p, picks, now = Date.now()) {
   const d = p.draft
-  d.live = { section: d.section, list, i: 0, round: 0, t0: now }
-  for (const k of list) {
-    const w = (p.w[k.ex] ??= {})
-    w.reps = k.reps
-    // First time doing something: what you chose becomes your number.
-    if (w[slotFor(k.reps)] == null) setWeight(p, k.ex, slotFor(k.reps), k.lb)
-  }
+  d.live = { section: d.section, list: picks.map((k) => ({ ex: k.ex, sets: plan(k) })), i: 0, s: 0, t0: now }
+  for (const k of picks) if (typesOf(k.ex).length) p.types[BY_ID[k.ex].of ?? k.ex] = k.ex
   d.picks = []
 }
-/** The plus and minus next to Finish: changes this set and what the app suggests next time. */
-export function nudge(p, k, dir) {
-  if (isWeighted(k.ex)) {
-    const lb = Math.max(STEP, Math.min(995, k.lb + dir * STEP))
-    k.up = (k.up ?? 0) + lb - k.lb; k.lb = lb
-    setWeight(p, k.ex, slotFor(k.reps), lb)
-  } else {
-    const by = BY_ID[k.ex].timed ? 5 : 1, reps = Math.max(1, Math.min(600, k.reps + dir * by))
-    k.up = (k.up ?? 0) + reps - k.reps; k.reps = reps
-    ;(p.w[k.ex] ??= {}).reps = reps
-  }
+/** Changes one set. A new weight also carries to the later sets that still had the old one. */
+export function editSet(k, i, field, v) {
+  const old = k.sets[i][field]
+  v = field === 'lb' ? (v == null ? null : clamp(Math.round(v * 10) / 10, 0, 1500)) : clamp(Math.round(v || 0), 0, 3600)
+  k.sets[i][field] = v
+  if (field === 'lb' && !BY_ID[k.ex].ladder) for (let j = i + 1; j < k.sets.length && !k.sets[j].done && k.sets[j].lb === old; j++) k.sets[j].lb = v
 }
-/** Files the running section and moves on. Returns the next section id, or null when all are done. */
-export function finishLive(p) {
+/** Ticks a set off and moves to what comes next: the next superset move, or the next round. */
+export function tick(live) {
+  const k = live.list[live.i]
+  k.sets[live.s].done = true
+  const n = live.list.length, rounds = Math.max(...live.list.map((x) => x.sets.length))
+  for (let step = 1; step <= n * rounds; step++) {
+    const at = live.s * n + live.i + step, i = at % n, s = Math.floor(at / n) % rounds
+    if (live.list[i].sets[s] && !live.list[i].sets[s].done) { live.i = i; live.s = s; return true }
+  }
+  return false
+}
+export const unticked = (live) => live.list.reduce((a, k) => a + k.sets.filter((s) => !s.done).length, 0)
+export const ticked = (live) => live.list.reduce((a, k) => a + k.sets.filter((s) => s.done).length, 0)
+/** Files the running section, records progress and moves on. Returns the next section id, or null when all are done. */
+export function finishLive(p, everything) {
   const d = p.draft
-  d.items.push(...d.live.list.map((k) => ({ ...k, section: d.live.section })))
+  for (const k of d.live.list) {
+    const sets = k.sets.filter((s) => everything || s.done).map(({ lb, reps }) => ({ lb: lb ?? 0, reps }))
+    if (!sets.length) continue
+    const item = { ex: k.ex, section: d.live.section, sets }
+    for (const s of sets) {
+      const slot = isWeighted(k.ex) ? slotFor(s.reps) : 'best', v = isWeighted(k.ex) ? s.lb : s.reps
+      if (!slot || (slot === 'max' && !p.w[k.ex]?.useMax)) continue
+      const was = current(p, k.ex, slot)
+      if (improve(p, k.ex, slot, v, d.start) && was) item.up = Math.max(item.up ?? 0, v - was)
+    }
+    d.items.push(item)
+  }
   if (!d.done.includes(d.live.section)) d.done.push(d.live.section)
   d.live = null
   const next = SECTIONS.find((s) => !d.done.includes(s.id))
@@ -78,6 +138,7 @@ export function completeWorkout(p, now = Date.now()) {
   return s
 }
 
+// ---- calendar
 export const dayKey = (t) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
 export function byDay(p) {
   const m = {}
@@ -89,31 +150,66 @@ export function monthCells(year, month) {
   const lead = new Date(year, month, 1).getDay(), n = new Date(year, month + 1, 0).getDate()
   return [...Array(lead).fill(null), ...Array.from({ length: n }, (_, i) => dayKey(new Date(year, month, i + 1, 12)))]
 }
+export const setText = (id, s) => { const r = `${s.reps}${BY_ID[id].timed ? 's' : ''}`; return s.lb ? `${s.lb}×${r}` : r }
+/** "4 × 12 · 145 lb" when all sets match, otherwise each set. */
 export function amount(k) {
-  const ex = BY_ID[k.ex]
-  if (!ex) return ''
-  const reps = ex.timed ? `${k.reps} sec` : isWeighted(k.ex) && k.reps === 1 ? 'max' : k.reps
-  return `${k.sets} × ${reps}${k.lb ? ` · ${k.lb} lb` : ''}`
+  const t = k.sets.map((s) => setText(k.ex, s)), a = k.sets[0]
+  if (new Set(t).size > 1) return t.join(', ')
+  return `${k.sets.length} × ${a.reps}${BY_ID[k.ex].timed ? ' sec' : ''}${a.lb ? ` · ${a.lb} lb` : ''}`
 }
 
+// ---- saving
 const KEY = 'poly-workout'
-const empty = () => ({ v: 1, active: null, profiles: [] })
-/** Drops anything that refers to exercises this version does not know, so an old or odd file never stops the app. */
+const empty = () => ({ v: 2, active: null, profiles: [] })
+const OLD_LOOKS = [
+  { skin: '#f0c49c', hair: '#3f5bd6', top: '#f2f0e6', bottom: '#23263a', shoe: '#f4431f', accent: '#f4431f', style: 1 },
+  { skin: '#c98a5e', hair: '#23181c', top: '#ffb81f', bottom: '#3b4a34', shoe: '#f7f5ee', accent: '#ffb81f', style: 2 },
+  { skin: '#f6d3b8', hair: '#e8622c', top: '#2fc4b2', bottom: '#2a3150', shoe: '#2a3150', accent: '#2fc4b2', style: 4 },
+  { skin: '#7d5138', hair: '#e9e4d8', top: '#2b2d3a', bottom: '#f4431f', shoe: '#e9e4d8', accent: '#18a0ff', style: 5 },
+]
+/** Version 1 kept one weight per rep range and one number for all sets. */
+function upgrade(p) {
+  const old = p.w ?? {}, item = ({ ex, sets, reps, lb, up, section }) => ({ ex: ex === 'stairway' ? 'stairrun' : ex, section, sets: Array.from({ length: sets }, () => ({ lb: lb ?? 0, reps })), ...(up > 0 ? { up } : {}) })
+  const past = [...(p.sessions ?? []).flatMap((s) => s.items.map((k) => ({ ...k, t: s.start }))), ...(p.draft?.items ?? []).map((k) => ({ ...k, t: p.draft.start }))]
+  p.char = { ...GRAY, ...(OLD_LOOKS[p.look] ?? OLD_LOOKS[0]) }
+  p.w = {}; delete p.look; delete p.bench
+  for (const [id, w] of Object.entries(old)) {
+    if (!BY_ID[id] || id === 'stairway') continue
+    if (isWeighted(id)) {
+      for (const slot of ['12', '8', 'max']) if (w[slot]) {
+        // Rebuild the steps from past sessions, ending at the saved number.
+        for (const k of past) if (k.ex === id && (k.reps <= 1 ? 'max' : k.reps >= 10 ? '12' : '8') === slot && k.lb <= w[slot]) improve(p, id, slot, k.lb, k.t)
+        improve(p, id, slot, w[slot], p.draft?.start ?? past.at(-1)?.t ?? Date.now())
+        if (slot === 'max') p.w[id].useMax = true
+      }
+    } else for (const k of past) if (k.ex === id) improve(p, id, 'best', k.reps, k.t)
+  }
+  for (const s of p.sessions ?? []) s.items = s.items.map(item)
+  if (p.draft) {
+    p.draft.items = (p.draft.items ?? []).map(item)
+    const L = p.draft.live
+    if (L) p.draft.live = { section: L.section, t0: L.t0, i: 0, s: 0, list: L.list.map((k) => ({ ex: k.ex === 'stairway' ? 'stairrun' : k.ex, sets: Array.from({ length: k.sets }, (_, i) => ({ lb: k.lb, reps: k.reps, done: i < (L.round ?? 0) })) })) }
+  }
+}
+/** Brings any saved file up to date and drops exercises this version does not know, so old or odd data never stops the app. */
 export function clean(raw) {
   const s = raw && Array.isArray(raw.profiles) ? raw : empty()
   for (const p of s.profiles) {
-    p.w ??= {}; p.sessions ??= []; p.bench ??= BENCH[12]; p.look ??= 0
+    if (!p.char) upgrade(p)
+    p.char = { ...GRAY, ...p.char }
+    p.w ??= {}; p.favs ??= {}; p.types ??= {}; p.sessions ??= []
     const d = p.draft
     if (d) {
-      d.picks = (d.picks ?? []).filter((x) => BY_ID[x])
-      if (d.live) { d.live.list = d.live.list.filter((k) => BY_ID[k.ex]); d.live.i = 0; if (!d.live.list.length) d.live = null }
+      d.picks = (d.picks ?? []).filter((x) => BY_ID[x]); d.items ??= []; d.done ??= []
+      if (d.live) { const n = d.live.list.length; d.live.list = d.live.list.filter((k) => BY_ID[k.ex] && k.sets?.length); if (d.live.list.length !== n) d.live.i = d.live.s = 0; if (!d.live.list.length) d.live = null }
     }
   }
+  s.v = 2
   if (!s.profiles.some((p) => p.id === s.active)) s.active = s.profiles[0]?.id ?? null
   return s
 }
 export function load() {
-  try { return clean(JSON.parse(globalThis.Native ? Native.load() : localStorage.getItem(KEY))) } catch { return empty() }
+  try { return clean(JSON.parse(globalThis.Native ? Native.load() : localStorage.getItem(KEY))) } catch (e) { console.error(e); return empty() }
 }
 export function save(state) {
   const text = JSON.stringify(state)
