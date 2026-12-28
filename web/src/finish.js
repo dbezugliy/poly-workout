@@ -1,4 +1,4 @@
-// What the lifter does once the workout is over. One of these is picked at random.
+// What the lifter does once the workout is over. One of these is drawn when a workout starts.
 // A clip has either base + keys like an exercise, or fn(t) for moves where the whole body tips over.
 import * as THREE from 'three'
 import { STAND } from './rig.js'
@@ -91,9 +91,11 @@ export const FINISHES = {
   // After the scene in My Hero Academia: one on their knees with a school bag, the other looking down at them, and the low sun tearing past both.
   sunset: { duo: [{ at: [0, -0.72, 0], face: 'broken', bag: true, base: bowed, keys: SOBS }, { at: [0, 0.78, Math.PI], base: tall, keys: [[0, {}], [0.5, { pitch: 1.5, head: 25 }], [1, {}]] }], swap: true, burn: true, secs: 10, y: 0.8, span: [1.4, 0.95], polar: 84, arc: [-Math.PI / 2, 0.16], close: [0.6, 0.86] },
 }
-let last
-/** Never the same one twice in a row. With a friend around it is something the two of you do together. */
-export function pickFinish(friend = false, rnd = Math.random) {
-  const list = Object.keys(FINISHES).filter((k) => k !== last && !!FINISHES[k].duo === !!friend)
-  return (last = list[Math.floor(rnd() * list.length)])
+/** Names for the gallery. */
+export const FINISH_NAMES = { cheer: 'Victory Jump', puff: 'Out of Breath', out: 'Wiped Out', wobble: 'Dizzy', flare: 'Breakdance', bump: 'Fist Bump', rest: 'Back to Back', cpr: 'CPR', sunset: 'Sunset' }
+/** The celebration for a workout. luck (0 to 1) is drawn when the workout starts, so looking again gives the same one.
+ * Never the one from the workout before. With a friend around it is something the two of you do together. */
+export function pickFinish(luck, before, friend = false) {
+  const list = Object.keys(FINISHES).filter((k) => k !== before && !!FINISHES[k].duo === !!friend)
+  return list[Math.floor(luck * list.length)]
 }

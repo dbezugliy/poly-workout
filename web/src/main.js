@@ -4,11 +4,11 @@ import './style.css'
 import * as S from './store.js'
 import { EXERCISES, BY_ID, GROUPS, sectionOf, MUSCLES, muscles, typesOf } from './exercises.js'
 import { loadDare, dareReady, findDare, addDare, dareUrl, FOCUS, TYPE, LEVEL, GEAR } from './dare.js'
-import { pickFinish } from './finish.js'
+import { pickFinish, FINISHES, FINISH_NAMES } from './finish.js'
 import { GRAY, HAIR, TOPS, BOTTOMS, SIZES, SHAPES, EYES, MOUTHS, GLASSES, toHsl, fromHsl, skinAt, skinPos, safeLook } from './rig-look.js'
 import { Link, newCode, cleanCode, showCode } from './buddy.js'
 import { Stage } from './stage.js'
-import { mountTickets, tickTickets, setTicketLook, dropBig } from './tickets.js'
+import { STAND_IN, mountTickets, tickTickets, setTicketLook, dropBig } from './tickets.js'
 import { wipe, burst, thump, buzz } from './motion.js'
 
 const $ = (s, r = document) => r.querySelector(s)
@@ -109,7 +109,16 @@ const screens = {
   crew() {
     return `<div class="screen"><h1 class="logo">Who's<br><b>lifting?</b></h1><div class="space"></div><div class="stagger">
       ${state.profiles.map((p, i) => `<div class="card row ${p.id === state.active ? 'me' : ''}" style="--n:${i};margin-bottom:8px;padding:9px 12px"><button class="row grow" style="text-align:left;min-height:46px" data-do="be:${p.id}">${gem(p.char)}<span class="grow"><b style="font-size:18px">${esc(p.name)}</b><br>${Object.keys(S.byDay(p)).length} workout days</span></button><button class="btn small paper" data-do="edit:${p.id}">Edit</button></div>`).join('')}</div>
-      <button class="btn sky wide" data-do="new-person">Add a person</button></div>`
+      <button class="btn sky wide" data-do="new-person">Add a person</button><button class="btn small paper wide" style="margin-top:8px" data-do="go:gallery">Celebrations ${unlocked().length} of ${Object.keys(FINISHES).length}</button></div>`
+  },
+  gallery() {
+    const box = (k) => me().seen[k] ? `<button class="won" data-do="replay:${k}"><canvas data-ex="f:${k}" aria-hidden="true"></canvas><b>${FINISH_NAMES[k]}</b></button>` : '<div class="won no" role="img" aria-label="Not unlocked yet"><i class="num">?</i></div>'
+    const row = (title, duo) => `<h3>${title}</h3><div class="wins">${Object.keys(FINISHES).filter((k) => !!FINISHES[k].duo === duo).map(box).join('')}</div>`
+    return `<div class="screen solid full"><div class="row"><button class="btn back paper" data-do="go:crew" aria-label="Back">${icon.back}</button><div class="grow"><h2 class="title">Celebrations</h2><p class="sub">${esc(me().name)}, ${unlocked().length} of ${Object.keys(FINISHES).length}</p></div></div>
+      <div class="scroll gallery"><p>Complete a workout to unlock the one you get at the end.</p>${row('On your own', false)}${row('With a buddy', true)}</div></div>`
+  },
+  replay() {
+    return `<div class="screen" style="padding-bottom:calc(var(--bottom) + 14px)"><div class="row"><button class="btn back paper" data-do="go:gallery" aria-label="Back">${icon.back}</button><h1 class="logo grow" style="font-size:24px">${FINISH_NAMES[replaying]}</h1></div></div>`
   },
   person() {
     const f = form, back = state.profiles.length > 0
@@ -254,7 +263,9 @@ function weekRun(days) {
 }
 
 // ---------------------------------------------------------------- drawing
-const onStage = { home: 'idle', crew: 'idle', person: 'idle', creator: 'idle', review: 1 }
+const onStage = { home: 'idle', crew: 'idle', person: 'idle', creator: 'idle', review: 1, replay: 1 }
+let replaying = null, showing = null   // the celebration opened from the gallery, and the one on the wrap-up screen
+const unlocked = () => Object.keys(FINISHES).filter((k) => me().seen[k])
 const mainTabs = ['home', 'weights', 'calendar', 'crew']
 function paint() {
   ui.innerHTML = screens[view]()
@@ -266,9 +277,10 @@ function paint() {
 function show(next) {
   view = next
   stageOn = next in onStage || next === 'live'
-  stage.lift({ home: 0.11, person: 0.16, creator: 0.24, review: 0.17, live: 0.13 }[next] ?? 0.05)
-  stage.invite(['person', 'creator'].includes(next) ? [] : friends())
-  if (next in onStage) { stage.setLook(next === 'person' || next === 'creator' ? form.char : me().char); next === 'review' ? stage.idle(pickFinish(friends().length > 0), me().name, 'Done') : stage.idle('idle', form && !me() ? 'Gym' : me()?.name); if (next === 'creator') aim() }
+  stage.lift({ home: 0.11, person: 0.16, creator: 0.24, review: 0.17, replay: 0.02, live: 0.13 }[next] ?? 0.05)
+  const pals = ['person', 'creator'].includes(next) ? [] : friends()
+  stage.invite(next === 'replay' && !pals.length && FINISHES[replaying].duo ? [{ id: 'stand-in', look: STAND_IN }] : pals)
+  if (next in onStage) { stage.setLook(next === 'person' || next === 'creator' ? form.char : me().char); next === 'review' ? stage.idle(showing = pickFinish(me().draft.luck, me().lastFinish, pals.length > 0), me().name, 'Done', me().draft.luck) : next === 'replay' ? stage.idle(replaying, me().name, 'Done') : stage.idle('idle', form && !me() ? 'Gym' : me()?.name); if (next === 'creator') aim() }
   if (next === 'live') { stage.setLook(me().char); playLive() }
   globalThis.Native?.keepOn(next === 'live')
   paint(); layLive()
@@ -288,7 +300,7 @@ function playLive() {
 /** The further into the sets, the harder it looks. */
 function tire() { const L = me().draft?.live; if (!L) return; const q = L.list[L.i].sets; stage.effort(q[L.s]?.fail ? 1 : L.s / Math.max(3, q.length - 1)) }
 let from = null
-const colorFor = { home: '#18a0ff', weights: '#f4431f', calendar: '#1fb8a6', crew: '#ffc62b', person: '#ffc62b', creator: '#f4431f', pick: '#18a0ff', setup: '#f4431f', live: '#ffc62b', review: '#1fb8a6' }
+const colorFor = { home: '#18a0ff', weights: '#f4431f', calendar: '#1fb8a6', crew: '#ffc62b', person: '#ffc62b', creator: '#f4431f', pick: '#18a0ff', setup: '#f4431f', live: '#ffc62b', review: '#1fb8a6', gallery: '#1fb8a6', replay: '#ffc62b' }
 /** Light or dark, for the whole app and the room. */
 function theme() { document.documentElement.toggleAttribute('data-dark', !!state.dark); stage.night(!!state.dark) }
 const shade = (c) => (state.dark ? '#' + c.match(/\w\w/g).map((x) => Math.round(parseInt(x, 16) * 0.5).toString(16).padStart(2, '0')).join('') : c)
@@ -605,8 +617,9 @@ const actions = {
   },
   done(which) { const next = S.finishLive(me(), which === 'all'); over.innerHTML = ''; filter = 'all'; query = ''; save(); buzz(40); burst($('[data-do=finish]'), undefined, 22); setTimeout(() => go(next ? 'pick' : 'review'), 160) },
   review: () => go('review'),
+  replay(k) { if (!me().seen[k]) return; replaying = k; go('replay') },
   more() { const d = me().draft; const next = S.sections(d).find((s) => !d.done.includes(s.id)); if (next) d.section = next.id; else S.addSection(d); d.picks = []; filter = 'all'; query = ''; save(); go('pick') },
-  complete(_, __, el) { const s = S.completeWorkout(me()); tell({ k: 'done' }); save(); buzz(70); burst(el, undefined, 30); month = null; day = s && S.dayKey(s.start); if (s) { const d = new Date(s.start); month = [d.getFullYear(), d.getMonth()] } setTimeout(() => { go('calendar'); toast('Workout saved') }, 260) },
+  complete(_, __, el) { const s = S.completeWorkout(me(), Date.now(), showing); tell({ k: 'done' }); save(); buzz(70); burst(el, undefined, 30); month = null; day = s && S.dayKey(s.start); if (s) { const d = new Date(s.start); month = [d.getFullYear(), d.getMonth()] } setTimeout(() => { go('calendar'); toast('Workout saved') }, 260) },
   month(d) { const x = new Date(month[0], month[1] + +d, 1); month = [x.getFullYear(), x.getMonth()]; refresh(); thump($('.cal'), 0.35) },
   day(k) { day = k; ui.querySelectorAll('.day').forEach((b) => b.classList.toggle('sel', b.dataset.do === 'day:' + k)); const box = $('#day'); box.innerHTML = dayCards(S.byDay(me())); mountTickets(box); thump(box, 0.25) },
   'ask-drop': (id) => ask('Delete this session?', 'It leaves your calendar for good, and so does any progress it added to Weights.', 'Delete', 'drop:' + id),
@@ -725,7 +738,8 @@ window.goBack = () => {
   from = null
   if (over.innerHTML) actions.close()
   else if (view === 'person' && !state.profiles.length) return false
-  else if (view === 'person') go('crew')
+  else if (view === 'person' || view === 'gallery') go('crew')
+  else if (view === 'replay') go('gallery')
   else if (view === 'creator') go('person')
   else if (view === 'setup') go('pick')
   else if (view === 'home') return false

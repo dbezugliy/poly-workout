@@ -1,7 +1,7 @@
 import { Rig, poseAt } from '../src/rig.js'
 import { GRAY } from '../src/rig-look.js'
+import { FINISHES } from '../src/finish.js'
 import { addDare, findDare } from '../src/dare.js'
-import { FINISHES, pickFinish } from '../src/finish.js'
 import { updateLook } from '../src/rig-look.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -187,14 +187,6 @@ test('11 reps never fill in the 8, and ones filed there before are taken out onc
   assert.equal(S.current(p, 'incline', '8'), null); assert.equal(S.current(p, 'bench', '8'), 150); assert.equal(S.current(p, 'row', '8'), 95)
   S.setCurrent(p, 'incline', '8', 100, t); S.clean(s); assert.equal(S.current(p, 'incline', '8'), 100)
 })
-test('the finish animation changes every time', () => {
-  // Alone you never get one made for two, and with a friend always.
-  for (const friend of [false, true]) {
-    const seen = new Set(); let was
-    for (let i = 0; i < 300; i++) { const k = pickFinish(friend); assert.notEqual(k, was); assert.equal(!!FINISHES[k].duo, friend); was = k; seen.add(k) }
-    assert.equal(seen.size, Object.values(FINISHES).filter((f) => !!f.duo === friend).length)
-  }
-})
 test('sections can be added before wrapping up, and an unused one taken away', () => {
   const p = S.newProfile('A'); const d = (p.draft = S.newDraft())
   assert.ok(S.addSection(d)); assert.equal(d.section, 'extra1'); assert.equal(S.sections(d).at(-1).name, 'Extra 1')
@@ -280,4 +272,20 @@ test('changing a logged workout corrects the progress it made', () => {
   S.dropWorkout(p, c); S.dropWorkout(p, a); assert.deepEqual(hist(), [130])
   p.draft = S.newDraft(T(12)); S.startLive(p, [{ ex: 'bench', n: 1, reps: 12, lb: 135 }]); S.finishLive(p, true); assert.deepEqual(p.draft.done, ['main'])
   S.amend(p, p.draft, 0, []); assert.deepEqual(hist(), [130]); assert.deepEqual(p.draft.done, [])
+})
+
+test('the celebration is settled when the workout starts, and only a completed workout unlocks it', () => {
+  const p = S.newProfile('A'); p.draft = S.newDraft(1000, 0.4)
+  const luck = p.draft.luck
+  S.startLive(p, [{ ex: 'bench', n: 1, reps: 12, lb: 100 }]); S.finishLive(p, true)
+  assert.equal(p.draft.luck, luck); assert.deepEqual(p.seen, {})
+  S.completeWorkout(p, 5000, 'puff')
+  assert.deepEqual(p.seen, { puff: 5000 }); assert.equal(p.lastFinish, 'puff')
+  p.draft = S.newDraft(); assert.ok(p.draft.luck >= 0 && p.draft.luck < 1)
+  assert.equal(S.completeWorkout(p, 6000, 'cheer'), null); assert.equal(p.seen.cheer, undefined)
+})
+test('files from before the gallery get an empty one, and a paused workout gets its celebration', () => {
+  const p = S.newProfile('A'); p.draft = S.newDraft(); delete p.seen; delete p.draft.luck
+  const q = S.clean({ v: 3, active: p.id, profiles: [p] }).profiles[0]
+  assert.deepEqual(q.seen, {}); assert.ok(q.draft.luck >= 0 && q.draft.luck < 1)
 })

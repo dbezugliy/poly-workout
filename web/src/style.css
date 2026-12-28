@@ -141,6 +141,12 @@ svg { display: block; fill: currentColor; }
 .bars { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 14px; } .bars .set { height: 130px; display: flex; align-items: flex-end; gap: 5px; border-bottom: 3px solid var(--text); } .bars i { flex: 1; min-width: 0; height: calc(var(--v) * 1%); background: linear-gradient(100deg, #ffffff4d 0 40%, #fff0 40.5%), var(--c); font: 600 13px 'Chakra Petch'; font-style: normal; text-align: center; animation: grow .8s var(--spring) backwards; transform-origin: bottom; animation-delay: calc(var(--n) * 60ms + 200ms); position: relative; } .bars i span { position: absolute; left: -8px; right: -8px; top: -19px; } .bars p { text-align: center; font-size: 14px; } @keyframes grow { from { transform: scaleY(0); } }
 .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 8px; font-size: 14px; } .legend i { display: inline-block; width: 12px; height: 12px; margin-right: 6px; background: var(--c); }
 
+/* celebrations you have unlocked */
+.screen.full:has(.gallery) { padding-bottom: 0; } .gallery { padding-bottom: calc(var(--bottom) + 24px); } .gallery h3 { margin: 18px 0 10px; } .wins { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+.won { display: flex; flex-direction: column; background: var(--paper); clip-path: var(--cut); padding: 6px 6px 8px; text-align: center; font-size: 13px; line-height: 1.15; min-height: 148px; transition: transform .5s var(--spring); }
+.won canvas { width: 100%; aspect-ratio: 1; background: linear-gradient(180deg, var(--sun), #ffe6a3); margin-bottom: 6px; image-rendering: pixelated; } button.won:active { transform: scale(1.05, .9); transition-duration: .08s; }
+.won b { margin: auto 0; } .won.no { background: #8d95a3; color: #fff; align-items: center; justify-content: center; } .won.no i { font-size: 48px; font-style: normal; }
+
 /* search, favorites, turning a ticket over */
 .find { min-height: 48px; font-size: 17px; background: var(--paper); clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%); padding: 0 18px; flex: none; }
 .chips.slide { overflow-x: auto; scrollbar-width: none; margin-inline: -16px; padding: 4px 16px; flex: none; } .chips.slide button { flex: none; padding: 0 15px; } .card .chips.slide { margin-inline: 0; padding-inline: 0; }

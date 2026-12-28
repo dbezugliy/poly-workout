@@ -4,10 +4,13 @@ import { Rig, liveliness, GRAY } from './rig.js'
 import { muscleFigure } from './anatomy.js'
 import { Gear } from './gear.js'
 import { BY_ID, clipAt } from './exercises.js'
+import { FINISHES } from './finish.js'
 
 const CELL = 112, COLS = 6, ROWS = 4, FRAMES = COLS * ROWS
 const BIG = 288     // ids that start with b: are drawn larger, for the held-up ticket
-let gl, scene, cam, rig, disc, look = GRAY
+/** Who takes the other part in a celebration for two while no friend is linked. */
+export const STAND_IN = { ...GRAY, skin: '#a56a43', hair: '#23181c', style: 2, eyes: 1, mouth: 1, top: '#35c4ff', bottom: '#2b2d3a', accent: '#ffc62b' }
+let gl, scene, cam, rig, mate, disc, look = GRAY
 const sizeOf = (id) => (id.startsWith('b:') ? BIG : CELL), plain = (id) => id.replace(/^b:/, '')
 export const sheets = new Map()
 const live = new Set()
@@ -54,13 +57,20 @@ function bakeMuscles(id) {
 function bake(id) {
   if (!gl) setup()
   if (plain(id).startsWith('m:')) return bakeMuscles(id)
+  if (plain(id).startsWith('f:')) return bakeFinish(id)
   const ex = BY_ID[plain(id)], gear = new Gear(ex)
   scene.add(gear.group)
-  const pose = (t) => { const [src, k] = clipAt(ex, t); rig.apply(liveliness(src.base, src.keys, k)); gear.update(rig.hands, t) }
+  const pose = (t) => { const [src, k] = clipAt(ex, t); rig.apply(liveliness(src.base, src.keys, k)); gear.update(rig.hands, t, rig.joints) }
   const pts = []
   for (let i = 0; i < 10; i++) { pose(i / 10); pts.push(...rig.points()); if (gear.bar) for (const s of [-1, 1]) pts.push(gear.bar.position.clone().add(new THREE.Vector3(s * (ex.gear.bar === 'smith' ? 0.6 : 0.3), 0, 0))) }
+  aim(pts, ex.az, ex.el, !ex.gear.hang)
+  shoot(id, pose)
+  scene.remove(gear.group); gear.dispose()
+}
+/** Points the camera so everything in pts fits, with a shadow underneath. */
+function aim(pts, azimuth, height, shadow) {
   const box = new THREE.Box3().setFromPoints(pts), c = box.getCenter(new THREE.Vector3())
-  const az = (ex.az * Math.PI) / 180, el = (ex.el * Math.PI) / 180
+  const az = (azimuth * Math.PI) / 180, el = (height * Math.PI) / 180
   const dir = new THREE.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el))
   // Move the camera back until every point fits, and centre what it sees.
   let d = 3
@@ -75,9 +85,20 @@ function bake(id) {
   }
   cam.position.copy(c).addScaledVector(dir, d); cam.lookAt(c)
   disc.position.set(box.getCenter(new THREE.Vector3()).x, 0.002, box.getCenter(new THREE.Vector3()).z)
-  const s = box.getSize(new THREE.Vector3()); disc.scale.set(s.x / 2 + 0.12, s.z / 2 + 0.12, 1); disc.visible = !ex.gear.hang
+  const s = box.getSize(new THREE.Vector3()); disc.scale.set(s.x / 2 + 0.12, s.z / 2 + 0.12, 1); disc.visible = shadow
+}
+/** A celebration for the gallery. */
+function bakeFinish(id) {
+  const c = FINISHES[plain(id).slice(2)], parts = c.duo ? [...c.duo] : [c], pts = []
+  if (c.duo) { mate ??= new Rig(STAND_IN); scene.add(mate.group) }
+  const cast = parts.map((part, i) => [i ? mate : rig, part])
+  for (const [r, part] of cast) { const [x, z, turn] = part.at ?? [0, 0, 0]; r.group.position.set(x, 0, z); r.group.rotation.y = turn; r.express(part.face ?? null) }
+  const pose = (t) => { for (const [r, part] of cast) { r.apply(part.fn ? part.fn(t) : liveliness(part.base, part.keys, t), t); r.group.updateMatrixWorld(true) } }
+  for (let i = 0; i < 10; i++) { pose(i / 10); for (const [r] of cast) pts.push(...r.points().map((p) => r.group.localToWorld(p))) }
+  aim(pts, c.duo ? 62 : 28, plain(id) === 'f:out' ? 48 : 14, true)
   shoot(id, pose)
-  scene.remove(gear.group); gear.dispose()
+  for (const [r] of cast) { r.group.position.set(0, 0, 0); r.group.rotation.y = 0; r.express(null) }
+  if (c.duo) scene.remove(mate.group)
 }
 
 export function setTicketLook(next) {
@@ -104,7 +125,7 @@ export function tickTickets(now) {
   for (const c of live) {
     if (!c.isConnected) { live.delete(c); continue }
     const sh = sheets.get(c.dataset.ex); if (!sh) continue
-    const secs = BY_ID[plain(c.dataset.ex)]?.secs ?? 5, f = Math.floor(((now / 1000 / secs) % 1) * FRAMES)
+    const key = plain(c.dataset.ex), secs = (key.startsWith('f:') ? FINISHES[key.slice(2)] : BY_ID[key])?.secs ?? 5, f = Math.floor(((now / 1000 / secs) % 1) * FRAMES)
     const n = sizeOf(c.dataset.ex), g = c.getContext('2d'); g.clearRect(0, 0, n, n)
     g.drawImage(sh, (f % COLS) * n, Math.floor(f / COLS) * n, n, n, 0, 0, n, n)
   }

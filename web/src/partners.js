@@ -120,7 +120,7 @@ export class Guest {
       const [src, k] = act.ex ? clipAt(act.ex, t) : [act, t]
       p = liveliness(src.base, src.keys, k)
     }
-    this.rig.apply(p, t); this.gear?.update(this.rig.hands, t)
+    this.rig.apply(p, t); this.gear?.update(this.rig.hands, t, this.rig.joints)
     if (this.bottle) { const h = this.rig.hands[1], up = Math.max(0, Math.min(1, (h.y - 1.05) / 0.42)); this.bottle.position.set(h.x, h.y + 0.02, h.z); this.bottle.rotation.x = -up * 1.95 }
   }
   update(dt, fps, hands, cam, focus) {

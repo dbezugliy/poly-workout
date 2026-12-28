@@ -8,7 +8,7 @@ const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
 export const isWeighted = (id) => !!BY_ID[id].weighted
 
-export const newProfile = (name, char) => ({ id: uid(), name: name.trim().slice(0, 14) || 'Lifter', char: { ...GRAY, ...char }, w: {}, favs: {}, types: {}, sessions: [], runs: [], buddy: null, draft: null })
+export const newProfile = (name, char) => ({ id: uid(), name: name.trim().slice(0, 14) || 'Lifter', char: { ...GRAY, ...char }, w: {}, favs: {}, types: {}, sessions: [], runs: [], seen: {}, buddy: null, draft: null })
 
 // ---- progress. p.w[id] = { hist: { 12: [{ v, t }], 8, max, best }, useMax }
 // Every entry is a step up from the one before. Weighted moves track lb at 12 and 8 reps, and a max if switched on.
@@ -51,7 +51,8 @@ export function setDate(p, id, slot, i, key) {
 }
 
 // ---- choosing
-export const newDraft = (now = Date.now()) => ({ start: now, section: SECTIONS[0].id, picks: [], done: [], items: [], live: null })
+/** luck decides the celebration at the end. It is drawn here, once, so opening Wrap up again never changes it. */
+export const newDraft = (now = Date.now(), luck = Math.random()) => ({ start: now, luck, section: SECTIONS[0].id, picks: [], done: [], items: [], live: null })
 export function togglePick(draft, id) {
   draft.picks = draft.picks.includes(id) ? draft.picks.filter((x) => x !== id) : [...draft.picks, id]
 }
@@ -250,12 +251,14 @@ export function dropWorkout(p, w) {
   while (w.items.length) amend(p, w, 0, [])
   if (w === p.draft) p.draft = null; else p.sessions = p.sessions.filter((s) => s !== w)
 }
-export function completeWorkout(p, now = Date.now()) {
+/** Files the workout. finish is the celebration that was shown, which is now yours to keep in the gallery. */
+export function completeWorkout(p, now = Date.now(), finish = null) {
   const d = p.draft
   if (!d?.items.length) return null
   const s = { id: uid(), start: d.start, end: now, items: d.items }
   p.sessions.push(s)
   p.draft = null
+  if (finish) { p.seen[finish] ??= now; p.lastFinish = finish }
   return s
 }
 
@@ -335,11 +338,12 @@ export function clean(raw) {
     if (!p.char) upgrade(p)
     else if (!(s.v >= 3)) dropFalseEights(p)
     p.char = updateLook(p.char)
-    p.w ??= {}; p.favs ??= {}; p.types ??= {}; p.sessions ??= []; p.runs ??= []; p.buddy ??= null
+    p.w ??= {}; p.favs ??= {}; p.types ??= {}; p.sessions ??= []; p.runs ??= []; p.seen ??= {}; p.buddy ??= null
     // Favorites sit on the main ticket of a move with several kinds.
     for (const k in p.favs) p.favs[k] = [...new Set(p.favs[k].map((id) => BY_ID[id]?.of ?? id))]
     const d = p.draft
     if (d) {
+      if (!(d.luck >= 0 && d.luck < 1)) d.luck = Math.random()
       d.picks = (d.picks ?? []).filter((x) => BY_ID[x]); d.items ??= []; d.done ??= []
       if (d.live) { const n = d.live.list.length; d.live.list = d.live.list.filter((k) => BY_ID[k.ex] && k.sets?.length); if (d.live.list.length !== n) d.live.i = d.live.s = 0; if (!d.live.list.length) d.live = null }
       if (!sections(d).some((x) => x.id === d.section)) d.section = SECTIONS[0].id

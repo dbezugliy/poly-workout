@@ -63,3 +63,16 @@ test('step-ups always keep a foot on the step or the floor', () => {
     last = now
   })
 })
+
+const { clips } = await import('../dev/clip.js')
+test('no cable, bar or weight goes through the body', () => {
+  for (const ex of EXERCISES) assert.deepEqual(clips(ex, { look: GRAY }).map((c) => `${c.what} in ${c.part}, ${(c.depth * 100).toFixed(1)} cm at ${c.t.toFixed(2)}`), [], ex.id)
+})
+const { FINISHES, pickFinish, FINISH_NAMES } = await import('../src/finish.js')
+test('one workout has one celebration, every one can come up, and none comes twice in a row', () => {
+  for (const friend of [false, true]) {
+    const all = Object.keys(FINISHES).filter((k) => !!FINISHES[k].duo === friend), got = new Set()
+    for (let i = 0; i < 200; i++) { const k = pickFinish(i / 200, null, friend); assert.equal(k, pickFinish(i / 200, null, friend)); assert.notEqual(pickFinish(i / 200, k, friend), k); got.add(k) }
+    assert.deepEqual([...got].sort(), all.sort()); for (const k of all) assert.ok(FINISH_NAMES[k])
+  }
+})

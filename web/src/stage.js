@@ -135,15 +135,15 @@ export class Stage {
     this.gear = gear
     if (gear) { this.rig.group.add(gear.group) }
   }
-  /** Standing around, or one of the FINISHES. */
-  idle(kind = 'idle', title = 'Gym', sub = "Let's go") {
+  /** Standing around, or one of the FINISHES. luck settles who takes which part, so the same workout always ends the same way. */
+  idle(kind = 'idle', title = 'Gym', sub = "Let's go", luck = Math.random()) {
     this.room.air.dim(0.8)
     let c = FINISHES[kind]
     // Something for two: you take one part, and one of your friends the other.
     const pair = c?.duo && this.guests.length ? [...c.duo] : null
-    if (pair && c.swap && Math.random() < 0.5) pair.reverse()
+    if (pair && c.swap && (luck * 97) % 1 < 0.5) pair.reverse()
     if (pair) c = { ...c, ...pair[0] }
-    const home = this.place(STATIONS.mats), mate = pair && this.guests[Math.floor(Math.random() * this.guests.length)]
+    const home = this.place(STATIONS.mats), mate = pair && this.guests[Math.floor(((luck * 31) % 1) * this.guests.length)]
     this.room.drawScreen(title, sub, c ? '#f4431f' : '#18a0ff')
     this.ex = null; this.t = 0; this.clip = c ?? IDLE; this.secs = c?.secs ?? 2.6
     this.arc = c?.arc ?? [0.15, 1.2]; this.setGear(null); this.room.spare.visible = this.room.bands.visible = true
@@ -271,7 +271,7 @@ export class Stage {
       this.bag.position.copy(pt).addScaledVector(f, -0.21); this.bag.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, u, f))
       this.kneeler.express(this.frame % 4 < 2 ? 'broken' : 'broken2')
     }
-    this.gear?.update(this.rig.hands, t)
+    this.gear?.update(this.rig.hands, t, this.rig.joints)
   }
   step(force) {
     const rate = (!this.ex && this.clip.fps) || FPS, f = Math.floor(this.t * rate)

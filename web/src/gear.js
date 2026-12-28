@@ -2,7 +2,7 @@
 import * as THREE from 'three'
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z)
-const cache = {}
+const X = V(1), UP = V(0, 1), cache = {}
 const mat = (c) => (cache[c] ??= new THREE.MeshLambertMaterial({ color: c, flatShading: true }))
 const box = (w, h, d, c) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(c)); m.castShadow = true; return m }
 const cyl = (r, h, c, n = 8, r2 = r) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r2, r, h, n), mat(c)); m.castShadow = true; return m }
@@ -11,6 +11,17 @@ const group = (...m) => { const g = new THREE.Group(); g.add(...m); return g }
 
 const PAD = '#23252f', STEEL = '#c9d0d8', FRAME = '#383c4a', PLATE = '#9aa3a6', RED = '#f4431f'
 
+/** Which way a dumbbell points in the hand: always across the palm, so it turns with the forearm and never runs into it. */
+function across(grip, fore) {
+  const flat = (v) => v.addScaledVector(fore, -v.dot(fore)).normalize(), neutral = () => V().crossVectors(X, fore).normalize()
+  if (grip === 'n') return neutral()
+  if (grip === 'z') return flat(V(0, 0, 1))
+  const palm = flat(V(1))
+  if (grip !== 'c') return palm
+  // A curl starts with the weights alongside the thighs and turns the palms up on the way.
+  const k = Math.min(1, Math.max(0, (fore.y + 0.95) / 0.75)), side = neutral(); if (side.z < 0) side.negate()
+  return side.multiplyScalar(1 - k).addScaledVector(palm, k).normalize()
+}
 function dumbbell(axis) {
   const g = group(at(cyl(0.016, 0.16, STEEL, 6), 0, 0, 0, 0, 0, Math.PI / 2))
   for (const s of [-1, 1]) g.add(at(cyl(0.062, 0.09, '#2b2e3a', 6), s * 0.115, 0, 0, 0, 0, Math.PI / 2), at(cyl(0.04, 0.012, '#59607a', 6), s * 0.165, 0, 0, 0, 0, Math.PI / 2))
@@ -61,7 +72,7 @@ export class Gear {
       if (g.bar === 'smith' && !inRoom) for (const s of [-1, 1]) add(at(cyl(0.02, 2.1, STEEL, 6), s * 0.72, 1.05, 0))
       if (g.bar === 'short') for (const s of [-1, 1]) this.bar.add(at(cyl(ex.id === 'preacher' ? 0.09 : 0.026, 0.05, '#2b2e3a', 8), s * 0.27, 0, 0, 0, 0, Math.PI / 2))
     }
-    if (g.db) this.held = (g.one ? [0] : [0, 1]).map(() => add(dumbbell(g.db)))
+    if (g.db) this.held = (g.one ? [0] : [0, 1]).map(() => add(dumbbell(g.one ? g.db : 'x')))
     if (g.handle) this.held = (g.cable.one || g.cable.alt ? [0] : [0, 1]).map(() => add(group(at(cyl(0.017, 0.13, STEEL, 6), 0, 0, 0))))
     if (g.kb) this.kb = add(kettlebell())
     if (g.plate) { this.held = (g.plate === 'one' ? [0] : [0, 1]).map(() => add(plate())); this.oneHeld = g.plate === 'one' }
@@ -71,7 +82,7 @@ export class Gear {
     if (g.cable) {
       const c = g.cable, single = c.mid || c.one || c.split || c.alt === 'mid'
       // hands: which hand each cable ends at; -1 is the middle of the bar.
-      // alt: one cable that changes sides with the lifter. cross: it comes from the far column.
+      // alt: one cable that changes sides with the lifter. near and cross: it comes from the column on that side, or from the far one.
       this.cables = (c.mid ? [-1] : c.one || c.alt ? [0] : [0, 1]).map((i) => {
         const line = add(cyl(0.007, 1, '#2b2e3a', 4)), anchor = V(single ? c.x : i ? -c.x : c.x, c.y, c.z)
         return { line, anchor, i }
@@ -95,13 +106,20 @@ export class Gear {
     if (g.stairs && !inRoom) for (let i = 1; i < 4; i++) add(at(box(0.8, 0.2 * (i + 1), 0.28, i % 2 ? '#d98d58' : '#e8a06a'), 0, 0.1 * (i + 1), 0.1 + i * 0.28))
     if (g.raiser) { const y = g.step; add(at(box(0.72, 0.07, 0.34, '#2f8f98'), 0, y + 0.125, 0.14)); for (const s of [-1, 1]) add(at(box(0.2, 0.09, 0.36, '#8b3fc4'), s * 0.26, y + 0.045, 0.14)) }
   }
-  update(hands, t = 0) {
+  /** joints: the arms of the lifter, so what they hold can follow the forearm. */
+  update(hands, t = 0, joints) {
     const side = this.ex.swap && t >= 0.5 ? 1 : 0, alt = this.ex.gear.cable?.alt
     const [L, R] = hands, mid = V().addVectors(L, R).multiplyScalar(0.5)
     if (this.bar) this.bar.position.copy(mid)
-    if (this.held) this.held.forEach((m, i) => m.position.copy(this.oneHeld ? mid : hands[alt ? side : i]))
+    const fore = joints.map((j) => V().subVectors(j.W, j.E).normalize())
+    if (this.held) this.held.forEach((m, i) => {
+      const n = alt ? side : i
+      m.position.copy(this.oneHeld ? mid : hands[n])
+      if (this.ex.gear.db && !this.oneHeld) { m.position.addScaledVector(fore[n], 0.035); m.quaternion.setFromUnitVectors(X, across(this.ex.gear.db, fore[n])) }
+    })
     if (this.cuff) this.cuff.position.copy(hands[2 + side])
-    if (this.oneHeld && this.ex.gear.db) this.held[0].position.y += 0.06
+    // Overhead it stands on the palms, behind the neck it hangs from them.
+    if (this.oneHeld && this.ex.gear.db) this.held[0].position.add(V(0, 0.03 + 0.1 * fore[0].y, 0.07 * fore[0].z))
     if (this.ex.gear.plate === 'two') this.held.forEach((m, i) => { m.position.y -= 0.13; m.position.x += i ? -0.03 : 0.03 })
     if (this.kb) { this.kb.position.copy(mid); if (this.ex.id === 'swing') this.kb.rotation.x = -Math.max(0, (mid.y - 0.6) * 2) }
     if (this.wheel) { this.wheel.position.copy(mid); this.wheel.rotation.x = mid.z * 9 }
@@ -111,7 +129,14 @@ export class Gear {
     this.cables?.forEach(({ line, anchor, i }) => {
       const end = i < 0 ? mid : hands[alt ? side + (this.cuff ? 2 : 0) : i].clone()
       if (this.ex.gear.bar === 'ez') end.copy(mid).x += i ? -0.4 : 0.4
-      const from = alt === 'cross' ? V(side ? Math.abs(anchor.x) : -Math.abs(anchor.x), anchor.y, anchor.z) : anchor, d = V().subVectors(from, end)
+      const near = Math.abs(anchor.x) * (side ? -1 : 1), from = alt === 'cross' || alt === 'near' ? V(alt === 'near' ? near : -near, anchor.y, anchor.z) : anchor
+      if (this.ex.gear.handle) {
+        // The cable clips to the side of the handle that faces the pulley, clear of the forearm.
+        const n = alt ? side : i, off = V().subVectors(from, end); off.addScaledVector(fore[n], -off.dot(fore[n])).normalize()
+        end.addScaledVector(fore[n], 0.035).addScaledVector(off, 0.05); this.held[alt ? 0 : i].position.copy(end)
+        this.held[alt ? 0 : i].quaternion.setFromUnitVectors(UP, V().crossVectors(fore[n], off).normalize())
+      }
+      const d = V().subVectors(from, end)
       line.position.copy(end).addScaledVector(d, 0.5)
       line.scale.y = d.length()
       line.quaternion.setFromUnitVectors(V(0, 1, 0), d.normalize())

@@ -436,7 +436,7 @@ export class Rig {
     const rings = []
     const spine = (h) => { const s = h / 0.5, b = at(s); const pt = V().copy(hip); const n = 6; for (let i = 0; i < n; i++) pt.addScaledVector(at((s * (i + 0.5)) / n).u, h / n); return { ...b, pt } }
     for (const [h, rx, ry] of spec) { const b = spine(h); rings.push({ c: b.pt, x: b.x, y: b.f, rx, ry }) }
-    this.torso.update(rings)
+    this.torso.update(rings); this.rings = rings
     this.chest = spine(0.34)
     // head
     const nk = spine(0.58), hp = p.head * rad
