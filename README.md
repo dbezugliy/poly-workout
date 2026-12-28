@@ -1,4 +1,4 @@
-# Poly Workout
+# Workout
 
 A personal Android workout app with a low poly lifter who shows every exercise, set in a 3D basement gym. Workouts and weights stay on the phone.
 
@@ -35,4 +35,4 @@ GitHub Actions tests, builds, signs and publishes the APK. Obtainium offers it a
     npm run dev      # then open http://localhost:5199, or /lab.html for all loops at once
     npm test
     npm run build    # bundles the screens into the Android app
-    cd .. && ./gradlew assembleDebug    # "Poly Workout (test)", installs next to the release
+    cd .. && ./gradlew assembleDebug    # "Workout (test)", installs next to the release

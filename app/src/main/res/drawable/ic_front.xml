@@ -1,11 +1,17 @@
-<!-- A faceted dumbbell -->
+<!-- A faceted dumbbell in grays. The scale fits it to the part of the icon that launchers show. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <group android:rotation="-28" android:pivotX="54" android:pivotY="54">
-        <path android:fillColor="#1B1E2E" android:pathData="M21,42L29,33L45,33L48,47H60L63,33L79,33L87,42V66L79,75H63L60,61H48L45,75H29L21,66z" />
-        <path android:fillColor="#FDFDF8" android:pathData="M45,50H63V58H45z" />
-        <path android:fillColor="#F4431F" android:pathData="M24,44L30,36H43V54H24z" /><path android:fillColor="#C22F10" android:pathData="M24,54H43V72H30L24,65z" />
-        <path android:fillColor="#FF7A4F" android:pathData="M24,44L30,36L36,54H24z" />
-        <path android:fillColor="#FFC62B" android:pathData="M65,36H78L84,44V54H65z" /><path android:fillColor="#D99A00" android:pathData="M65,54H84V65L78,72H65z" />
-        <path android:fillColor="#FFE28A" android:pathData="M65,36H72L77,54H65z" />
+    <group android:translateX="54" android:translateY="54" android:scaleX="0.667" android:scaleY="0.667">
+        <group android:rotation="-32">
+            <path android:fillColor="#B4B7BE" android:pathData="M-14,-5H14V0H-14z" />
+            <path android:fillColor="#6C6F78" android:pathData="M-14,0H14V5H-14z" />
+            <path android:fillColor="#ECECEF" android:pathData="M-34,-21H-16L-12,-11H-38z" />
+            <path android:fillColor="#C6C8CE" android:pathData="M-38,-11H-12V2H-38z" />
+            <path android:fillColor="#888B94" android:pathData="M-38,2H-12V12H-38z" />
+            <path android:fillColor="#4E5159" android:pathData="M-38,12H-12L-16,21H-34z" />
+            <path android:fillColor="#FFFFFF" android:pathData="M16,-21H34L38,-11H12z" />
+            <path android:fillColor="#D9DBE0" android:pathData="M12,-11H38V2H12z" />
+            <path android:fillColor="#9A9DA6" android:pathData="M12,2H38V12H12z" />
+            <path android:fillColor="#5D6069" android:pathData="M12,12H38L34,21H16z" />
+        </group>
     </group>
 </vector>

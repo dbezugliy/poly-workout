@@ -22,7 +22,7 @@ android {
         targetSdk = 36
         versionCode = System.getenv("VERSION_CODE")?.toIntOrNull() ?: 1
         versionName = System.getenv("VERSION_NAME")?.takeIf { it.isNotBlank() } ?: "1.0.0-local"
-        manifestPlaceholders["label"] = "Poly Workout"
+        manifestPlaceholders["label"] = "Workout"
     }
     signingConfigs {
         if (secret("KEYSTORE_FILE") != null) create("release") {
@@ -34,7 +34,7 @@ android {
     }
     buildTypes {
         // Separate id, so a test build never collides with the installed release.
-        debug { applicationIdSuffix = ".debug"; manifestPlaceholders["label"] = "Poly Workout (test)" }
+        debug { applicationIdSuffix = ".debug"; manifestPlaceholders["label"] = "Workout (test)" }
         release {
             signingConfig = signingConfigs.findByName("release")
             isMinifyEnabled = true

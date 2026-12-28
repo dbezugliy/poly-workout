@@ -39,4 +39,4 @@ jobs:
           bash ./gradlew assembleRelease --console=plain
           cp app/build/outputs/apk/release/app-release.apk "poly-workout-$VERSION_NAME.apk"
       - name: Publish
-        run: gh release create "$GITHUB_REF_NAME" poly-workout-*.apk --title "Poly Workout ${GITHUB_REF_NAME#v}" --generate-notes
+        run: gh release create "$GITHUB_REF_NAME" poly-workout-*.apk --title "Workout ${GITHUB_REF_NAME#v}" --generate-notes

@@ -115,7 +115,7 @@ class MainActivity : ComponentActivity() {
         }
 
         @JavascriptInterface fun copy(text: String) = runOnUiThread {
-            getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("Poly Workout", text))
+            getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("Workout", text))
         }
 
         @JavascriptInterface fun keepOn(on: Boolean) = runOnUiThread {
