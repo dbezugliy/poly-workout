@@ -99,6 +99,13 @@ export function ticketsFor(p, sec, group, text, now = Date.now()) {
 }
 
 /** The last finished session of an exercise. */
+/** When any version of an exercise was last done, or null. */
+export function lastDone(p, id) { const t = [id, ...typesOf(id).map((e) => e.id)].map((x) => lastTime(p, x)?.t ?? 0); return Math.max(...t) || null }
+/** How long ago that was, by the calendar. */
+export function ago(t, now = Date.now()) {
+  const day = (x) => new Date(x).setHours(12, 0, 0, 0), n = Math.round((day(now) - day(t)) / 864e5)
+  return n <= 0 ? 'Today' : n === 1 ? 'Yesterday' : n < 14 ? `${n} days ago` : n < 60 ? `${Math.floor(n / 7)} weeks ago` : n < 730 ? `${Math.floor(n / 30.44)} months ago` : `${Math.floor(n / 365.25)} years ago`
+}
 export function lastTime(p, id) {
   for (let i = p.sessions.length - 1; i >= 0; i--) { const k = p.sessions[i].items.find((x) => x.ex === id); if (k) return { sets: k.sets, t: p.sessions[i].start } }
   return null

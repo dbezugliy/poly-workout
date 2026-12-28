@@ -42,7 +42,4 @@ export function findDare(want, text = '', from = list ?? []) {
   const words = text.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean)
   return from.filter((x) => ['f', 'ty', 'd'].every((k) => want[k] === 'all' || x[k] === want[k]) && (want.e === 'all' || x.e === want.e || x.em?.includes(want.e)) && words.every((w) => x.t.toLowerCase().includes(w)))
 }
-export function openDare(id) {
-  const u = BY_ID[id].dare.u
-  if (globalThis.Native?.card) Native.card(u); else window.open(`${SITE}workouts/${u}.html`, '_blank', 'noopener')
-}
+export const dareUrl = (id) => `${SITE}workouts/${BY_ID[id].dare.u}.html`

@@ -75,29 +75,26 @@ class MainActivity : ComponentActivity() {
             top = (bars.top / d).roundToInt()
             bottom = if (keyboard > 0) 0 else (bars.bottom / d).roundToInt()
             v.setPadding(0, 0, 0, keyboard)
-            card?.inset(bars.top, if (keyboard > 0) 0 else bars.bottom)
-            this.bars = bars.top to bars.bottom
             web.evaluateJavascript("window.setInsets && setInsets($top, $bottom)", null)
             WindowInsetsCompat.CONSUMED
         }
         onBackPressedDispatcher.addCallback(this) {
-            card?.let { if (!it.back()) closeCard(); return@addCallback }
+            card?.let { if (it.canGoBack()) { it.goBack(); return@addCallback } }
             web.evaluateJavascript("!!(window.goBack && goBack())") { handled -> if (handled != "true") moveTaskToBack(true) }
         }
         web.loadUrl("https://$HOST/assets/web/index.html")
     }
 
-    private var bars = 0 to 0
-    private fun openCard(name: String) {
-        if (card != null) return
-        card = Card(this, name) { closeCard() }.also { it.inset(bars.first, bars.second); root.addView(it, MATCH_PARENT, MATCH_PARENT) }
-        web.onPause()
+    private fun openCard(name: String, at: FrameLayout.LayoutParams) {
+        closeCard()
+        val tell = { state: String -> web.evaluateJavascript("window.cardState && cardState('$state')", null) }
+        card = Card(this, name, { tell("ready") }, { tell("failed") }).also { root.addView(it, at) }
     }
-    private fun closeCard() { card?.let { root.removeView(it); it.end() }; card = null; web.onResume() }
+    private fun closeCard() { card?.let { root.removeView(it); it.destroy() }; card = null }
 
-    override fun onPause() { card?.pause(); web.onPause(); super.onPause() }
-    override fun onResume() { super.onResume(); if (card == null) web.onResume() else card?.resume() }
-    override fun onDestroy() { card?.let { root.removeView(it); it.end() }; card = null; (web.parent as? FrameLayout)?.removeView(web); web.destroy(); super.onDestroy() }
+    override fun onPause() { card?.onPause(); web.onPause(); super.onPause() }
+    override fun onResume() { super.onResume(); web.onResume(); card?.onResume() }
+    override fun onDestroy() { closeCard(); (web.parent as? FrameLayout)?.removeView(web); web.destroy(); super.onDestroy() }
 
     /** What the page may ask of the phone. Called from the page's own thread. */
     inner class Bridge {
@@ -122,8 +119,13 @@ class MainActivity : ComponentActivity() {
         /** Reads recent activities and answers through window.gotRuns. May ask for access only when told to. */
         @JavascriptInterface fun runs(ask: Boolean) = runOnUiThread { runs.read(ask) }
 
-        /** Opens a workout's own page on darebee.com. */
-        @JavascriptInterface fun card(name: String) { if (Regex("[a-z0-9-]{1,90}").matches(name)) runOnUiThread { openCard(name) } }
+        /** Shows a workout's own page on darebee.com over the given part of the screen, in the page's own pixels. */
+        @JavascriptInterface fun card(name: String, x: Float, y: Float, w: Float, h: Float) {
+            val d = resources.displayMetrics.density
+            val at = FrameLayout.LayoutParams((w * d).roundToInt(), (h * d).roundToInt()).apply { leftMargin = (x * d).roundToInt(); topMargin = (y * d).roundToInt() }
+            if (Regex("[a-z0-9-]{1,90}").matches(name)) runOnUiThread { openCard(name, at) }
+        }
+        @JavascriptInterface fun hideCard() = runOnUiThread { closeCard() }
 
         @JavascriptInterface fun top() = top
         @JavascriptInterface fun bottom() = bottom

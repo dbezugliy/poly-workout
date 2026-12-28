@@ -219,3 +219,10 @@ test('every finish keeps the whole lifter: no part ends up at an invalid place o
     rig.group.traverse((o) => assert.ok([...o.position, ...o.quaternion].every(Number.isFinite), `${name} at ${i}/12`))
   }
 })
+test('last done covers every version of an exercise, and reads by the calendar', () => {
+  const p = S.newProfile('A'), now = new Date(2026, 11, 27, 1).getTime(), at = (d) => now - d * 864e5
+  assert.equal(S.lastDone(p, 'pushups'), null)
+  p.sessions = [{ start: at(20), items: [{ ex: 'pushups', sets: [] }] }, { start: at(3), items: [{ ex: 'pushclose', sets: [] }] }]
+  assert.equal(S.lastDone(p, 'pushups'), at(3))
+  assert.deepEqual([now, now - 2 * 36e5, at(3), at(20), at(90)].map((t) => S.ago(t, now)), ['Today', 'Yesterday', '3 days ago', '2 weeks ago', '2 months ago'])
+})

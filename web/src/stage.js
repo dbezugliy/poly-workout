@@ -48,9 +48,9 @@ export class Stage {
     this.target = new THREE.WebGLRenderTarget(8, 8, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter })
     this.quadCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1)
     this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
-      uniforms: { map: { value: this.target.texture }, aspect: { value: 1 }, pop: { value: 0 }, px: { value: new THREE.Vector2(0.01, 0.01) } },
+      uniforms: { map: { value: this.target.texture }, aspect: { value: 1 }, pop: { value: 0 }, dark: { value: 0 }, px: { value: new THREE.Vector2(0.01, 0.01) } },
       vertexShader: 'varying vec2 v; void main(){ v = uv; gl_Position = vec4(position.xy, 0., 1.); }',
-      fragmentShader: `uniform sampler2D map; uniform float aspect, pop; uniform vec2 px; varying vec2 v;
+      fragmentShader: `uniform sampler2D map; uniform float aspect, pop, dark; uniform vec2 px; varying vec2 v;
         vec3 hot(vec2 u){ vec3 c = texture2D(map, u).rgb; return c * smoothstep(.62, 1., max(c.r, max(c.g, c.b))); }
         void main(){
           vec2 p = (v - .5) * 2.; vec2 q = p * vec2(min(aspect,1.), min(1./aspect,1.));
@@ -65,6 +65,7 @@ export class Stage {
           c = mix(c, c * vec3(1.05, 1., .9) + vec3(.03, .015, 0.), smoothstep(.35, .9, l));
           c = mix(c, c + vec3(.0, .015, .05), 1. - smoothstep(.0, .35, l));
           c *= 1. - .34 * smoothstep(.45, 1.7, dot(p, p));   // darker corners
+          c *= mix(vec3(1.), vec3(.46, .52, .74), dark);
           gl_FragColor = vec4(c, 1.);
           #include <colorspace_fragment>
         }`,
@@ -99,6 +100,7 @@ export class Stage {
   }
   /** Standing around, or one of the FINISHES. */
   idle(kind = 'idle', title = 'Gym', sub = "Let's go") {
+    this.room.air.dim(0.8)
     const c = FINISHES[kind], home = this.place('mats')
     this.room.drawScreen(title, sub, c ? '#f4431f' : '#18a0ff')
     this.ex = null; this.t = 0; this.clip = c ?? IDLE; this.secs = c?.secs ?? 2.6
@@ -113,7 +115,10 @@ export class Stage {
     }
     this.step(true)
   }
+  /** Evening in the gym, for the dark theme. */
+  night(on) { this.quad.material.uniforms.dark.value = on ? 1 : 0 }
   play(id, sub) {
+    this.room.air.dim(0.4)
     const ex = BY_ID[id]
     this.ex = ex; this.secs = ex.secs; this.t = 0
     this.place(ex.station, STATIONS[ex.station].facing ? ex.gear.cable.z + 0.02 : 0,

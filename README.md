@@ -2,7 +2,7 @@
 
 A personal Android workout app with a low poly lifter who shows every exercise, set in a 3D basement gym. Workouts and weights stay on the phone.
 
-Three optional features reach further. **Strava** activities are read from the phone's Health Connect and shown on the calendar. **Workout buddies** share the chosen exercises (never weights) between phones through [HiveMQ's public broker](https://www.hivemq.com/mqtt/public-mqtt-broker/), encrypted with a key made from the shared code. **Darebee mode** reads the public list of workout names and labels from [darebee.com](https://darebee.com) and opens a workout's own page there. Darebee does not allow its artwork in apps, so none is included.
+Three optional features reach further. **Strava** activities are read from the phone's Health Connect and shown on the calendar. **Workout buddies** share the chosen exercises (never weights) between phones through [HiveMQ's public broker](https://www.hivemq.com/mqtt/public-mqtt-broker/), encrypted with a key made from the shared code. **Darebee mode** reads the public list of workout names and labels from [darebee.com](https://darebee.com) and shows a workout's own page there in a window. Darebee does not allow its artwork in apps, so none is included.
 
 A workout goes main set, second set, superset, finisher. Star favorites per section, swipe a ticket to see the muscles it trains, lock in reps, sets and weight, then lift. Every set logs its own weight and reps, with last time's numbers above it. A better number adds a dated step to that exercise's progress bar. Finished workouts land on the calendar. Each profile has its own weights and history.
 

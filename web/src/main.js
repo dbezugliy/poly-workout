@@ -3,7 +3,7 @@ import '@fontsource/chakra-petch/latin-600.css'
 import './style.css'
 import * as S from './store.js'
 import { EXERCISES, BY_ID, GROUPS, sectionOf, MUSCLES, muscles, typesOf } from './exercises.js'
-import { loadDare, dareReady, findDare, addDare, openDare, FOCUS, TYPE, LEVEL, GEAR } from './dare.js'
+import { loadDare, dareReady, findDare, addDare, dareUrl, FOCUS, TYPE, LEVEL, GEAR } from './dare.js'
 import { pickFinish } from './finish.js'
 import { GRAY, HAIR, TOPS, BOTTOMS, SIZES, SHAPES, EYES, MOUTHS, GLASSES, toHsl, fromHsl, skinAt, skinPos } from './rig-look.js'
 import { Link, newCode, cleanCode, showCode } from './buddy.js'
@@ -19,7 +19,7 @@ const state = S.load()
 const me = () => state.profiles.find((p) => p.id === state.active)
 const save = () => S.save(state)
 const secName = sectionOf
-const face = (id) => BY_ID[id].pic ?? id, rear = (id) => 'm:' + (BY_ID[id].back ?? id)   // which loops to draw
+const face = (id) => (BY_ID[id].dare ? rear(id) : id), rear = (id) => 'm:' + (BY_ID[id].back ?? id)   // which loops to draw
 const g = (id) => GROUPS[BY_ID[id].group].color
 const lift = (id) => `<canvas data-ex="${face(id)}" style="--g:${g(id)}"></canvas>`
 const gem = (l) => `<svg class="gem" viewBox="0 0 34 36" aria-hidden="true"><path fill="${l.style ? l.hair : l.skin}" d="M17 0 32 9 26 16H5L2 9z"/><path fill="${l.skin}" d="M5 12h22l-3 9-7 6-8-6z"/><path fill="${l.top}" stroke="#1b1e2e" stroke-width=".6" d="M4 26l9-3 4 4 5-4 8 4 1 10H2z"/><path fill="${l.accent}" d="M14 29h6l-3 5z"/></svg>`
@@ -33,6 +33,8 @@ const icon = {
   buddy: '<svg viewBox="0 0 24 24"><path d="M7 2l4 2 0 5-4 2-4-2 0-5zM17 2l4 2 0 5-4 2-4-2 0-5zM1 22l1-7 5-2 5 3 5-3 5 2 1 7z"/></svg>',
   run: '<svg viewBox="0 0 24 24"><path d="M14 1l4 2-1 4-4 0-1-4zM6 8l6-2 4 3 4 1-1 3-5-1-1 3 4 3-1 6h-3l0-5-5-3-3 5-6 1 0-3 4-1 4-8-2 0-3 3-2-2z"/></svg>',
   tick: '<svg viewBox="0 0 24 24"><path d="M2 13l4-4 4 4L19 3l3 4-12 14z"/></svg>',
+  moon: '<svg viewBox="0 0 24 24"><path d="M13 1L5 5 2 12l3 7 8 4 8-3 2-5-6 1-5-3-2-6z"/></svg>',
+  sun: '<svg viewBox="0 0 24 24"><path d="M12 6l5 2 2 5-3 4-5 1-5-3 0-5zM11 0h3v4h-3zM11 20h3v4h-3zM0 11h4v3H0zM21 11h3v3h-3zM3 5l2-2 3 3-2 2zM17 18l2-2 3 3-2 2zM18 5l2-2 2 2-3 3z"/></svg>',
   back: '<svg width="22" height="22" viewBox="0 0 24 24"><path d="M15 2l5 4-7 6 7 6-5 4L3 12z"/></svg>',
 }
 
@@ -44,7 +46,7 @@ const screens = {
   home() {
     const p = me(), days = S.byDay(p), now = new Date(), d = p.draft
     const week = Array.from({ length: 7 }, (_, i) => { const x = new Date(now.getFullYear(), now.getMonth(), now.getDate() - now.getDay() + i, 12); return `<div class="${days[S.dayKey(x)] ? 'hit' : ''} ${i === now.getDay() ? 'today' : ''}">${'SMTWTFS'[i]}</div>` }).join('')
-    return `<div class="screen in"><div class="top"><span></span><button class="who mid" data-do="go:crew">${gem(p.char)}${esc(p.name)}</button>${buddyButton()}</div><div class="space"></div>
+    return `<div class="screen in"><div class="top"><button class="who bud night" role="switch" aria-checked="${!!state.dark}" aria-label="Dark mode" data-do="dark">${state.dark ? icon.sun : icon.moon}</button><button class="who mid" data-do="go:crew">${gem(p.char)}${esc(p.name)}</button>${buddyButton()}</div><div class="space"></div>
       <div id="bud">${buddyStrip()}</div>
       <div class="week" aria-label="This week">${week}</div>
       ${d ? `<button class="btn big sun wide" data-do="resume"><span class="bob">Resume workout</span></button><button class="btn small ink wide" style="margin-top:8px" data-do="ask-discard">Discard it</button>`
@@ -55,7 +57,7 @@ const screens = {
     const n = d.picks.length
     return `<div class="screen solid full"><div class="row"><button class="btn back paper" data-do="go:home" aria-label="Back">${icon.back}</button><input class="find grow" type="search" data-in="q" autocomplete="off" placeholder="Search" aria-label="Search workouts" value="${esc(query)}">${d.items.length ? '<button class="btn small ink" data-do="review">Wrap up</button>' : ''}${buddyButton()}</div>
       <div id="bud">${buddyStrip()}</div>
-      <div class="sections">${S.sections(d).map((s) => `<button class="${s.id === d.section ? 'on' : ''} ${d.done.includes(s.id) ? 'done' : ''}" data-do="section:${s.id}">${s.name}</button>`).join('')}${S.canDropSection(d) ? `<button class="plus" data-do="drop-section" aria-label="Remove ${secName(d.section).name}">−</button>` : ''}<button class="plus" data-do="add-section" aria-label="Add a section">+</button></div>
+      <div class="sections ${d.extra ? 'more' : ''}">${S.sections(d).map((s) => `<button class="${s.id === d.section ? 'on' : ''} ${d.done.includes(s.id) ? 'done' : ''}" data-do="section:${s.id}">${s.name}</button>`).join('')}${S.canDropSection(d) ? `<button class="plus" data-do="drop-section" aria-label="Remove ${secName(d.section).name}">−</button>` : ''}<button class="plus" data-do="add-section" aria-label="Add a section">+</button></div>
       <div id="filters">${filters()}</div>
       <div class="scroll picking"><div class="tickets stagger" id="list">${ticketList()}</div></div>
       <div class="dock"><div class="stickers" id="stickers">${d.picks.map(sticker).join('')}</div><button class="btn wide" id="confirm" data-do="confirm" ${n ? '' : 'disabled'}>${confirmText(n)}</button></div></div>`
@@ -105,7 +107,7 @@ const screens = {
   },
   crew() {
     return `<div class="screen"><h1 class="logo">Who's<br><b>lifting?</b></h1><div class="space"></div><div class="stagger">
-      ${state.profiles.map((p, i) => `<div class="card row" style="--n:${i};margin-bottom:8px;padding:9px 12px;${p.id === state.active ? 'background:var(--sun)' : ''}"><button class="row grow" style="text-align:left;min-height:46px" data-do="be:${p.id}">${gem(p.char)}<span class="grow"><b style="font-size:18px">${esc(p.name)}</b><br>${Object.keys(S.byDay(p)).length} workout days</span></button><button class="btn small paper" data-do="edit:${p.id}">Edit</button></div>`).join('')}</div>
+      ${state.profiles.map((p, i) => `<div class="card row ${p.id === state.active ? 'me' : ''}" style="--n:${i};margin-bottom:8px;padding:9px 12px"><button class="row grow" style="text-align:left;min-height:46px" data-do="be:${p.id}">${gem(p.char)}<span class="grow"><b style="font-size:18px">${esc(p.name)}</b><br>${Object.keys(S.byDay(p)).length} workout days</span></button><button class="btn small paper" data-do="edit:${p.id}">Edit</button></div>`).join('')}</div>
       <button class="btn sky wide" data-do="new-person">Add a person</button></div>`
   },
   person() {
@@ -156,16 +158,19 @@ const aim = () => stage.look(part === 'head' || part === 'face' || part === 'hai
 const chips = (act, on, all) => `<div class="chips slide">${[['all', all], ...Object.entries(GROUPS).map(([k, v]) => [k, v.name])].map(([k, t]) => `<button class="${on === k ? 'on' : ''}" data-do="${act}:${k}">${t}</button>`).join('')}</div>`
 const shortDate = (t) => new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric', ...(new Date(t).getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' }) })
 /** A picture you can swipe over to see the muscles. */
+const doneAgo = (id) => { const t = S.lastDone(me(), id); return t ? S.ago(t) : '' }
 function flip(id) {
+  // A Darebee ticket shows the area it trains; its own pictures may only be shown on their page.
+  if (BY_ID[id].dare) return `<div class="area" data-id="${id}"><canvas data-ex="${rear(id)}"></canvas></div>`
   const [main, help] = muscles(id), names = (l) => l.map((m) => MUSCLES[m]).join(', ')
   return `<div class="flip" data-id="${id}"><div class="face"><canvas data-ex="${face(id)}"></canvas></div><div class="face rear"><canvas data-ex="${rear(id)}"></canvas><p><b>${names(main)}</b>${help.length ? ` <span>${names(help)}</span>` : ''}</p></div></div>`
 }
 /** The row of filters: muscle groups, or Darebee's own labels when that is switched on. */
 function filters() {
   const box = `<button class="dare ${dare ? 'on' : ''}" role="switch" aria-checked="${dare}" data-do="dare"><i>${dare ? icon.tick : ''}</i>Darebee</button>`
-  if (!dare) return chips('filter', filter, 'For you').replace('<div class="chips slide">', `<div class="chips slide">${box}`)
+  if (!dare) return chips('filter', filter, 'For you').replace(/<\/div>$/, `${box}</div>`)
   const more = ['ty', 'd', 'e'].filter((k) => want[k] !== 'all').length
-  return `<div class="chips slide">${box}<button class="${more ? 'on' : ''}" data-do="dare-more">Filter${more ? ` ${more}` : ''}</button>${[['all', 'All'], ...Object.entries(FOCUS)].map(([k, t]) => `<button class="${want.f === k ? 'on' : ''}" data-do="want:f:${k}">${t}</button>`).join('')}</div>`
+  return `<div class="chips slide"><button class="${more ? 'on' : ''}" data-do="dare-more">Filter${more ? ` ${more}` : ''}</button>${[['all', 'All'], ...Object.entries(FOCUS)].map(([k, t]) => `<button class="${want.f === k ? 'on' : ''}" data-do="want:f:${k}">${t}</button>`).join('')}${box}</div>`
 }
 function dareSheet() {
   const row = (title, k, map) => `<p style="margin-top:12px">${title}</p><div class="chips wrap">${[['all', 'Any'], ...Object.entries(map)].map(([v, t]) => `<button class="${want[k] === v ? 'on' : ''}" data-do="want:${k}:${v}">${t}</button>`).join('')}</div>`
@@ -178,14 +183,14 @@ function dareList() {
     return '<p class="none" role="status">Getting the list from darebee.com…</p>'
   }
   const d = me().draft, all = findDare(want, query), list = all.slice(0, shown).map(addDare).filter(Boolean)
-  return list.map((e, i) => `<div class="ticket ${d.picks.includes(e.id) ? 'on' : ''}" data-id="${e.id}" style="--g:${GROUPS[e.group].color};--n:${Math.min(i, 9)};--tilt:${[-1.3, 0.9, 0.6, -0.8, 1.2][i % 5]}deg"><button class="tk" aria-pressed="${d.picks.includes(e.id)}" data-do="pick:${e.id}"><div class="pic">${flip(e.id)}</div><div class="nm">${e.name}</div><div class="tag">${dareLine(e.dare)}</div></button></div>`).join('') + (all.length > shown ? '<p class="none more"></p>' : '') || '<p class="none">No workouts match.</p>'
+  return list.map((e, i) => `<div class="ticket ${d.picks.includes(e.id) ? 'on' : ''}" data-id="${e.id}" style="--g:${GROUPS[e.group].color};--n:${Math.min(i, 9)};--tilt:${[-1.3, 0.9, 0.6, -0.8, 1.2][i % 5]}deg"><button class="tk" aria-pressed="${d.picks.includes(e.id)}" data-do="pick:${e.id}"><div class="pic">${flip(e.id)}</div><div class="nm">${e.name}</div><div class="tag">${dareLine(e.dare)}${doneAgo(e.id) ? `<br>${doneAgo(e.id)}` : ''}</div></button></div>`).join('') + (all.length > shown ? '<p class="none more"></p>' : '') || '<p class="none">No workouts match.</p>'
 }
 function ticketList() {
   if (dare) return dareList()
   const p = me(), d = p.draft, sec = secName(d.section), list = S.ticketsFor(p, sec, filter, query)
   return list.map((e, i) => {
     const at = d.picks.indexOf(e.id), fav = S.isFav(p, sec.id, e.id)
-    return `<div class="ticket ${at >= 0 ? 'on' : ''}" data-id="${e.id}" style="--g:${GROUPS[e.group].color};--n:${Math.min(i, 9)};--tilt:${[-1.3, 0.9, 0.6, -0.8, 1.2][i % 5]}deg"><button class="tk" aria-pressed="${at >= 0}" data-do="pick:${e.id}"><div class="pic">${flip(e.id)}</div><div class="nm">${e.name}</div></button><button class="fav ${fav ? 'on' : ''}" aria-pressed="${fav}" aria-label="Favorite ${e.name} for ${sec.name}" data-do="fav:${e.id}">${icon.star}</button></div>`
+    return `<div class="ticket ${at >= 0 ? 'on' : ''}" data-id="${e.id}" style="--g:${GROUPS[e.group].color};--n:${Math.min(i, 9)};--tilt:${[-1.3, 0.9, 0.6, -0.8, 1.2][i % 5]}deg"><button class="tk" aria-pressed="${at >= 0}" data-do="pick:${e.id}"><div class="pic">${flip(e.id)}</div><div class="nm">${e.name}</div><div class="tag">${doneAgo(e.id) || 'Not done yet'}</div></button><button class="fav ${fav ? 'on' : ''}" aria-pressed="${fav}" aria-label="Favorite ${e.name} for ${sec.name}" data-do="fav:${e.id}">${icon.star}</button></div>`
   }).join('') || '<p class="none">No workouts match.</p>'
 }
 function weightList() {
@@ -196,7 +201,7 @@ function weightList() {
 }
 
 /** A small copy of a picked ticket, tucked behind the confirm button. */
-const sticker = (id) => `<button class="sticker" data-id="${id}" data-do="unpick:${id}" aria-label="Remove ${BY_ID[id].name}" style="--g:${g(id)};--tilt:${[-4, 3, -2, 5][id.length % 4]}deg"><canvas data-ex="${face(id)}"></canvas><i>${icon.x}</i></button>`
+const sticker = (id) => `<button class="sticker" data-id="${id}" data-do="unpick:${id}" aria-label="Remove ${BY_ID[id].name}" style="--g:${g(id)};--tilt:${[-4, 3, -2, 5][id.length % 4]}deg">${BY_ID[id].dare ? `<b>${BY_ID[id].name}</b>` : `<canvas data-ex="${face(id)}"></canvas>`}<i>${icon.x}</i></button>`
 /** Sends a copy of the ticket's picture down to where its sticker goes. */
 function stick(id, from) {
   const bar = $('#stickers'); bar.insertAdjacentHTML('beforeend', sticker(id))
@@ -229,7 +234,7 @@ function setupCard(k, i) {
   return `<div class="card ${setup.length === 1 ? 'solo' : ''}" style="--n:${i};--g:${g(k.ex)}"><div class="row"><div class="thumb">${flip(k.ex)}</div><div class="grow"><h3>${ex.name}</h3><div class="chips" style="margin-top:8px">${quick.map(([r, t]) => `<button class="${!k.fail && k.reps === r ? 'on' : ''}" data-do="reps:${i}:${r}">${t}</button>`).join('')}${rounds ? `<p>${dareLine(ex.dare)}</p>` : `<button class="${k.fail ? 'on' : ''}" data-do="fail:${i}">Failure</button>`}</div></div></div>
     ${types.length ? `<div class="chips slide" style="margin-top:10px">${types.map((t) => `<button class="${t.id === k.ex ? 'on' : ''}" data-do="kind:${i}:${t.id}">${t.type}</button>`).join('')}</div>` : ''}
     ${last ? `<p style="margin-top:8px">Last time: ${S.amount({ ex: k.ex, sets: last.sets })}</p>` : ''}
-    ${rounds ? `<div class="chips" style="margin-top:10px">${[[3, 'Level 1'], [5, 'Level 2'], [7, 'Level 3']].map(([n, t]) => `<button class="${k.n === n ? 'on' : ''}" data-do="rounds:${i}:${n}">${t}</button>`).join('')}</div><button class="btn small sun wide" style="margin-top:10px" data-do="card:${k.ex}">See the card on darebee.com</button>` : k.fail ? `<div class="step"><span>${ex.timed ? 'Time' : 'Reps'}</span><span class="num until">Until failure</span></div>` : line(ex.timed ? 'Time' : 'Reps', 'reps', k.reps, ex.timed ? 'sec' : '')}${line(rounds ? 'Rounds' : 'Sets', 'n', k.n)}${w ? line(ex.ladder ? 'Start at' : 'Weight', 'lb', k.lb ?? '?', 'lb') : ''}</div>`
+    ${rounds ? `<div class="chips" style="margin-top:10px">${[[3, 'Level 1'], [5, 'Level 2'], [7, 'Level 3']].map(([n, t]) => `<button class="${k.n === n ? 'on' : ''}" data-do="rounds:${i}:${n}">${t}</button>`).join('')}</div><button class="btn small sun wide" style="margin-top:10px" data-do="card:${k.ex}">See the card</button>` : k.fail ? `<div class="step"><span>${ex.timed ? 'Time' : 'Reps'}</span><span class="num until">Until failure</span></div>` : line(ex.timed ? 'Time' : 'Reps', 'reps', k.reps, ex.timed ? 'sec' : '')}${line(rounds ? 'Rounds' : 'Sets', 'n', k.n)}${w ? line(ex.ladder ? 'Start at' : 'Weight', 'lb', k.lb ?? '?', 'lb') : ''}</div>`
 }
 function dayCards(days) {
   const when = new Date(day + 'T12:00').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })
@@ -278,7 +283,10 @@ function playLive() {
 function tire() { const L = me().draft?.live; if (!L) return; const q = L.list[L.i].sets; stage.effort(q[L.s]?.fail ? 1 : L.s / Math.max(3, q.length - 1)) }
 let from = null
 const colorFor = { home: '#18a0ff', weights: '#f4431f', calendar: '#1fb8a6', crew: '#ffc62b', person: '#ffc62b', creator: '#f4431f', pick: '#18a0ff', setup: '#f4431f', live: '#ffc62b', review: '#1fb8a6' }
-const go = (next) => { wipe(colorFor[next], () => show(next), from) }
+/** Light or dark, for the whole app and the room. */
+function theme() { document.documentElement.toggleAttribute('data-dark', !!state.dark); stage.night(!!state.dark) }
+const shade = (c) => (state.dark ? '#' + c.match(/\w\w/g).map((x) => Math.round(parseInt(x, 16) * 0.5).toString(16).padStart(2, '0')).join('') : c)
+const go = (next) => { wipe(shade(colorFor[next]), () => show(next), from) }
 /** Redraw without replaying the entrance, keeping the scroll position. */
 function refresh() {
   const y = $('.scroll', ui)?.scrollTop, title = $('h1', ui)?.textContent
@@ -330,13 +338,30 @@ const still = (sel) => over.querySelectorAll(sel).forEach((e) => (e.style.animat
 
 /** A workout held up to the light: large, and still swipeable. */
 function holdUp(id, canPick) {
+  const t = S.lastDone(me(), id), done = t ? `Last done ${longDate(t)} (${S.ago(t).toLowerCase()})` : 'Not done yet'
+  if (BY_ID[id].dare) return holdCard(id, canPick, done)
   const [main, help] = muscles(id), names = (l) => l.map((m) => MUSCLES[m]).join(', '), on = canPick && me().draft?.picks.includes(id)
   over.innerHTML = `<div class="zoom" style="--g:${g(id)}"><div class="flip" data-id="${id}"><div class="face"><canvas data-ex="b:${face(id)}"></canvas></div><div class="face rear"><canvas data-ex="b:${rear(id)}"></canvas></div></div>
-    <h2>${BY_ID[id].name}</h2><p><i style="--c:#f0230f"></i>${names(main)}${help.length ? `<br><i style="--c:#ff9c8a"></i>${names(help)}` : ''}</p><p class="tip">Swipe to turn it over</p>
-    ${BY_ID[id].dare ? `<p class="tip">${dareLine(BY_ID[id].dare)} · ${GEAR[BY_ID[id].dare.e]}</p><button class="btn small sun wide" style="margin-bottom:10px" data-do="card:${id}">See the card on darebee.com</button>` : ''}
+    <h2>${BY_ID[id].name}</h2><p><i style="--c:#f0230f"></i>${names(main)}${help.length ? `<br><i style="--c:#ff9c8a"></i>${names(help)}` : ''}</p><p class="tip">${done}<br>Swipe to turn it over</p>
     <div class="row"><button class="btn paper grow" data-do="close">Close</button>${canPick ? `<button class="btn grow" data-do="zoompick:${id}">${on ? 'Remove' : 'Select'}</button>` : ''}</div></div>`
   mountTickets(over); buzz(25)
 }
+/** A Darebee workout held up: their own page, card and muscle chart included, in a window over ours. */
+function holdCard(id, canPick, done) {
+  const m = BY_ID[id].dare, on = canPick && me().draft?.picks.includes(id)
+  over.innerHTML = `<div class="zoom page" style="--g:${g(id)}"><h2>${BY_ID[id].name}</h2><p class="tip">${dareLine(m)} · ${GEAR[m.e]}<br>${done}</p>
+    <div class="hole" role="status">${globalThis.Native?.card ? 'Getting the card from darebee.com…' : `<a href="${dareUrl(id)}" target="_blank" rel="noopener">Open the card on darebee.com</a>`}</div>
+    <div class="row"><button class="btn paper grow" data-do="close">Close</button>${canPick ? `<button class="btn grow" data-do="zoompick:${id}">${on ? 'Remove' : 'Select'}</button>` : ''}</div></div>`
+  buzz(25)
+  const hole = $('.hole', over)
+  hole.show = () => { if (!hole.isConnected || !globalThis.Native?.card) return; const r = hole.getBoundingClientRect(); Native.card(m.u, r.x, r.y, r.width, r.height) }
+  // The window opens once the ticket has stopped bouncing.
+  Promise.allSettled($('.zoom', over).getAnimations().map((a) => a.finished)).then(hole.show)
+}
+window.cardState = (s) => { const h = $('.hole', over); if (h && s === 'failed') { globalThis.Native?.hideCard?.(); h.innerHTML = '<span>Could not reach darebee.com.<br><button class="btn small paper" style="margin-top:12px" data-do="card-again">Try again</button></span>' } }
+// Whatever takes the ticket away takes their page with it.
+new MutationObserver(() => { if (!$('.hole', over)) globalThis.Native?.hideCard?.() }).observe(over, { childList: true })
+addEventListener('resize', () => $('.hole', over)?.show())
 
 // ---------------------------------------------------------------- runs, from Strava by way of Health Connect
 const phone = () => typeof globalThis.Native?.runs === 'function'
@@ -412,6 +437,7 @@ function pair(code) { me().buddy = { code, people: {} }; save(); connect(); tell
 // ---------------------------------------------------------------- actions
 const actions = {
   buddy: () => buddySheet(),
+  dark(el) { wipe(state.dark ? '#ffc62b' : '#0f1220', () => { state.dark = !state.dark; save(); theme(); refresh() }, from); buzz(15) },
   host: () => pair(newCode()),
   enter() { const c = cleanCode($('#code').value); if (!c) { thump($('#code')); toast('Check the code'); return } document.activeElement?.blur(); pair(c) },
   unbuddy() { const old = link; tell({ k: 'bye' }); link = null; me().buddy = null; buds = {}; save(); setTimeout(() => old?.close(), 3000); over.innerHTML = ''; refresh() },
@@ -440,7 +466,8 @@ const actions = {
   },
   'pad-other'() { const { other, back } = pad; pad = null; over.innerHTML = ''; other[1](); save(); back?.() },
   'pad-ok'() { const v = parseFloat(pad.text), { done, back } = pad; pad = null; over.innerHTML = ''; done(Number.isFinite(v) ? v : null); save(); back?.() },
-  dare() { dare = !dare; query = ''; shown = 40; $('.find', ui).value = ''; $('#filters').innerHTML = filters(); $('.scroll', ui).scrollTop = 0; relist(); buzz(15) },
+  dare() { dare = !dare; query = ''; shown = 40; $('.find', ui).value = ''; $('#filters').innerHTML = filters(); $('#filters .chips').scrollLeft = 0; $('.scroll', ui).scrollTop = 0; relist(); buzz(15) },
+  'card-again'() { const h = $('.hole', over); h.textContent = 'Getting the card from darebee.com…'; h.show() },
   'dare-again'() { relist() },
   'dare-more'() { dareSheet() },
   want(k, v) {
@@ -448,7 +475,7 @@ const actions = {
     $('#filters').innerHTML = filters(); $('#filters .chips').scrollLeft = x; $('.scroll', ui).scrollTop = 0; relist(); buzz(8)
     if (k !== 'f') { const y = $('.sheet', over).scrollTop; dareSheet(); still('.sheet'); $('.sheet', over).scrollTop = y }
   },
-  card(id) { openDare(id) },
+  card(id) { holdUp(id, false) },
   'add-section'() { const d = me().draft; if (!S.addSection(d)) return toast('That is plenty'); filter = 'all'; query = ''; shown = 40; save(); paint(); const row = $('.sections'); row.scrollLeft = row.scrollWidth; thump($('.sections .on')); buzz(20) },
   'drop-section'() { S.dropSection(me().draft); filter = 'all'; query = ''; save(); paint(); buzz(12) },
   section(id) { const d = me().draft; if (d.section === id) return; d.section = id; d.picks = []; filter = 'all'; query = ''; shown = 40; const x = $('.sections').scrollLeft; save(); paint(); $('.sections').scrollLeft = x },
@@ -591,7 +618,7 @@ document.addEventListener('pointerdown', (e) => {
   if (e.target.closest('.fav')) return
   if (el || card) swipe = { el, x: e.clientX, y: e.clientY }
   // Hold a workout to lift it up for a closer look.
-  if (card && !over.innerHTML) hold = setTimeout(() => { held = true; swipe = null; holdUp($('.flip', card)?.dataset.id ?? card.dataset.do.split(':')[1], !!card.closest('.ticket')) }, 420)
+  if (card && !over.innerHTML) hold = setTimeout(() => { held = true; swipe = null; holdUp($('.flip, .area', card)?.dataset.id ?? card.dataset.do.split(':')[1], !!card.closest('.ticket')) }, 420)
 })
 document.addEventListener('pointermove', (e) => { if (swipe && Math.hypot(e.clientX - swipe.x, e.clientY - swipe.y) > 12) clearTimeout(hold) })
 document.addEventListener('pointercancel', () => { clearTimeout(hold); swipe = null })
@@ -665,6 +692,7 @@ function loop(now) {
     if (c && c.textContent !== t) c.textContent = t
   }
 }
+theme()
 document.fonts.ready.finally(() => {
   if (me()) { setTicketLook(me().char); show('home'); connect(); syncRuns() } else { form = { name: '', char: { ...GRAY }, tones: {} }; show('person') }
   requestAnimationFrame(loop)
