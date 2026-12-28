@@ -268,7 +268,7 @@ function show(next) {
   stageOn = next in onStage || next === 'live'
   stage.lift({ home: 0.11, person: 0.16, creator: 0.24, review: 0.17, live: 0.13 }[next] ?? 0.05)
   stage.invite(['person', 'creator'].includes(next) ? [] : friends())
-  if (next in onStage) { stage.setLook(next === 'person' || next === 'creator' ? form.char : me().char); next === 'review' ? stage.idle(pickFinish(), me().name, 'Done') : stage.idle('idle', form && !me() ? 'Gym' : me()?.name); if (next === 'creator') aim() }
+  if (next in onStage) { stage.setLook(next === 'person' || next === 'creator' ? form.char : me().char); next === 'review' ? stage.idle(pickFinish(friends().length > 0), me().name, 'Done') : stage.idle('idle', form && !me() ? 'Gym' : me()?.name); if (next === 'creator') aim() }
   if (next === 'live') { stage.setLook(me().char); playLive() }
   globalThis.Native?.keepOn(next === 'live')
   paint(); layLive()

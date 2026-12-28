@@ -9,7 +9,6 @@ import { buildRoom, STATIONS } from './room.js'
 import { arrange, support, beside, audience, Guest } from './partners.js'
 
 const FPS = 12          // the lifter moves in steps, like hand-timed animation
-const GHOST = { ...GRAY, skin: '#a9e4ff', top: '#5cc4ff', bottom: '#3a94e8', accent: '#e4f8ff' }
 const PIXEL = 0.62      // rendered pixels per screen point
 
 const IDLE = {
@@ -48,17 +47,53 @@ export class Stage {
   }
   post() {
     this.target = new THREE.WebGLRenderTarget(8, 8, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter })
+    this.cut = this.target.clone()   // the people alone, for the sunset
     this.quadCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1)
     this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
-      uniforms: { map: { value: this.target.texture }, aspect: { value: 1 }, pop: { value: 0 }, dark: { value: 0 }, px: { value: new THREE.Vector2(0.01, 0.01) } },
+      uniforms: { map: { value: this.target.texture }, aspect: { value: 1 }, pop: { value: 0 }, dark: { value: 0 }, mask: { value: null }, burn: { value: 0 }, time: { value: 0 }, px: { value: new THREE.Vector2(0.01, 0.01) } },
       vertexShader: 'varying vec2 v; void main(){ v = uv; gl_Position = vec4(position.xy, 0., 1.); }',
-      fragmentShader: `uniform sampler2D map; uniform float aspect, pop, dark; uniform vec2 px; varying vec2 v;
+      fragmentShader: `uniform sampler2D map, mask; uniform float aspect, pop, dark, burn, time; uniform vec2 px; varying vec2 v;
         vec3 hot(vec2 u){ vec3 c = texture2D(map, u).rgb; return c * smoothstep(.62, 1., max(c.r, max(c.g, c.b))); }
+        float rnd(vec2 q){ return fract(sin(dot(q, vec2(12.9898, 78.233))) * 43758.5453); }
+        float noise(vec2 q){ vec2 i = floor(q), f = fract(q); f = f * f * (3. - 2. * f); return mix(mix(rnd(i), rnd(i + vec2(1., 0.)), f.x), mix(rnd(i + vec2(0., 1.)), rnd(i + 1.), f.x), f.y); }
+        // Drawn like an anime still: a low sun up on the right tears the picture into streaks, and people throw hatched shadows down them.
+        vec3 sunset(vec2 u){
+          vec2 asp = vec2(aspect, 1.), d = normalize(vec2(.87, .5)), s = u * asp, step1 = d / asp;
+          float along = dot(s, d), across = dot(s, vec2(-d.y, d.x));
+          float fine = noise(vec2(along * 1.6 + time * 2.6, across * 130.)), wide = noise(vec2(along * .7 + time * .9, across * 26.)), beam = noise(vec2(along * .2 + time * .12, across * 5.));
+          vec3 b = vec3(0.);
+          for (int i = -5; i <= 5; i++) b += texture2D(map, u + step1 * (float(i) + rnd(u) - .5) * .022 * (.6 + fine * .8)).rgb;
+          float l = pow(dot(b / 11., vec3(.3, .59, .11)), .4545);
+          float sun = smoothstep(-.1, 1.25, along + beam * .35 + across * .25);
+          float k = l * .62 + sun * .52 + (fine - .5) * .2 + (wide - .5) * .24;
+          vec3 c = mix(vec3(.88, .35, .12), vec3(.96, .60, .20), smoothstep(.22, .46, k));
+          c = mix(c, vec3(.99, .84, .42), smoothstep(.42, .66, k)); c = mix(c, vec3(1., .97, .84), smoothstep(.66, 1.02, k));
+          float shade = 0.;
+          float len = .05 + .5 * pow(noise(vec2(along * .5 + time * .5, across * 70.)), 1.7), off = rnd(u + time);   // every streak has its own reach
+          for (int i = 0; i < 26; i++) { float t = (float(i) + off) / 26.; shade = max(shade, texture2D(mask, u + step1 * t * len).a * (1. - t)); }
+          float cut = smoothstep(.0, .22, shade - fine * .5) * step(.001, shade);
+          c = mix(c, mix(vec3(.74, .24, .10), vec3(.36, .06, .06), shade), cut * .88);
+          vec4 who = texture2D(mask, u);
+          if (who.a > .5) {
+            vec3 own = pow(texture2D(map, u).rgb, vec3(.4545)); float o = dot(own, vec3(.3, .59, .11));
+            float lit = smoothstep(.2, .62, o + (fine - .5) * .16);
+            c = mix(own * vec3(.42, .2, .22) + vec3(.07, .01, .02), mix(own, vec3(1., .93, .7), .42) * vec3(1.06, .98, .8), lit);
+            float hatch = smoothstep(.56, .7, fine) * (1. - smoothstep(.45, .8, o)); c = mix(c, vec3(.17, .04, .06), hatch * .55);
+            float rim = 1. - texture2D(mask, u + step1 * .008).a; c = mix(c, vec3(1., .98, .82), rim * .85);
+          }
+          float ink = 0.; for (int i = 0; i < 4; i++) { float a = float(i) * 1.5708; ink = max(ink, abs(texture2D(mask, u + vec2(cos(a), sin(a)) * px).a - who.a)); }
+          c = mix(c, vec3(.2, .05, .05), ink * .8 * (1. - sun * .35));
+          c += vec3(.5, .42, .24) * smoothstep(.72, .95, fine * .55 + wide * .5) * (.12 + sun * .22);
+          return pow(clamp(c, 0., 1.), vec3(2.2));
+        }
         void main(){
           vec2 p = (v - .5) * 2.; vec2 q = p * vec2(min(aspect,1.), min(1./aspect,1.));
           float r = dot(q, q);
           p *= (1. + (.24 + pop * .5) * r) / (1.24 + pop * .5);
           vec2 u = p * .5 + .5;
+          if (burn > .5) { gl_FragColor = vec4(sunset(u), 1.);
+            #include <colorspace_fragment>
+            return; }
           vec3 c = texture2D(map, u).rgb, glow = vec3(0.);
           for (int i = 0; i < 8; i++) { float a = float(i) * .7854; vec2 d = vec2(cos(a), sin(a)) * px; glow += hot(u + d * 3.) * .6 + hot(u + d * 8.) * .4; }
           c += glow * .035 * mix(vec3(1.15, 1., .7), vec3(.85, .9, 1.35), dark);
@@ -83,8 +118,9 @@ export class Stage {
   }
   place(s) {
     this.near = 2.2; this.polar = 75 * Math.PI / 180
-    if (this.ghost) this.scene.remove(this.ghost.group)
-    this.ghost = null
+    this.mate = null; this.quad.material.uniforms.burn.value = 0
+    if (this.bag) { this.bag.removeFromParent(); this.bag = null }
+    this.rig.gloom(false)
     this.knock = null; this.level = undefined
     this.rig.dizzy(false)
     this.station = s
@@ -102,7 +138,12 @@ export class Stage {
   /** Standing around, or one of the FINISHES. */
   idle(kind = 'idle', title = 'Gym', sub = "Let's go") {
     this.room.air.dim(0.8)
-    const c = FINISHES[kind], home = this.place(STATIONS.mats)
+    let c = FINISHES[kind]
+    // Something for two: you take one part, and one of your friends the other.
+    const pair = c?.duo && this.guests.length ? [...c.duo] : null
+    if (pair && c.swap && Math.random() < 0.5) pair.reverse()
+    if (pair) c = { ...c, ...pair[0] }
+    const home = this.place(STATIONS.mats), mate = pair && this.guests[Math.floor(Math.random() * this.guests.length)]
     this.room.drawScreen(title, sub, c ? '#f4431f' : '#18a0ff')
     this.ex = null; this.t = 0; this.clip = c ?? IDLE; this.secs = c?.secs ?? 2.6
     this.arc = c?.arc ?? [0.15, 1.2]; this.setGear(null); this.room.spare.visible = this.room.bands.visible = true
@@ -110,16 +151,25 @@ export class Stage {
     this.span = c?.span ?? [0.62, 1.0]; this.polar = (c?.polar ?? 75) * Math.PI / 180
     if (!c) this.stepBack()
     this.rig.dizzy(!!c?.dizzy); this.feel(c ? c.mood : 'music', c?.face, c?.gloom)
-    this.guests.forEach((g, i) => { const { at, act } = c ? audience(i) : beside(i, IDLE); g.put(this.scene, at, act) })
-    if (c?.ghost) {
-      // The fist to bump is a friend's when there is one.
-      this.guests[0]?.leave()
-      this.ghost = this.guests[0]?.rig ?? (this.spirit ??= new Rig(GHOST, 0.5))
-      this.guests[0]?.fade(1)
-      this.ghost.group.position.set(home.x, 0, home.z + c.ghost); this.ghost.group.rotation.y = Math.PI
-      this.scene.add(this.ghost.group)
+    this.guests.forEach((g, i) => { const { at, act } = c ? audience(i, c.watch) : beside(i, IDLE); g.put(this.scene, at, act); if (c?.burn) g.leave() })
+    if (pair) {
+      const set = (rig, { at: [x, z, turn] }) => { rig.group.position.set(home.x + x, 0, home.z + z); rig.group.rotation.y = turn; this.scene.add(rig.group) }
+      const other = pair[1], rig = mate.rig
+      mate.leave(); mate.fade(1); set(this.rig, pair[0]); set(rig, other)
+      this.mate = { rig, clip: other }; rig.express(other.face ?? null); rig.gloom(!!other.gloom); rig.dizzy(!!other.dizzy)
+      if (c.burn) this.burn(pair[0].bag ? this.rig : rig)
     }
     this.step(true)
+  }
+  /** Turns on the sunset look, with a school bag on the one who kneels. */
+  burn(kneeler) {
+    const m = (color) => new THREE.MeshLambertMaterial({ color, flatShading: true }), box = (w, h, d, c, x, y, z) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m(c)); b.position.set(x, y, z); b.castShadow = true; this.bag.add(b) }
+    this.bag = new THREE.Group(); this.kneeler = kneeler
+    box(0.3, 0.4, 0.17, '#ffc62b', 0, 0, 0); box(0.24, 0.17, 0.06, '#e8a51f', 0, -0.08, -0.1); box(0.31, 0.05, 0.18, '#7d3b1c', 0, 0.12, 0); for (const x of [-0.1, 0.1]) box(0.035, 0.36, 0.03, '#7d3b1c', x, 0.02, 0.1)
+    kneeler.group.add(this.bag)
+    for (const r of [this.rig, this.mate.rig]) r.group.traverse((o) => o.layers.enable(1))
+    this.scene.traverse((o) => { if (o.isLight) o.layers.enable(1) })   // same lights in both passes, so nothing is recompiled
+    this.quad.material.uniforms.burn.value = 1
   }
   /** Evening in the gym, for the dark theme. */
   night(on) {
@@ -211,8 +261,16 @@ export class Stage {
       p.pitch += d.z * 17 * k; p.twist += d.x * 22 * k; p.head += d.z * -20 * k
       for (const [h, x] of [['hand', 1], ['handR', -1]]) p[h] = [p[h][0] + x * 0.1 * Math.abs(k) + d.x * 0.1 * k, p[h][1] + 0.1 * Math.abs(k), p[h][2] + d.z * 0.05 * k]
     }
+    // In the close-up the head comes up just enough to show the face.
+    const near = this.bag && t >= this.clip.close[0] && t < this.clip.close[1]
+    if (near && this.kneeler === this.rig) p.head -= 58
     this.rig.apply(p, t)
-    if (this.ghost?.group.parent) this.ghost.apply(p)
+    if (this.mate) { const { clip, rig } = this.mate; const q = clip.fn ? clip.fn(t) : liveliness(clip.base, clip.keys, t); if (near && this.kneeler === rig) q.head -= 58; rig.apply(q, t) }
+    if (this.bag) {
+      const { pt, x, u, f } = this.kneeler.chest
+      this.bag.position.copy(pt).addScaledVector(f, -0.21); this.bag.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, u, f))
+      this.kneeler.express(this.frame % 4 < 2 ? 'broken' : 'broken2')
+    }
     this.gear?.update(this.rig.hands, t)
   }
   step(force) {
@@ -227,7 +285,7 @@ export class Stage {
     this.w = w; this.h = h
     const W = Math.round(w * PIXEL), H = Math.round(h * PIXEL)
     this.gl.setPixelRatio(1); this.gl.setSize(W, H, false)
-    this.target.setSize(W, H)
+    this.target.setSize(W, H); this.cut.setSize(W, H)
     this.quad.material.uniforms.px.value.set(1 / W, 1 / H)
     this.quad.material.uniforms.aspect.value = w / h
     this.cam.aspect = w / h
@@ -252,9 +310,14 @@ export class Stage {
     const r = this.distance()
     const y = this.focus.y + r * Math.cos(this.polar)
     this.cam.position.set(this.focus.x + Math.sin(a) * r * Math.sin(this.polar), Math.min(this.room.size.H - 0.3, y), this.focus.z + Math.cos(a) * r * Math.sin(this.polar))
-    this.cam.lookAt(this.focus)
+    const [from, to] = (!this.ex && this.bag && this.clip.close) || [2, 2]
+    if (is >= from && is < to) {
+      // Down on the floor, looking up into the face.
+      const h = this.kneeler.head.getWorldPosition(new THREE.Vector3()), k = (is - from) / (to - from)
+      this.cam.position.set(h.x - 0.2, Math.max(0.07, h.y - 0.24), h.z + 0.62 - k * 0.08); this.cam.lookAt(h.x, h.y + 0.02, h.z)
+    } else this.cam.lookAt(this.focus)
     this.cam.updateMatrixWorld()
-    for (const g of this.guests) if (g.rig !== this.ghost) g.update(dt, FPS, this.rig.hands, this.cam.position, this.focus)
+    for (const g of this.guests) if (g.rig !== this.mate?.rig && g.rig.group.parent) g.update(dt, FPS, this.rig.hands, this.cam.position, this.focus)
     this.marks.update(dt, this.rig.head.getWorldPosition(new THREE.Vector3()), this.cam)
     this.room.air.drift(this.age, this.focus)
     this.room.cull(this.cam.position)
@@ -262,6 +325,13 @@ export class Stage {
     this.popT = Math.max(0, (this.popT ?? 0) - dt * 3)
     this.quad.material.uniforms.pop.value = this.popT * this.popT
     this.gl.setRenderTarget(this.target); this.gl.render(this.scene, this.cam)
+    if (this.bag) {
+      const sky = this.scene.background, u = this.quad.material.uniforms
+      this.scene.background = null; this.gl.shadowMap.autoUpdate = false; this.cam.layers.set(1); this.gl.setClearColor(0, 0)
+      this.gl.setRenderTarget(this.cut); this.gl.clear(); this.gl.render(this.scene, this.cam)
+      this.scene.background = sky; this.gl.shadowMap.autoUpdate = true; this.cam.layers.set(0)
+      u.mask.value = this.cut.texture; u.time.value = Math.floor(this.age * FPS) / FPS % 60
+    }
     this.gl.setRenderTarget(null); this.gl.render(this.quadScene, this.quadCam)
   }
 }

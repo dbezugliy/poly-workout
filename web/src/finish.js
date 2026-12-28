@@ -55,17 +55,45 @@ const mid = { ...wait, hip: [0, 0.87, 0.2], pitch: 5, hand: [0.24, 0.92, 0.1], h
 const wind = { ...mid, hip: [0, 0.87, 0.34], pitch: 2, handR: [-0.3, 1.12, 0.2], footR: [-0.12, 0.09, 0.3], toeR: 0 }
 const bump = { ...wind, hip: [0, 0.87, 0.4], pitch: 7, twist: 14, hand: [0.25, 0.95, 0.3], handR: [0, 1.24, GAP / 2 - 0.075] }
 
+const BUMP = { face: 'happy', base: { elbow: [0.5, -0.3, -1] }, keys: [[0, wait], [0.12, wait], [0.26, mid], [0.38, wind], [0.47, bump], [0.6, bump], [0.72, mid], [0.86, wait], [1, wait]] }
+
+/** Sat on the floor leaning back on someone, legs out, arms hanging, breathing hard. */
+function sat(head, late) {
+  const base = { hip: [0, 0.12, 0], pitch: -13, head, hand: [0.31, 0.06, 0.1], handR: [-0.33, 0.06, 0.02], elbow: [1, 0, -0.5], foot: [0.2, 0.1, 0.8], footR: [-0.16, 0.1, late ? 0.8 : 0.56], toe: -60, toeR: late ? -52 : -8, knee: [0.2, 1, 0.1] }
+  const out = { bend: 5, head: head + 5 }, full = { bend: -4, head: head - 5 }
+  return { base, keys: late ? [[0, full], [0.5, out], [1, full]] : [[0, out], [0.5, full], [1, out]] }
+}
+
+// CPR, done badly and in a panic: eight fast pushes, up with both hands on the head, and back down to it.
+const limp = { ...flat, handR: [-0.27, 0.06, 0.1], elbowR: [-1, 0, 0], hand: [0.62, 0.06, -0.55] }
+const kneel = { hip: [0, 0.5, -0.02], foot: [0.13, 0.1, -0.42], toe: 85, knee: [0, -1, 0.6], elbow: [1, 0, -0.2] }
+const PUSH = Array.from({ length: 17 }, (_, i) => [i * 0.0385, i % 2])
+const down = { pitch: 60, bend: 8, head: -6, hip: [0, 0.48, 0.02], hand: [0.035, 0.25, 0.52] }, up = { pitch: 50, bend: 4, head: -14, hip: [0, 0.53, 0], hand: [0.035, 0.35, 0.5] }
+const panic = (k) => ({ hip: [k * 0.03, 0.53, -0.04], pitch: -3, twist: k * 22, head: -8, hand: [0.17, 1.3, 0.04], elbow: [1, 0.2, 0.3] })
+const PUMPS = [...PUSH.map(([t, k]) => [t, k ? down : up]), [0.7, panic(1)], [0.75, panic(-1)], [0.8, panic(1)], [0.85, panic(-1)], [0.9, panic(0.6)], [0.97, up], [1, up]]
+const JOLTS = [...PUSH.map(([t, k]) => [t, k ? { bend: 13, head: 26, foot: [0.3, 0.17, 0.74], footR: [-0.38, 0.16, 0.6], hand: [0.6, 0.13, -0.53] } : {}]), [1, {}]]
+
+// The sunset: bowed to the floor and shaking, and stood over them, still.
+const bowed = { hip: [0, 0.27, -0.24], pitch: 56, bend: 24, head: 6, hand: [0.17, 0.06, 0.3], elbow: [1, 0.2, -0.5], foot: [0.12, 0.09, -0.36], toe: 85, knee: [0.1, -0.35, 1] }
+const SOBS = Array.from({ length: 41 }, (_, i) => [i / 40, i % 2 ? { bend: 26.5, head: 9, hip: [0, 0.275, -0.24] } : { bend: i % 8 ? 24 : 21 }])
+const tall = { hip: [0, 0.9, 0], pitch: 0, head: 21, hand: [0.24, 0.86, 0.02], elbow: [0.4, 0, -1], foot: [0.12, 0.09, 0.02], footR: [-0.13, 0.09, -0.03] }
+
 export const FINISHES = {
   cheer: { mood: 'party', face: 'happy', secs: 0.9, y: 1.05, span: [0.62, 1.15], base: { elbow: [1, 0, 0.2] }, keys: [[0, crouch], [0.45, { hip: [0, 1.1, 0], pitch: -6, head: -12, hand: [0.36, 1.98, 0], foot: [0.2, 0.36, -0.1], toe: 40 }], [1, crouch]] },
   puff: { mood: 'strain', face: 'tired', secs: 1.15, y: 0.72, span: [0.6, 0.86], base: { foot: [0.2, 0.09, 0], hand: [0.21, 0.56, 0.12], elbow: [1, 0.1, -0.3], knee: [0.3, 0, 1] }, keys: [[0, { hip: [0, 0.76, -0.22], pitch: 60, bend: 12, head: -18 }], [0.45, { hip: [0, 0.78, -0.2], pitch: 47, bend: 4, head: -34 }], [1, { hip: [0, 0.76, -0.22], pitch: 60, bend: 12, head: -18 }]] },
   out: { mood: 'dazed', gloom: true, face: 'open', secs: 2.6, y: 0.2, span: [0.92, 0.6], polar: 27, arc: [0.25, 0.45], dizzy: true, base: flat, keys: [[0, {}], [1, {}]] },
   wobble: { mood: 'dazed', gloom: true, face: 'worried', secs: 2.6, y: 0.92, span: [0.66, 1.0], fn: wobble },
   flare: { mood: 'party', face: 'happy', secs: 1.3, fps: 24, y: 0.58, span: [1.2, 0.85], polar: 68, fn: flare },
-  bump: { face: 'happy', hit: 0.48, secs: 2.8, y: 0.92, z: GAP / 2, span: [1.12, 1.0], arc: [Math.PI / 2 - 0.2, 0.55], ghost: GAP, base: { elbow: [0.5, -0.3, -1] }, keys: [[0, wait], [0.12, wait], [0.26, mid], [0.38, wind], [0.47, bump], [0.6, bump], [0.72, mid], [0.86, wait], [1, wait]] },
+  // ---- for two. Each role has its place next to the mat's middle (x, z, turn); swap means either of you can be either one.
+  bump: { duo: [{ at: [0, 0, 0], ...BUMP }, { at: [0, GAP, Math.PI], ...BUMP }], hit: 0.48, secs: 2.8, y: 0.92, z: GAP / 2, span: [1.28, 1.0], arc: [Math.PI / 2 - 0.2, 0.55] },
+  rest: { duo: [{ at: [0.23, 0, Math.PI / 2], face: 'tired', mood: 'strain', ...sat(-14, 0) }, { at: [-0.23, 0, -Math.PI / 2], face: 'open', mood: 'strain', ...sat(16, 0.5) }], swap: true, watch: true, secs: 2.6, y: 0.42, span: [1.32, 0.62], polar: 72, arc: [0, 0.45] },
+  cpr: { duo: [{ at: [0, 0.3, 0], face: 'open', mood: 'dazed', gloom: true, dizzy: true, base: limp, keys: JOLTS }, { at: [-0.53, -0.12, Math.PI / 2], face: 'shock', mood: 'strain', base: kneel, keys: PUMPS }], swap: true, watch: true, secs: 4.4, fps: 24, y: 0.5, span: [1.0, 0.8], polar: 62, arc: [0.75, 0.5] },
+  // After the scene in My Hero Academia: one on their knees with a school bag, the other looking down at them, and the low sun tearing past both.
+  sunset: { duo: [{ at: [0, -0.72, 0], face: 'broken', bag: true, base: bowed, keys: SOBS }, { at: [0, 0.78, Math.PI], base: tall, keys: [[0, {}], [0.5, { pitch: 1.5, head: 25 }], [1, {}]] }], swap: true, burn: true, secs: 10, y: 0.8, span: [1.4, 0.95], polar: 84, arc: [-Math.PI / 2, 0.16], close: [0.6, 0.86] },
 }
 let last
-/** Any of them, but never the same one twice in a row. */
-export function pickFinish(rnd = Math.random) {
-  const list = Object.keys(FINISHES).filter((k) => k !== last)
+/** Never the same one twice in a row. With a friend around it is something the two of you do together. */
+export function pickFinish(friend = false, rnd = Math.random) {
+  const list = Object.keys(FINISHES).filter((k) => k !== last && !!FINISHES[k].duo === !!friend)
   return (last = list[Math.floor(rnd() * list.length)])
 }

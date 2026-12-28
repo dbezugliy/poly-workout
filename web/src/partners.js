@@ -75,8 +75,8 @@ export function support(me, i) {
 }
 /** Next to you on their own mats, a step behind so they never cross in front of the camera. */
 export const beside = (i, idle) => ({ at: { x: STATIONS.mats.x + (i ? -0.84 : 0.84), z: STATIONS.mats.z - 0.5, turn: i ? 0.2 : -0.2 }, act: { ...idle, secs: 2.9, late: 0.4 + i * 0.3 } })
-/** Clear of the show while you celebrate. */
-export const audience = (i) => ({ at: { x: STATIONS.mats.x + (i ? -1.35 : 1.35), z: STATIONS.mats.z - 1.05, turn: i ? 0.7 : -0.7 }, act: FINISHES.cheer })
+/** Clear of the show while you celebrate. Whoever watches a quiet one stands on the far side, out of the camera's way. */
+export const audience = (i, calm) => (i = calm ? 1 : i, { at: { x: STATIONS.mats.x + (i ? -1.35 : 1.35), z: STATIONS.mats.z - 1.05, turn: i ? 0.7 : -0.7 }, act: calm ? DRINK : FINISHES.cheer })
 
 // ---------------------------------------------------------------- one friend
 function bottle() {
@@ -93,7 +93,7 @@ export class Guest {
     this.act = act; this.secs = act.ex?.secs ?? act.secs; this.t = (act.late ?? Math.random()) * this.secs; this.frame = null
     if (act.ex) { this.gear = new Gear(act.ex, { inRoom: true }); g.add(this.gear.group) }
     if (act.bottle) { this.bottle = bottle(); g.add(this.bottle) }
-    this.rig.express(act.face ?? null)
+    this.rig.gloom(false); this.rig.dizzy(false); this.rig.express(act.face ?? null)
     // Their own materials, so they can turn see-through when they stand in the way.
     this.mats = []
     g.traverse((o) => { if (!o.isMesh && !o.isSprite) return; if (!o.userData.own) { o.material = o.material.clone(); o.userData.own = true; o.userData.solid = o.material.opacity; if (o.castShadow && !o.material.transparent) o.material.side = THREE.FrontSide; o.material.transparent = true } this.mats.push(o) })

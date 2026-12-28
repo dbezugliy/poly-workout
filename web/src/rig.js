@@ -87,7 +87,7 @@ const LEG = [[-0.1, 0.1, 0.1], [0.12, 0.112, 0.112], [0.5, 0.108, 0.108], [0.56,
 const ARM = [[-0.05, 0.05], [0.12, 0.074], [0.4, 0.07], [0.45, 0.05], [0.88, 0.041], [1.05, 0.041], [1.25, 0.047], [1.72, 0.036], [1.73, 0.046], [1.93, 0.046]]
 
 /** Passing expressions: other eyes and mouth for a moment. Numbers past the ones you can choose are only used here. */
-export const FACES = { happy: { eyes: 6, mouth: 3 }, tired: { eyes: 7, mouth: 5 }, strain: { eyes: 7, mouth: 6 }, grit: { mouth: 6 }, shock: { eyes: 2, mouth: 5 }, angry: { eyes: 4, mouth: 7 }, worried: { eyes: 8, mouth: 7 }, open: { mouth: 5 } }
+export const FACES = { happy: { eyes: 6, mouth: 3 }, tired: { eyes: 7, mouth: 5 }, strain: { eyes: 7, mouth: 6 }, grit: { mouth: 6 }, shock: { eyes: 2, mouth: 5 }, angry: { eyes: 4, mouth: 7 }, broken: { mouth: 8, shade: true }, broken2: { mouth: 9, shade: true }, worried: { eyes: 8, mouth: 7 }, open: { mouth: 5 } }
 function gloomTexture() {
   const c = document.createElement('canvas'); c.width = 48; c.height = 24
   const g = c.getContext('2d')
@@ -126,7 +126,13 @@ function faceTexture(look) {
   const lip = '#7a3426'
   ;[() => {}, () => { px(lip, 21, 24, 6, 1); px(lip, 20, 23, 1, 1) }, () => { px(lip, 20, 24, 8, 1); px(lip, 19, 23, 1, 1); px(lip, 28, 23, 1, 1) },
     () => { px(lip, 18, 22, 12, 5); px(W, 19, 23, 10, 2); px('#c8505a', 21, 26, 6, 1) }, () => px(lip, 20, 24, 8, 1), () => { px(lip, 21, 22, 6, 5); px('#c8505a', 22, 25, 4, 2) },
-    () => { px(lip, 18, 21, 12, 6); px(W, 19, 22, 10, 4); for (const x of [21, 24, 27]) px(lip, x, 22, 1, 4); px(lip, 19, 24, 10, 1) }, () => { px(lip, 20, 23, 8, 1); px(lip, 19, 24, 1, 2); px(lip, 28, 24, 1, 2) }][look.mouth]?.()
+    () => { px(lip, 18, 21, 12, 6); px(W, 19, 22, 10, 4); for (const x of [21, 24, 27]) px(lip, x, 22, 1, 4); px(lip, 19, 24, 10, 1) }, () => { px(lip, 20, 23, 8, 1); px(lip, 19, 24, 1, 2); px(lip, 28, 24, 1, 2) },
+    // a trembling lip, in two halves of a shiver
+    ...[0, 1].map((k) => () => { for (let i = 0; i < 6; i++) px(K, 17 + i * 2.5, 24 + ((i + k) % 2) * 1.4, 2.8, 1.5) })][look.mouth]?.()
+  if (look.shade) {
+    // Everything above the cheeks is lost in shadow, ragged at the edge.
+    px('#1c0a12', 0, 0, 48, 18); for (let i = 0; i < 12; i++) px('#1c0a12', i * 4, 18, 2.4, 1 + ((i * 5) % 3))
+  }
   const t = new THREE.CanvasTexture(c)
   t.magFilter = t.minFilter = THREE.NearestFilter
   t.generateMipmaps = false
@@ -353,7 +359,7 @@ export class Rig {
     this.worn = name
     const { face } = this.head.userData, L = this.look, f = FACES[name] ?? {}
     this.maps.own ??= face.material.map
-    face.material.map = !f || !name ? this.maps.own : (this.maps[name] ??= faceTexture({ ...L, eyes: L.eyes ? f.eyes ?? L.eyes : 0, mouth: L.mouth ? f.mouth ?? L.mouth : 0 }))
+    face.material.map = !f || !name ? this.maps.own : (this.maps[name] ??= faceTexture({ ...L, eyes: L.eyes ? f.eyes ?? L.eyes : 0, mouth: L.mouth || f.shade ? f.mouth ?? L.mouth : 0, shade: f.shade }))
   }
   /** Blue lines down the forehead: this one hurts. */
   gloom(on) {
@@ -416,7 +422,7 @@ export class Rig {
     const spine = (h) => { const s = h / 0.5, b = at(s); const pt = V().copy(hip); const n = 6; for (let i = 0; i < n; i++) pt.addScaledVector(at((s * (i + 0.5)) / n).u, h / n); return { ...b, pt } }
     for (const [h, rx, ry] of spec) { const b = spine(h); rings.push({ c: b.pt, x: b.x, y: b.f, rx, ry }) }
     this.torso.update(rings)
-    const chest = spine(0.36)
+    this.chest = spine(0.34)
     // head
     const nk = spine(0.58), hp = p.head * rad
     const hu = V().copy(nk.u).multiplyScalar(Math.cos(hp)).addScaledVector(nk.f, Math.sin(hp)), hf = V().crossVectors(nk.x, hu)

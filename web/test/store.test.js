@@ -188,9 +188,12 @@ test('11 reps never fill in the 8, and ones filed there before are taken out onc
   S.setCurrent(p, 'incline', '8', 100, t); S.clean(s); assert.equal(S.current(p, 'incline', '8'), 100)
 })
 test('the finish animation changes every time', () => {
-  const seen = new Set(); let was
-  for (let i = 0; i < 200; i++) { const k = pickFinish(); assert.notEqual(k, was); was = k; seen.add(k) }
-  assert.equal(seen.size, Object.keys(FINISHES).length)
+  // Alone you never get one made for two, and with a friend always.
+  for (const friend of [false, true]) {
+    const seen = new Set(); let was
+    for (let i = 0; i < 300; i++) { const k = pickFinish(friend); assert.notEqual(k, was); assert.equal(!!FINISHES[k].duo, friend); was = k; seen.add(k) }
+    assert.equal(seen.size, Object.values(FINISHES).filter((f) => !!f.duo === friend).length)
+  }
 })
 test('sections can be added before wrapping up, and an unused one taken away', () => {
   const p = S.newProfile('A'); const d = (p.draft = S.newDraft())
@@ -214,7 +217,7 @@ test('every finish keeps the whole lifter: no part ends up at an invalid place o
   const g = new Proxy({}, { get: (t, k) => t[k] ?? (() => ({ addColorStop() {} })), set: () => true })
   globalThis.document ??= { createElement: () => ({ getContext: () => g }) }
   const rig = new Rig(GRAY)
-  for (const [name, f] of Object.entries(FINISHES)) for (let i = 0; i < 12; i++) {
+  for (const [name, c] of Object.entries(FINISHES)) for (const f of c.duo ?? [c]) for (let i = 0; i < 12; i++) {
     rig.apply(f.fn ? f.fn(i / 12) : poseAt(f.base, f.keys, i / 12), i / 12)
     rig.group.traverse((o) => assert.ok([...o.position, ...o.quaternion].every(Number.isFinite), `${name} at ${i}/12`))
   }
