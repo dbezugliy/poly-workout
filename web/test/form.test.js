@@ -145,3 +145,18 @@ test('preacher curls kneel behind the raised bench, with the upper arm resting o
   })
   assert.ok(least < 85 && most > 150, `${least} to ${most}`)
 })
+test('renegade rows stay in a plank, one weight at a time, and only the combo adds a pushup', () => {
+  for (const [id, push] of [['renegade', false], ['renegadepush', true]]) {
+    const high = [0, 0]; let low = 9
+    watch(id, (joints, _, t) => {
+      const up = joints.map((j) => j.W.y); assert.ok(Math.min(...up) < 0.13, `${id} both hands up at ${t}`)
+      up.forEach((y, i) => (high[i] = Math.max(high[i], y))); low = Math.min(low, joints[0].S.y)
+      for (const j of joints) assert.ok(j.K.y > 0.12 && Math.abs(j.H.y - (j.S.y + j.A.y) / 2) < 0.16, `${id} loses the plank at ${t}`)
+    })
+    assert.ok(high.every((y) => y > 0.42), `${id} rows to ${high}`); assert.equal(low < 0.35, push, `${id} lowest ${low}`)
+  }
+})
+test('tuck jumps bring the knees up to the chest, and reverse lunge curls lower with the weights up', () => {
+  let knee = -9, deep = 9, curled; watch('tuckjump', ([l]) => { knee = Math.max(knee, l.K.y - l.H.y) }); assert.ok(knee > 0.1, `knees only ${knee}`)
+  watch('lungecurl', ([l, r]) => { const y = Math.min(l.K.y, r.K.y); if (y < deep) { deep = y; curled = Math.min(l.W.y - l.E.y, r.W.y - r.E.y) } }); assert.ok(deep < 0.2 && curled > 0.12, `${deep} ${curled}`)
+})
