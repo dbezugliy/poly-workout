@@ -64,6 +64,7 @@ test('step-ups always keep a foot on the step or the floor', () => {
   })
 })
 
+const THREE = await import('three')
 const { clips } = await import('../dev/clip.js')
 test('no cable, bar or weight goes through the body', () => {
   for (const ex of EXERCISES) assert.deepEqual(clips(ex, { look: GRAY }).map((c) => `${c.what} in ${c.part}, ${(c.depth * 100).toFixed(1)} cm at ${c.t.toFixed(2)}`), [], ex.id)
@@ -121,4 +122,16 @@ test('in the brawl nothing ever lands, and nobody sinks into the floor', async (
     }
   }
   assert.ok(least < 0.45, `never close: ${least}`)
+})
+test('the cable leg extension works the knee alone, from behind you to standing tall', () => {
+  const ex = EXERCISES.find((e) => e.id === 'cableext'), bends = []
+  for (let i = 0; i <= 60; i++) {
+    const [src, k] = clipAt(ex, (i / 60) * 0.499)
+    rig.apply(liveliness(src.base, src.keys, k), 0)
+    const { H, K, A } = rig.joints[0], thigh = K.clone().sub(H).normalize(), shin = A.clone().sub(K).normalize()
+    assert.ok(Math.abs(thigh.z) < 0.22, `thigh swings at ${i}: ${thigh.z}`); assert.ok(shin.z < 0.06, `kicks out in front at ${i}: ${shin.z}`)
+    rig.shoes[0].updateMatrixWorld(true); const low = new THREE.Box3().setFromObject(rig.shoes[0], true).min.y; assert.ok(low > -0.012, `foot in the floor at ${i}: ${low}`)
+    bends.push(thigh.angleTo(shin) * 180 / Math.PI)
+  }
+  assert.ok(Math.max(...bends) > 80 && bends[0] < 6 && bends.at(-1) < 6, bends.map(Math.round).join())
 })

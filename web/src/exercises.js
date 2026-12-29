@@ -34,6 +34,7 @@ const forearm = { ...board(0.33, -1.24), head: -20, hand: [0.13, 0.06, 0.28], el
 // Lying on your back. Arms rest by the hips with the palms down.
 const supine = { hip: [0, 0.13, 0], pitch: -89, hand: [0.27, 0.06, 0.06], elbow: [1, 0, 0], foot: [0.09, 0.1, 0.82], toe: -70, knee: [0.1, 1, 0.1], ankle: 45 }
 const legs = (a, o = 0) => ({ thigh: dir(a, o), shin: dir(a, o) })
+const legBack = { hip: [-0.03, 0.955, 0.88], pitch: 4, thigh: dir(-9, 1), shin: dir(-97, 1), ankle: -30 }
 const arms = (a, o = 0) => ({ up: dir(a, o), fore: dir(a, o) })
 const situpA = { hip: [0, 0.13, 0], pitch: -88, clasp: 1, foot: [0.13, 0.09, 0.5], knee: [0.1, 1, 0] }
 const situpB = { ...situpA, pitch: -12, bend: 26 }
@@ -128,7 +129,8 @@ export const EXERCISES = [
   E('cablelat', 'Cable Side Raise', 'shoulders', 'sf', 1, 'cable', { cable: { x: 0.62, y: 0.22, z: 0.32, alt: 'side' }, handle: true }, { foot: [0.13, 0.09, 0], upR: dir(2, -6), foreR: dir(10, -4) }, rep({ up: [-0.16, -0.9, 0.42], fore: [-0.24, -0.86, 0.45] }, { up: [0.97, 0, 0.24], fore: [0.93, 0, 0.38] }), { az: 14, secs: 4.8, swap: true }),
   E('punch', 'Cable Punch-outs', 'chest', 'sfe', 1, 'smith', { cable: { x: 0.72, y: 1.3, z: -0.02 }, handle: true }, { ...stagger, pitch: 8, up: dir(8, 14), fore: dir(140, -14), upR: dir(8, -14), foreR: dir(140, 14) }, [[0, {}], [0.18, { twist: -28, up: dir(90, -4), fore: dir(93, -16) }], [0.27, { twist: -28, up: dir(90, -4), fore: dir(93, -16) }], [0.48, {}], [0.68, { twist: 28, upR: dir(90, 4), foreR: dir(93, 16) }], [0.77, { twist: 28, upR: dir(90, 4), foreR: dir(93, 16) }], [0.98, {}], [1, {}]], { az: 38, secs: 2.6 }),
   E('cablekick', 'Cable Side Kicks', 'legs', 'sf', 1, 'cable', { cable: { x: 0.66, y: 0.16, z: 0.36, alt: 'side' }, cuff: true }, { hip: [0, 0.94, 0], foot: [0.1, 0.09, -0.03], hand: [0.2, 1.0, 0.04], elbow: [1, 0, -0.4], thighR: null, shinR: null, ankle: 0 }, rep({ ...legs(9, 1) }, { hip: [-0.05, 0.93, 0], ...legs(12, 40) }), { az: 12, secs: 4.4, swap: true }),
-  E('cableext', 'Standing Cable Leg Extension', 'legs', 'sf', 1, 'smith', { cable: { x: 0, y: 0.3, z: -0.02, alt: 'mid' }, cuff: true }, { hip: [0, 0.94, 0.5], foot: [0.1, 0.09, 0.5], hand: [0.2, 1.05, 0.54], elbow: [1, 0, -0.4], thighR: null, shinR: null, ankle: 0, ...legs(0, 1) }, [[0, {}], [0.16, { thigh: dir(62), shin: dir(-32) }], [0.42, { thigh: dir(66), shin: dir(64) }], [0.52, { thigh: dir(66), shin: dir(64) }], [0.8, { thigh: dir(62), shin: dir(-32) }], [0.96, {}], [1, {}]], { az: 68, secs: 5.2, swap: true }),
+  // The pulley is behind you. The knee folds the shin up behind, then straightens until you stand tall again; the thigh hangs down all along and the foot never passes in front.
+  E('cableext', 'Standing Cable Leg Extension', 'legs', 'sf', 1, 'smith', { cable: { x: 0, y: 0.16, z: -0.02, alt: 'mid' }, cuff: true }, { hip: [0, 0.955, 0.86], foot: [0.1, 0.09, 0.86], hand: [0.2, 1.05, 0.9], elbow: [1, 0, -0.4], thighR: null, shinR: null, ankle: -5, ...legs(0, 1) }, [[0, {}], [0.06, {}], [0.38, legBack], [0.45, legBack], [0.8, {}], [1, {}]], { az: 78, secs: 5.6, swap: true }),
   // ---- Bench area
   E('dbbench', 'Dumbbell Bench', 'chest', 'mse', 1, 'smith', { ...flatB.gear, db: 'x' }, flatB.pose, rep({ hand: [0.2, 1.03, -0.04] }, { hand: [0.4, 0.67, 0.02] }), { az: 58, el: 22 }),
   E('dbfly', 'Dumbbell Fly', 'chest', 'sf', 1, 'smith', { ...flatB.gear, db: 'z' }, flatB.pose, rep({ up: [0.16, 0.98, 0.05], fore: [-0.3, 0.95, 0] }, { up: [0.97, -0.12, 0.12], fore: [0.9, 0.36, 0.06] }), { az: 35, el: 24 }),
