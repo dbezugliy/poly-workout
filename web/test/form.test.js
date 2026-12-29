@@ -135,3 +135,13 @@ test('the cable leg extension works the knee alone, from behind you to standing 
   }
   assert.ok(Math.max(...bends) > 80 && bends[0] < 6 && bends.at(-1) < 6, bends.map(Math.round).join())
 })
+test('preacher curls kneel behind the raised bench, with the upper arm resting on it', () => {
+  const { angle: tilt, z } = BY_ID.preacher.gear.bench, a = tilt * Math.PI / 180, up = new THREE.Vector3(0, Math.cos(a), Math.sin(a)), over = (p) => p.clone().sub(new THREE.Vector3(0, 0.42, z)).dot(up)
+  let least = 200, most = 0
+  watch('preacher', ([l, r], _, t) => {
+    for (const p of [l.S, l.E]) assert.ok(over(p) > 0.045 && over(p) < 0.1 && Math.abs(p.x) < 0.06, `upper arm off the pad at ${t}: ${over(p)}`)
+    assert.ok(over(l.W) > 0.07, `weight in the bench at ${t}: ${over(l.W)}`)
+    assert.ok(l.K.y < 0.13 && r.K.y > 0.35, `not on one knee at ${t}`); const bend = angle(l.S, l.E, l.W); least = Math.min(least, bend); most = Math.max(most, bend)
+  })
+  assert.ok(least < 85 && most > 150, `${least} to ${most}`)
+})

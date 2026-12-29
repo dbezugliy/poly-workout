@@ -64,16 +64,15 @@ export class Gear {
     const add = (m) => { this.group.add(m); return m }
     if (g.bench) add(at(bench(g.bench.angle), 0, 0, g.bench.z))
     if (g.cross) add(at(bench(0), -0.25, 0, -0.02, 0, -Math.PI / 2))
-    if (g.pad) { add(at(box(0.44, 0.07, 0.42, PAD), 0, 0.98, 0.3, 0.75)); add(at(box(0.06, 0.95, 0.06, FRAME), 0, 0.48, 0.38)); add(at(box(0.46, 0.05, 0.5, FRAME), 0, 0.03, 0.4)) }
     if (g.bar === 'ez') this.bar = add(curlBar())
     else if (g.bar) {
       const w = { smith: 1.42, wide: 1.05, short: 0.56 }[g.bar]
       this.bar = add(group(at(cyl(g.bar === 'smith' ? 0.026 : 0.018, w, g.bar === 'smith' ? RED : STEEL, 6), 0, 0, 0, 0, 0, Math.PI / 2)))
       if (g.bar === 'smith') for (const s of [-1, 1]) this.bar.add(at(box(0.07, 0.17, 0.09, '#2b2e3a'), s * 0.72, 0, 0), at(box(0.03, 0.14, 0.06, RED), s * 0.66, 0.02, 0.02))
       if (g.bar === 'smith' && !inRoom) for (const s of [-1, 1]) add(at(cyl(0.02, 2.1, STEEL, 6), s * 0.72, 1.05, 0))
-      if (g.bar === 'short') for (const s of [-1, 1]) this.bar.add(at(cyl(ex.id === 'preacher' ? 0.09 : 0.026, 0.05, '#2b2e3a', 8), s * 0.27, 0, 0, 0, 0, Math.PI / 2))
+      if (g.bar === 'short') for (const s of [-1, 1]) this.bar.add(at(cyl(0.026, 0.05, '#2b2e3a', 8), s * 0.27, 0, 0, 0, 0, Math.PI / 2))
     }
-    if (g.db) this.held = (g.one ? [0] : [0, 1]).map(() => add(dumbbell(g.one ? g.db : 'x')))
+    if (g.db) this.held = (g.one || g.solo ? [0] : [0, 1]).map(() => add(dumbbell(g.one ? g.db : 'x')))
     if (g.handle) this.held = (g.cable.one || g.cable.alt ? [0] : [0, 1]).map(() => add(group(at(cyl(0.017, 0.13, STEEL, 6), 0, 0, 0))))
     if (g.kb) this.kb = add(kettlebell())
     if (g.plate) { this.held = (g.plate === 'one' ? [0] : [0, 1]).map(() => add(plate())); this.oneHeld = g.plate === 'one' }
