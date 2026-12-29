@@ -238,7 +238,7 @@ const confirmText = (n) => (n ? `Confirm ${n}` : 'Pick a ticket')
 /** One logged exercise. Tapping it opens it for changes. */
 function itemRow(k, act) {
   const ex = BY_ID[k.ex]; if (!ex) return ''
-  return `<button class="item" data-do="${act}" aria-label="Change ${ex.name}">${lift(k.ex)}<span class="grow what"><b>${ex.name}</b><br>${S.amount(k)}</span>${k.up > 0 ? `<span class="up">+${k.up} ${S.isWeighted(k.ex) ? 'lb' : ex.timed ? 'sec' : 'reps'}</span>` : ''}<i class="pen">${icon.pen}</i></button>`
+  return `<button class="item" data-id="${k.ex}" data-do="${act}" aria-label="Change ${ex.name}">${lift(k.ex)}<span class="grow what"><b>${ex.name}</b><br>${S.amount(k)}</span>${k.up > 0 ? `<span class="up">+${k.up} ${S.isWeighted(k.ex) ? 'lb' : ex.timed ? 'sec' : 'reps'}</span>` : ''}<i class="pen">${icon.pen}</i></button>`
 }
 function setupCard(k, i) {
   const p = me(), ex = BY_ID[k.ex], w = S.isWeighted(k.ex), last = S.lastTime(p, k.ex), types = typesOf(k.ex)
@@ -699,13 +699,17 @@ function settleOrder() {
 }
 let moved = false
 function grab(el, x) { const r = el.getBoundingClientRect(); drag = { el, x, by: x - r.left, went: false }; el.classList.add('grab') }
+/** Where the first exercise in the row starts and the last one ends, wherever the one in hand is drawn. */
+const ends = (row) => [row.firstElementChild.offsetLeft, row.lastElementChild.offsetLeft + row.lastElementChild.offsetWidth]
 function dragTo(x) {
   const { el, by } = drag, row = el.parentElement; if (!row) { drag = null; return }
   drag.x = x
-  const at = x - row.getBoundingClientRect().left + row.scrollLeft - by, mid = at + el.offsetWidth / 2
+  // Never past either end: a button hanging out there would make the row longer, and it would scroll on forever.
+  const [least, most] = ends(row), far = most - el.offsetWidth, at = Math.max(least, Math.min(far, x - row.getBoundingClientRect().left + row.scrollLeft - by)), mid = at + el.offsetWidth / 2
+  // Held against an end it takes that place, even when it is wider than the one there.
   for (;;) {
     const a = el.previousElementSibling, b = el.nextElementSibling
-    const past = a && mid < a.offsetLeft + a.offsetWidth / 2 ? a : b && mid > b.offsetLeft + b.offsetWidth / 2 ? b : null
+    const past = a && (at < least + 14 || mid < a.offsetLeft + a.offsetWidth / 2) ? a : b && (at > far - 14 || mid > b.offsetLeft + b.offsetWidth / 2) ? b : null
     if (!past) break
     const from = past.offsetLeft
     past === a ? el.after(past) : el.before(past)
@@ -726,7 +730,7 @@ document.addEventListener('touchmove', (e) => { if (drag) e.preventDefault() }, 
 // Swipe a picture sideways to turn it over.
 let swipe = null, swiped = 0, hold = 0, held = false
 document.addEventListener('pointerdown', (e) => {
-  const el = e.target.closest('.flip'), card = e.target.closest('.ticket, .thumb, .wrow[data-do]')
+  const el = e.target.closest('.flip'), card = e.target.closest('.ticket, .thumb, .wrow[data-do], .item[data-id]')
   held = false; clearTimeout(hold); swipe = null
   const move = view === 'live' && !over.innerHTML && e.target.closest('.combo button')
   if (move) {
@@ -813,7 +817,7 @@ function loop(now) {
   if (drag?.went) {
     // Near the edge the row moves along, so an exercise can go past the ones in sight.
     const row = drag.el.parentElement, r = row?.getBoundingClientRect(), step = !r ? 0 : drag.x < r.left + 34 ? -5 : drag.x > r.right - 34 ? 5 : 0
-    if (step) { row.scrollLeft += step; dragTo(drag.x) }
+    if (step) { row.scrollLeft = Math.max(0, Math.min(ends(row)[1] + ends(row)[0] - row.clientWidth, row.scrollLeft + step)); dragTo(drag.x) }
   }
   if (view === 'live') {
     const L = me().draft.live; if (!L) return

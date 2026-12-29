@@ -270,11 +270,8 @@ export class Stage {
       p.pitch += d.z * 17 * k; p.twist += d.x * 22 * k; p.head += d.z * -20 * k
       for (const [h, x] of [['hand', 1], ['handR', -1]]) p[h] = [p[h][0] + x * 0.1 * Math.abs(k) + d.x * 0.1 * k, p[h][1] + 0.1 * Math.abs(k), p[h][2] + d.z * 0.05 * k]
     }
-    // In the close-up the head comes up just enough to show the face.
-    const near = this.bag && t >= this.clip.close[0] && t < this.clip.close[1]
-    if (near && this.kneeler === this.rig) p.head -= 58
     this.rig.apply(p, t)
-    if (this.mate) { const { clip, rig } = this.mate; const q = clip.fn ? clip.fn(t) : liveliness(clip.base, clip.keys, t); if (near && this.kneeler === rig) q.head -= 58; rig.apply(q, t) }
+    if (this.mate) { const { clip, rig } = this.mate; const q = clip.fn ? clip.fn(t) : liveliness(clip.base, clip.keys, t); rig.apply(q, t) }
     if (this.bag) {
       const { pt, x, u, f } = this.kneeler.chest
       this.bag.position.copy(pt).addScaledVector(f, -0.21); this.bag.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, u, f))
@@ -322,12 +319,7 @@ export class Stage {
     const r = this.distance()
     const y = this.focus.y + r * Math.cos(this.polar)
     this.cam.position.set(this.focus.x + Math.sin(a) * r * Math.sin(this.polar), Math.min(this.room.size.H - 0.3, y), this.focus.z + Math.cos(a) * r * Math.sin(this.polar))
-    const [from, to] = (!this.ex && this.bag && this.clip.close) || [2, 2]
-    if (is >= from && is < to) {
-      // Down on the floor, looking up into the face.
-      const h = this.kneeler.head.getWorldPosition(new THREE.Vector3()), k = (is - from) / (to - from)
-      this.cam.position.set(h.x - 0.2, Math.max(0.07, h.y - 0.24), h.z + 0.62 - k * 0.08); this.cam.lookAt(h.x, h.y + 0.02, h.z)
-    } else this.cam.lookAt(this.focus)
+    this.cam.lookAt(this.focus)
     this.cam.updateMatrixWorld()
     for (const g of this.guests) if (g.rig !== this.mate?.rig && g.rig.group.parent) g.update(dt, FPS, this.rig.hands, this.cam.position, this.focus)
     this.marks.update(dt, this.rig.head.getWorldPosition(new THREE.Vector3()), this.cam)
