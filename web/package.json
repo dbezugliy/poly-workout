@@ -9,6 +9,8 @@
   },
   "dependencies": {
     "@fontsource/chakra-petch": "^6.0.1",
+    "@fontsource/dela-gothic-one": "^6.0.1",
+    "@fontsource/yusei-magic": "^6.0.1",
     "@fontsource/zen-dots": "^6.0.0",
     "three": "^0.188.0"
   },

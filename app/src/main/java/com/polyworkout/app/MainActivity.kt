@@ -133,6 +133,8 @@ class MainActivity : ComponentActivity() {
         }
         @JavascriptInterface fun hideCard() = runOnUiThread { closeCard() }
 
+        /** Dark clock and battery icons, for themes with a pale background. */
+        @JavascriptInterface fun darkIcons(on: Boolean) = runOnUiThread { WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = on }
         @JavascriptInterface fun top() = top
         @JavascriptInterface fun bottom() = bottom
     }

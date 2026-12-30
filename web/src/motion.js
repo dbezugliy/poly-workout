@@ -16,7 +16,9 @@ if (CSS.supports('transition-timing-function', 'linear(0, 1)')) {
 }
 
 const canvas = document.getElementById('wipe'), g = canvas.getContext('2d')
-let busy = null
+let busy = null, flat = false
+/** Shards for the low poly theme, slammed-down manga panels for the 2D one. */
+export const setMotionStyle = (on) => { flat = on }
 const backOut = (t) => 1 + 2.2 * (t - 1) ** 3 + 1.2 * (t - 1) ** 2
 const shade = (hex, k) => { const n = parseInt(hex.slice(1), 16), f = (v) => Math.max(0, Math.min(255, Math.round(v * k))); return `rgb(${f(n >> 16)},${f((n >> 8) & 255)},${f(n & 255)})` }
 
@@ -36,6 +38,7 @@ function facets(pts, x, y, color) {
 export function wipe(color, swap, from) {
   if (busy) { busy(); busy = null }
   if (calm) { swap(); return }
+  if (flat) return panels(color, swap)
   const w = (canvas.width = Math.round(innerWidth * 0.7)), h = (canvas.height = Math.round(innerHeight * 0.7))
   const x = (from?.x ?? innerWidth / 2) * 0.7, y = (from?.y ?? innerHeight * 0.6) * 0.7
   const far = Math.hypot(Math.max(x, w - x), Math.max(y, h - y)) * 1.35, end = Math.hypot(w, h) * 0.72
@@ -70,9 +73,56 @@ export function wipe(color, swap, from) {
   setTimeout(() => { if (!swapped) { doSwap(); stop = true; canvas.style.display = 'none'; busy = null } }, 900)
 }
 
+const SOUNDS = ['\u30c9\u30f3', '\u30d0\u30f3', '\u30ac\u30c3', '\u30ba\u30d0'], cel = 1000 / 24
+/** Three drawn panels slam over the screen one after another, sit for a moment, and are pulled away. */
+function panels(color, swap) {
+  const k = Math.min(1.5, devicePixelRatio || 1), w = (canvas.width = Math.round(innerWidth * k)), h = (canvas.height = Math.round(innerHeight * k)), u = Math.min(w, h) / 100
+  const a = 0.3 + Math.random() * 0.08, b = 0.66 + Math.random() * 0.06, tilt = 0.05, word = SOUNDS[Math.floor(Math.random() * SOUNDS.length)], m = 1.6 * u
+  const cut = (y, s) => [h * (y - tilt * s), h * (y + tilt * s)], c1 = cut(a, 1), c2 = cut(b, -1), out = 6 * u
+  const shapes = [[[-out, -out], [w + out, -out], [w + out, c1[1] - m], [-out, c1[0] - m]], [[-out, c1[0] + m], [w + out, c1[1] + m], [w + out, c2[1] - m], [-out, c2[0] - m]], [[-out, c2[0] + m], [w + out, c2[1] + m], [w + out, h + out], [-out, h + out]]]
+  const dirs = [[1, -0.1], [-1, 0.06], [1, 0.12]], IN = 5, GAP = 2, HOLD = 3, OUT = 6, full = IN + GAP * 2, end = full + HOLD + OUT
+  const path = (pts) => { g.beginPath(); pts.forEach((p, i) => (i ? g.lineTo(...p) : g.moveTo(...p))); g.closePath() }
+  const draw = (i, n) => {
+    const pts = shapes[i], mid = [w / 2, (pts[0][1] + pts[2][1]) / 2]
+    path(pts); g.lineWidth = m * 2.4; g.strokeStyle = '#f8efda'; g.stroke(); g.save(); g.clip()
+    g.fillStyle = [color, '#f8efda', '#e6b34c'][i]; g.fillRect(-w, -h, w * 3, h * 3)
+    if (i === 1) {
+      g.fillStyle = '#241c20'; for (let j = 0; j < 40; j++) { const t = j * 2.39996 + (n % 3) * 0.05, r = w * (0.4 + ((j * 7) % 5) * 0.05), z = 0.012 + (j % 4) * 0.006; g.beginPath(); g.moveTo(mid[0] + Math.cos(t) * r, mid[1] + Math.sin(t) * r * 0.55); g.lineTo(mid[0] + Math.cos(t - z) * w * 2, mid[1] + Math.sin(t - z) * w * 2); g.lineTo(mid[0] + Math.cos(t + z) * w * 2, mid[1] + Math.sin(t + z) * w * 2); g.fill() }
+      g.translate(mid[0], mid[1]); g.rotate(-0.12); g.font = `${27 * u}px Dela`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.lineWidth = 5 * u; g.strokeStyle = '#241c20'; g.strokeText(word, 0, 0); g.fillStyle = '#c9432f'; g.fillText(word, 0, 0)
+    } else {
+      // screentone, thinning out across the panel
+      g.fillStyle = 'rgba(36,28,32,.32)'; const d = 3.4 * u; for (let y = pts[0][1] - d, r = 0; y < pts[2][1] + d * 3; y += d, r++) for (let x = r % 2 ? d / 2 : 0; x < w; x += d) { const q = i ? x / w : 1 - x / w; if (q > 0.35) { g.beginPath(); g.arc(x, y, d * 0.5 * (q - 0.35) * 1.3, 0, 7); g.fill() } }
+    }
+    g.restore(); path(pts); g.lineWidth = 1.1 * u; g.strokeStyle = '#241c20'; g.stroke()
+  }
+  let start = null, n = -1, swapped = false, stop = false
+  const doSwap = () => { if (!swapped) { swapped = true; swap() } }, done = () => { stop = true; canvas.style.display = 'none'; busy = null }
+  busy = () => { doSwap(); stop = true }; canvas.style.display = 'block'
+  const frame = (now) => {
+    if (stop) return
+    start ??= now
+    const f = Math.floor((now - start) / cel)
+    if (f !== n) {
+      n = f; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, w, h)
+      if (n >= full && !swapped) { [0, 1, 2].forEach((i) => draw(i, n)); doSwap(); start = performance.now() - full * cel; requestAnimationFrame(frame); return }
+      if (n >= end) return done()
+      for (const i of [0, 1, 2]) {
+        const p = Math.min(1, (n - i * GAP + 1) / IN), q = Math.max(0, (n - full - HOLD - i) / (OUT - 2)); if (p <= 0) continue
+        // in with a small overshoot, out with a run-up
+        const off = p < 1 ? (1 - backOut(p)) * 1.15 : q > 0 ? -(q * q * 1.3 - q * 0.12) : 0
+        g.save(); g.translate(dirs[i][0] * off * w, dirs[i][1] * off * h); draw(i, n); g.restore()
+      }
+    }
+    requestAnimationFrame(frame)
+  }
+  requestAnimationFrame(frame)
+  setTimeout(() => { if (!swapped) { doSwap(); done() } }, 900)
+}
+
 /** Little triangles flying out of something. */
 export function burst(el, colors = ['#f4431f', '#ffc62b', '#18a0ff', '#ffffff'], n = 16) {
   if (calm || !el) return
+  if (flat) colors = ['#c9432f', '#e6b34c', '#f8efda', '#2c6a72']
   const r = el.getBoundingClientRect(), box = document.createElement('div')
   box.className = 'burst'; box.style.left = r.left + r.width / 2 + 'px'; box.style.top = r.top + r.height / 2 + 'px'
   for (let i = 0; i < n; i++) {
