@@ -1,6 +1,7 @@
 // Hairstyles. Each one is a solid volume that fits the skull, with chunky tapered locks layered over it.
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { texture } from './psx.js'
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), PI = Math.PI
 /** Styles that hang over the ears. */
@@ -9,6 +10,13 @@ export const OVER_EARS = [5, 6, 8, 9, 10, 18, 19]
 const vary = (i) => { const x = Math.sin(i * 127.1 + 11.7) * 43758.5; return x - Math.floor(x) }
 
 /** on: a point on the skull at an angle round the head (0 is the front) and a height. Returns the meshes to put on the head. */
+/** Strands for the textured look, and light that is half round, half faceted. */
+function combed(g) {
+  texture(g, 'hair', 128)
+  const p = g.attributes.position, n = g.attributes.normal, v = V(), w = V()
+  for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).normalize().add(w.fromBufferAttribute(n, i)).normalize(); n.setXYZ(i, v.x, v.y, v.z) }
+  return g
+}
 export function hair(look, shape, on, patch) {
   const bits = []
   const piece = (g, m) => { g = g.index ? g.toNonIndexed() : g; g.deleteAttribute('uv'); if (m) g.applyMatrix4(m); bits.push(g) }
@@ -227,6 +235,6 @@ export function hair(look, shape, on, patch) {
   }][look.style ?? 0]?.()
   if (look.style === 4) tie(0, 0.08, -0.178, 0.032, -0.5)
   if (!bits.length) return ties
-  const mesh = new THREE.Mesh(mergeGeometries(bits.map((g) => { const c = new THREE.BufferGeometry(); c.setAttribute('position', g.attributes.position); c.computeVertexNormals(); return c })), new THREE.MeshLambertMaterial({ color: look.hair, flatShading: true, side: THREE.DoubleSide }))
+  const mesh = new THREE.Mesh(combed(mergeGeometries(bits.map((g) => { const c = new THREE.BufferGeometry(); c.setAttribute('position', g.attributes.position); c.computeVertexNormals(); return c }))), new THREE.MeshLambertMaterial({ color: look.hair, flatShading: true, side: THREE.DoubleSide }))
   return [mesh, ...ties]
 }

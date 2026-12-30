@@ -9,6 +9,10 @@ function springCss(stiff, damp) {
   pts[40] = '1'
   return `linear(${pts.join(',')})`
 }
+let style = 'poly'
+/** 'poly' bounces, 'psx' fades through black in checkered steps, 'plain' does not move at all. */
+export function setMotionStyle(next) { style = next }
+export const quiet = () => calm || style === 'plain'
 const root = document.documentElement.style
 if (CSS.supports('transition-timing-function', 'linear(0, 1)')) {
   root.setProperty('--spring', springCss(330, 15))
@@ -35,7 +39,8 @@ function facets(pts, x, y, color) {
 /** Covers the screen from a point, runs swap() while hidden, then bursts open. */
 export function wipe(color, swap, from) {
   if (busy) { busy(); busy = null }
-  if (calm) { swap(); return }
+  if (quiet()) { swap(); return }
+  if (style === 'psx') return fade(swap)
   const w = (canvas.width = Math.round(innerWidth * 0.7)), h = (canvas.height = Math.round(innerHeight * 0.7))
   const x = (from?.x ?? innerWidth / 2) * 0.7, y = (from?.y ?? innerHeight * 0.6) * 0.7
   const far = Math.hypot(Math.max(x, w - x), Math.max(y, h - y)) * 1.35, end = Math.hypot(w, h) * 0.72
@@ -70,9 +75,36 @@ export function wipe(color, swap, from) {
   setTimeout(() => { if (!swapped) { doSwap(); stop = true; canvas.style.display = 'none'; busy = null } }, 900)
 }
 
+// The order pixels go dark in: the usual 4 x 4 pattern.
+const ORDER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5]
+/** Every screen goes to black and comes back, a sixteenth of its pixels at a time. */
+function fade(swap) {
+  const w = (canvas.width = 120), h = (canvas.height = Math.round((120 * innerHeight) / innerWidth)), pic = g.createImageData(w, h), px = new Uint32Array(pic.data.buffer), STEP = 1000 / 30, IN = 6, HOLD = 2, OUT = 8
+  let start = null, swapped = false, stop = false, was = -1
+  const doSwap = () => { if (!swapped) { swapped = true; swap() } }
+  busy = () => { doSwap(); stop = true }
+  g.clearRect(0, 0, w, h); canvas.style.display = 'block'
+  const frame = (now) => {
+    if (stop) return
+    start ??= now
+    let f = Math.floor((now - start) / STEP)
+    if (f >= IN && !swapped) { px.fill(0xff000000); g.putImageData(pic, 0, 0); doSwap(); start = now - IN * STEP; f = IN }
+    if (f !== was) {
+      was = f
+      const k = f < IN ? (f + 1) / IN : f < IN + HOLD ? 1 : 1 - (f - IN - HOLD + 1) / OUT
+      if (f >= IN + HOLD + OUT) { canvas.style.display = 'none'; busy = null; return }
+      for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) px[i] = ORDER[(y & 3) * 4 + (x & 3)] < k * 16 ? 0xff000000 : 0
+      g.putImageData(pic, 0, 0)
+    }
+    requestAnimationFrame(frame)
+  }
+  requestAnimationFrame(frame)
+  setTimeout(() => { if (!swapped) { doSwap(); stop = true; canvas.style.display = 'none'; busy = null } }, 900)
+}
+
 /** Little triangles flying out of something. */
 export function burst(el, colors = ['#f4431f', '#ffc62b', '#18a0ff', '#ffffff'], n = 16) {
-  if (calm || !el) return
+  if (quiet() || !el) return
   const r = el.getBoundingClientRect(), box = document.createElement('div')
   box.className = 'burst'; box.style.left = r.left + r.width / 2 + 'px'; box.style.top = r.top + r.height / 2 + 'px'
   for (let i = 0; i < n; i++) {
@@ -86,7 +118,7 @@ export function burst(el, colors = ['#f4431f', '#ffc62b', '#18a0ff', '#ffffff'],
 }
 /** Squash then spring back, keeping volume. */
 export function thump(el, k = 1) {
-  if (calm || !el) return
+  if (quiet() || !el) return
   el.animate([{ transform: 'scale(1,1)' }, { transform: `scale(${1 + 0.16 * k},${1 - 0.2 * k})`, offset: 0.16 }, { transform: `scale(${1 - 0.1 * k},${1 + 0.14 * k})`, offset: 0.38 }, { transform: `scale(${1 + 0.05 * k},${1 - 0.05 * k})`, offset: 0.62 }, { transform: 'scale(1,1)' }], { duration: 460, easing: 'ease-out' })
 }
 export const buzz = (ms = 12) => (globalThis.Native ? Native.buzz(ms) : navigator.vibrate?.(ms))

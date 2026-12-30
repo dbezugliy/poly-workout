@@ -5,13 +5,14 @@ import { muscleFigure } from './anatomy.js'
 import { Gear } from './gear.js'
 import { BY_ID, clipAt, settle } from './exercises.js'
 import { FINISHES } from './finish.js'
+import { psxScene } from './psx.js'
 
 const CELL = 112, COLS = 6, ROWS = 4, FRAMES = COLS * ROWS
 const BIG = 288     // ids that start with b: are drawn larger, for the held-up ticket
 /** Who takes the other part in a celebration for two while no friend is linked. */
 export const STAND_IN = { ...GRAY, skin: '#a56a43', hair: '#23181c', style: 2, eyes: 1, mouth: 1, top: '#35c4ff', bottom: '#2b2d3a', accent: '#ffc62b' }
-let gl, scene, cam, rig, mate, disc, look = GRAY
-const sizeOf = (id) => (id.startsWith('b:') ? BIG : CELL), plain = (id) => id.replace(/^b:/, '')
+let gl, scene, cam, rig, mate, disc, look = GRAY, style = 'poly'
+const sizeOf = (id) => (id.startsWith('b:') ? (style === 'psx' ? 168 : BIG) : CELL), plain = (id) => id.replace(/^b:/, '')
 export const sheets = new Map()
 const live = new Set()
 
@@ -23,13 +24,23 @@ function setup() {
   scene.add(new THREE.HemisphereLight('#ffffff', '#c98a6a', 2))
   const sun = new THREE.DirectionalLight('#fff3d0', 2.4); sun.position.set(2, 4, 3); scene.add(sun)
   cam = new THREE.PerspectiveCamera(30, 1, 0.1, 30)
-  rig = new Rig(look); scene.add(rig.group)
+  rig = new Rig(look); wear(); scene.add(rig.group)
   disc = new THREE.Mesh(new THREE.CircleGeometry(1, 9), new THREE.MeshBasicMaterial({ color: '#1b1e2e', transparent: true, opacity: 0.22 })); disc.rotation.x = -Math.PI / 2
   scene.add(disc)
 }
 
+const DUMMY = new THREE.MeshLambertMaterial({ color: '#a4a4a4', flatShading: true, side: THREE.DoubleSide })
+/** In the plain theme everyone is the same gray figure, without a face or clothes. */
+function wear() {
+  rig.setLook(style === 'plain' ? GRAY : look)
+  if (style === 'plain') { rig.head.userData.face.visible = false; rig.group.traverse((o) => { if (o.isMesh) o.material = DUMMY }) }
+}
+/** 'poly', 'psx' or 'plain'. Every loop is drawn again. */
+export function setTicketStyle(next) { if (next === style) return; style = next; sheets.clear(); if (rig) wear(); document.querySelectorAll('canvas[data-ex]').forEach((c) => { c.width = c.height = sizeOf(c.dataset.ex) }) }
+
 function shoot(id, frame) {
   const n = sizeOf(id)
+  if (style === 'psx') psxScene('ticket', n, n)
   gl.setSize(n * COLS, n * ROWS, false)
   for (let f = 0; f < FRAMES; f++) {
     frame(f / FRAMES)
@@ -45,7 +56,7 @@ export function dropBig() { for (const k of sheets.keys()) if (k.startsWith('b:'
 
 /** The back of a ticket: the front and back of a figure, with the muscles this move trains in red. */
 function bakeMuscles(id) {
-  const fig = new THREE.Group(), front = muscleFigure(plain(id).slice(2)), back = front.clone()
+  const fig = new THREE.Group(), front = muscleFigure(plain(id).slice(2), style === 'plain'), back = front.clone()
   front.position.x = -0.42; back.position.x = 0.42; fig.add(front, back)
   rig.group.visible = disc.visible = false
   scene.add(fig)
@@ -86,7 +97,7 @@ function aim(pts, azimuth, height, shadow) {
   }
   cam.position.copy(c).addScaledVector(dir, d); cam.lookAt(c)
   disc.position.set(box.getCenter(new THREE.Vector3()).x, 0.002, box.getCenter(new THREE.Vector3()).z)
-  const s = box.getSize(new THREE.Vector3()); disc.scale.set(s.x / 2 + 0.12, s.z / 2 + 0.12, 1); disc.visible = shadow
+  const s = box.getSize(new THREE.Vector3()); disc.scale.set(s.x / 2 + 0.12, s.z / 2 + 0.12, 1); disc.visible = shadow && style !== 'plain'
 }
 /** A celebration for the gallery. */
 function bakeFinish(id) {
@@ -105,7 +116,7 @@ function bakeFinish(id) {
 export function setTicketLook(next) {
   if (JSON.stringify(next) === JSON.stringify(look)) return
   look = next
-  if (rig) rig.setLook(look)
+  if (rig) wear()
   for (const k of sheets.keys()) if (!plain(k).startsWith('m:')) sheets.delete(k)
 }
 

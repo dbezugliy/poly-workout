@@ -1,0 +1,88 @@
+/* The PS1 theme: windows shaded like that console shaded a polygon, a dot font with a hard shadow, and menus that step instead of glide. */
+[data-theme=psx] {
+  --fd: 'DotGothic16', monospace; --fb: 'DotGothic16', monospace; --cut: none;
+  --spring: steps(4) !important; --spring-soft: steps(5) !important;
+  --paper: #243080; --mist: #101850; --text: #f0f0f8; --soft: #b4bce0; --line: #5868b0; --edge: #0c1038; --pick: #f8d048; --picked: #181008; --chip: #18205c; --section: #18205c; --dayoff: #141c58; --today: #4858b0;
+  --rays: 0; --slab: #101850; --hint: #f8d048; --danger: #ffa088; --good: #68e8b0; --red: #e05838; --sun: #f8d048; --teal: #28a890; --sky: #3c70d0; --ink: #181820;
+  --rim: inset 2px 2px #e8ecf8, inset -2px -2px #7880a0, inset 4px 4px #30344c, inset -4px -4px #30344c;
+  --lip: inset 2px 2px #ffffff90, inset -2px -2px #00000090;
+}
+[data-theme=psx][data-dark] { --paper: #1c1c50; --mist: #0c0c30; --line: #44448c; --chip: #14143c; --section: #14143c; --dayoff: #101038; --today: #3c3c80; --slab: #0c0c30; --rim: inset 2px 2px #b0b4cc, inset -2px -2px #50547c, inset 4px 4px #181828, inset -4px -4px #181828; }
+[data-theme=psx] body { font-weight: 400; background: #000; letter-spacing: 0; -webkit-font-smoothing: none; }
+[data-theme=psx] *, [data-theme=psx] *::before, [data-theme=psx] *::after { clip-path: none !important; }
+[data-theme=psx] :is(b, strong, .item .what b) { font-weight: 400; color: #f8d048; }
+[data-theme=psx] :is(h1, h2, h3, .title, .btn, .plate, .tab, .sections button, .chips button, .sub, .nm) { text-shadow: 2px 2px #000; }
+[data-theme=psx] :is(h1, h2, h3, .num, .btn) { letter-spacing: .02em; }
+[data-theme=psx] svg { shape-rendering: crispEdges; }
+
+/* pages: a shaded backdrop with a slow tiled pattern */
+[data-theme=psx] .screen.solid { background: var(--shade-page); image-rendering: pixelated; }
+[data-theme=psx] .screen.solid::before { inset: 0; left: 0; top: 0; width: auto; height: auto; margin: 0; opacity: .5; background: repeating-conic-gradient(#ffffff12 0 25%, #0000 0 50%) 0 0 / 64px 64px; animation: psxroll 6.4s steps(64) infinite; }
+@keyframes psxroll { to { background-position: 64px 64px; } }
+[data-theme=psx] .title { font-size: 28px; } [data-theme=psx] .logo { font-size: 32px; -webkit-text-stroke: 0; text-shadow: 3px 3px #000; transform: none; }
+
+/* windows */
+[data-theme=psx] :is(.card, .sheet, .panel, .zoom, .ticket, .won, .who, .strip, .stats div, #tabs) { background: var(--shade-card); image-rendering: pixelated; box-shadow: var(--rim); color: var(--text); }
+[data-theme=psx] .card.me { background: var(--shade-blue); }
+[data-theme=psx] .sheet { padding-top: 22px; } [data-theme=psx] .panel { padding-top: 22px; }
+[data-theme=psx] .who { padding-left: 10px; } [data-theme=psx] .who.bud { padding: 0; } [data-theme=psx] .who.bud.on { background: var(--shade-teal); }
+[data-theme=psx] #over { background: #000000a0; }
+
+/* buttons: beveled slabs that sink when pressed */
+[data-theme=psx] .btn { min-height: 56px; padding-bottom: 8px; font-size: 20px; } [data-theme=psx] .btn.big { min-height: 76px; font-size: 26px; } [data-theme=psx] .btn.small { font-size: 16px; min-height: 48px; } [data-theme=psx] .btn.back { padding: 0; min-height: 48px; }
+[data-theme=psx] .btn::before { display: none; }
+[data-theme=psx] .btn::after { inset: 0; background: var(--shade-red); image-rendering: pixelated; box-shadow: 0 0 0 2px #000, var(--lip); }
+[data-theme=psx] .btn.sun::after { background: var(--shade-sun); } [data-theme=psx] .btn.sky::after { background: var(--shade-blue); } [data-theme=psx] .btn.teal::after { background: var(--shade-teal); } [data-theme=psx] .btn.ink::after { background: var(--shade-ink); } [data-theme=psx] :is(.btn.paper, .btn[disabled])::after { background: var(--shade-gray); }
+[data-theme=psx] .btn.sun { color: #fff; } [data-theme=psx] .btn.paper { color: #fff; } [data-theme=psx] .btn[disabled] { color: #d0d4dc; }
+[data-theme=psx] .btn:active { transform: translate(2px, 2px); } [data-theme=psx] .btn:active::after { inset: 0; box-shadow: 0 0 0 2px #000, inset 2px 2px #00000090, inset -2px -2px #ffffff60; }
+[data-theme=psx] .bob { animation: none; } [data-theme=psx] .bob::before { content: '\25B6'; font-size: .7em; margin-right: .6em; animation: psxblink 1s steps(1) infinite; }
+@keyframes psxblink { 50% { opacity: 0; } }
+[data-theme=psx] :is(.who, .ticket, .wrow, .won, .day, .chips button, .sections button, .combo button, .setbar button, .sets button, #tabs button, #clock, .swatches button):active { transform: translate(2px, 2px); }
+
+/* rows of choices: the picked one lights up */
+[data-theme=psx] :is(.sections button, .chips button, .combo button, .week div, .plate, .setbar button, .setbar b, .find, input, .readout, .fixrow .num, .zoom .copy, .step .num) { background: var(--chip); color: var(--text); box-shadow: inset 2px 2px #00000080, inset -2px -2px #ffffff30; }
+[data-theme=psx] :is(.sections, .combo, .setbar, .chips) :is(button, b) { font-size: 16px; line-height: 1; }
+[data-theme=psx] .sections button { font-size: clamp(13px, 3.8vw, 16px); }
+[data-theme=psx] :is(.sections .on, .chips .on, .combo .on, .week .hit) { background: var(--shade-sun); image-rendering: pixelated; color: #fff; box-shadow: var(--lip); transform: none; }
+[data-theme=psx] :is(.sections .done, .combo .done):not(.on) { background: var(--shade-teal); } [data-theme=psx] :is(.sections .plus, .setbar .see) { background: var(--shade-blue); color: #fff; box-shadow: var(--lip); }
+[data-theme=psx] .week .today { box-shadow: inset 0 -4px #f8d048; } [data-theme=psx] .week div { font-size: 16px; padding: 5px 0; }
+[data-theme=psx] .dare i { background: #0c1038; box-shadow: inset 0 0 0 2px #e8ecf8; } [data-theme=psx] .check i { box-shadow: inset 0 0 0 2px #e8ecf8; }
+[data-theme=psx] .strip button { background: var(--shade-sun); color: #fff; text-shadow: 2px 2px #000; box-shadow: var(--lip); }
+
+/* tabs */
+[data-theme=psx] #tabs { padding-top: 6px; color: #a8b0d8; } [data-theme=psx] #tabs button { font-size: 16px; } [data-theme=psx] #tabs .on { color: #f8d048; } [data-theme=psx] #tabs .on svg { transform: none; animation: psxhop .6s steps(2) infinite; }
+@keyframes psxhop { 50% { transform: translateY(-3px); } }
+
+/* tickets */
+[data-theme=psx] .ticket { padding: 8px 8px 10px; transform: none; } [data-theme=psx] :is(.ticket, .ticket.slim)::before, [data-theme=psx] :is(.ticket, .ticket.slim)::after { display: none; }
+[data-theme=psx] .ticket.on { transform: none; box-shadow: var(--rim), 0 0 0 4px #f8d048; } [data-theme=psx] .ticket.on .nm { color: #f8d048; } [data-theme=psx] .ticket .nm { font-size: 18px; line-height: 1; }
+[data-theme=psx] .face { background: repeating-conic-gradient(#00000026 0 25%, #0000 0 50%) 0 0 / 4px 4px, linear-gradient(180deg, color-mix(in srgb, var(--g) 80%, #000), color-mix(in srgb, var(--g) 34%, #000)); image-rendering: pixelated; }
+[data-theme=psx] .rear { background: var(--shade-page); }
+[data-theme=psx] :is(.sticker canvas, .fly, .item canvas, .wrow canvas, .won canvas) { background: color-mix(in srgb, var(--g, #c89020) 60%, #000); }
+[data-theme=psx] .sticker { background: #243080; box-shadow: 0 0 0 2px #e8ecf8, 0 0 0 4px #000; transform: none; } [data-theme=psx] .fly { box-shadow: 0 0 0 3px #e8ecf8; }
+[data-theme=psx] .fav svg { stroke-width: 2; }
+[data-theme=psx] .won { padding: 9px 9px 10px; } [data-theme=psx] .won.no { background: var(--shade-ink); }
+
+/* working out */
+[data-theme=psx] .plate { box-shadow: 0 0 0 2px #000, inset 0 0 0 2px #b0b8d8; background: #101850e0; font-size: 16px; } [data-theme=psx] .hud h1 { -webkit-text-stroke: 0 !important; text-shadow: 2px 2px #000, -1px 0 #000, 0 -1px #000; } [data-theme=psx] .hud .lifthead h1 { font-size: 20px; } [data-theme=psx] .hud .lifthead h1.long { font-size: 16px; line-height: 1; }
+[data-theme=psx] .sets > div { background: #101850e0; box-shadow: 0 0 0 2px #000, inset 0 0 0 2px #7880a0; padding: 6px; } [data-theme=psx] .sets .now { background: #a86008e8; box-shadow: 0 0 0 2px #000, inset 0 0 0 2px #f8d048; } [data-theme=psx] .sets .done { background: #0c5048e8; }
+[data-theme=psx] .sets .num { background: #080c30; color: #fff; font-size: clamp(14px, 4.4vw, 18px); } [data-theme=psx] .sets .now .was { color: #fff; } [data-theme=psx] .sets .now .tick { background: var(--shade-red); image-rendering: pixelated; box-shadow: var(--lip); }
+[data-theme=psx] #watch { background: #101850e8; box-shadow: 0 0 0 2px #000, inset 0 0 0 2px #e8ecf8; font-size: 60px; text-shadow: 4px 4px #000; }
+[data-theme=psx] .combo .grab { scale: 1; }
+
+/* calendar, weights, sliders */
+[data-theme=psx] .day { font-size: 18px; box-shadow: inset 2px 2px #00000070, inset -2px -2px #ffffff24; } [data-theme=psx] .day.hit { background: repeating-conic-gradient(#0003 0 25%, #0000 0 50%) 0 0 / 4px 4px, var(--g); text-shadow: 1px 1px #000; box-shadow: var(--lip); } [data-theme=psx] .day.today { box-shadow: inset 0 0 0 2px #f8d048; } [data-theme=psx] .day.sel, [data-theme=psx] .day.hit.sel { background: #f8d048; color: #181008; text-shadow: none; transform: none; }
+[data-theme=psx] .stats .num { font-size: 30px; } [data-theme=psx] .wrow .num { font-size: 16px; }
+[data-theme=psx] :is(.bars i, .tower button) { background: repeating-conic-gradient(#0003 0 25%, #0000 0 50%) 0 0 / 4px 4px, linear-gradient(90deg, #ffffff50 0 30%, #0000 30% 70%, #00000050 70%), var(--c); } [data-theme=psx] .tower button { color: #fff; text-shadow: 2px 2px #000; } [data-theme=psx] .tower .on { outline-color: #f8d048; transform: none; }
+[data-theme=psx] input[type=range] { background: linear-gradient(#080c30, #080c30) center / 100% 10px no-repeat; box-shadow: none; } [data-theme=psx] input[type=range]::-webkit-slider-thumb { width: 20px; height: 34px; clip-path: none; background: #c8ccd8; box-shadow: 0 0 0 2px #000, inset 2px 2px #fff, inset -2px -2px #585c74; }
+[data-theme=psx] input.hue { background: var(--track) center / 100% 20px no-repeat; } [data-theme=psx] input.hue::-webkit-slider-thumb { background: var(--c); }
+[data-theme=psx] .swatches button { background: var(--c); box-shadow: var(--lip); } [data-theme=psx] .swatches .on { transform: none; background: var(--c); box-shadow: 0 0 0 3px #f8d048; }
+[data-theme=psx] .toast { background: var(--shade-card); image-rendering: pixelated; color: #fff; box-shadow: var(--rim); padding: 14px 24px; font-size: 18px; }
+[data-theme=psx] .badge { background: #a04020; }
+
+/* arriving: windows slide in from the side a few frames at a time */
+[data-theme=psx] :is(.in > *, .stagger > *) { animation: psxin .2s steps(5) backwards; animation-delay: calc(var(--n, 0) * 33ms + var(--late, 0ms)); }
+@keyframes psxin { from { transform: translateX(-110%); } }
+[data-theme=psx] :is(.sheet, .panel) { animation: sheet .2s steps(6); } [data-theme=psx] .zoom { animation: psxopen .2s steps(6); } [data-theme=psx] .hud h1 { animation: none; } [data-theme=psx] .toast { animation: psxopen .13s steps(4); }
+@keyframes psxopen { from { transform: scale(1, 0); } }
+[data-theme=psx] .setbar { align-items: stretch; } [data-theme=psx] .setbar b { display: grid; place-items: center; color: #f0f0f8; }

@@ -4,6 +4,7 @@ import { hair, OVER_EARS } from './hair.js'
 
 import { GRAY } from './rig-look.js'
 import { STAND } from './pose.js'
+import { TILE, texture, isPsx } from './psx.js'
 export { GRAY }
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z)
@@ -12,7 +13,8 @@ export const flat = (extra = {}) => new THREE.MeshLambertMaterial({ vertexColors
 const solid = (color) => new THREE.MeshLambertMaterial({ color, flatShading: true })
 
 class Tube {
-  constructor(sides, colors, mat) {
+  /** skin: which color is skin, the rest is cloth. down: how far along the texture each ring sits. */
+  constructor(sides, colors, mat, skin, down) {
     this.sides = sides
     this.n = colors.length + 1
     const verts = colors.length * sides * 6 + sides * 6
@@ -27,6 +29,12 @@ class Tube {
     const g = new THREE.BufferGeometry()
     g.setAttribute('position', new THREE.BufferAttribute(this.pos, 3).setUsage(THREE.DynamicDrawUsage))
     g.setAttribute('color', new THREE.BufferAttribute(col, 3))
+    this.normal = new Float32Array(verts * 3); g.setAttribute('normal', new THREE.BufferAttribute(this.normal, 3).setUsage(THREE.DynamicDrawUsage))
+    const tex = new Float32Array(verts * 3), kind = (c) => (c === skin ? TILE.skin : TILE.cloth), across = 64 / sides; k = 0
+    const uv = (u, j, t) => { tex[k++] = Math.round(u * across); tex[k++] = Math.round(down[j]); tex[k++] = t }
+    colors.forEach((color, j) => { const t = kind(color); for (let s = 0; s < sides; s++) { uv(s, j, t); uv(s + 1, j, t); uv(s + 1, j + 1, t); uv(s, j, t); uv(s + 1, j + 1, t); uv(s, j + 1, t) } })
+    for (const [j, c] of [[0, colors[0]], [colors.length, colors[colors.length - 1]]]) for (let s = 0; s < sides * 3; s++) uv(s, j, kind(c))
+    g.setAttribute('tex', new THREE.BufferAttribute(tex, 3))
     this.mesh = new THREE.Mesh(g, mat)
     this.mesh.frustumCulled = false
     this.mesh.castShadow = true
@@ -51,6 +59,13 @@ class Tube {
       put(rings[j].c); put(grid[j * sides + i]); put(grid[j * sides + ((i + 1) % sides)])
     }
     this.mesh.geometry.attributes.position.needsUpdate = true
+    if (!isPsx()) return
+    // Rounded light: every corner faces straight out from the middle of its ring.
+    k = 0
+    const out = rings.map((r) => Array.from({ length: sides }, (_, i) => { const a = ((i + 0.5) / sides) * Math.PI * 2; return V().addScaledVector(r.x, Math.cos(a) / r.rx).addScaledVector(r.y, Math.sin(a) / r.ry).normalize() })), set = (v) => { this.normal[k++] = v.x; this.normal[k++] = v.y; this.normal[k++] = v.z }
+    for (let j = 0; j < rings.length - 1; j++) for (let i = 0; i < sides; i++) { const i2 = (i + 1) % sides, a = out[j][i], b = out[j][i2], c = out[j + 1][i2], d = out[j + 1][i]; set(a); set(b); set(c); set(a); set(c); set(d) }
+    for (const j of [0, rings.length - 1]) for (let i = 0; i < sides; i++) { set(out[j][i]); set(out[j][i]); set(out[j][(i + 1) % sides]) }
+    this.mesh.geometry.attributes.normal.needsUpdate = true
   }
 }
 
@@ -196,10 +211,13 @@ function buildHead(look) {
     }
     add(new THREE.BoxGeometry(0.034, 0.01, 0.01), 0, 0.008, 0.166)
   }
+  // Lit as a ball rather than as flat faces, when light is worked out at the corners.
+  { const g = skull.geometry, p = g.attributes.position, n = g.attributes.normal, v = V(); texture(g, 'skin', 128); for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).normalize(); n.setXYZ(i, v.x, v.y, v.z) } }
   head.traverse((o) => { if (o.isMesh && o !== face) o.castShadow = true })
   return head
 }
 
+const TORSO_DOWN = [-12, -6, 4, 13, 17, 36, 49, 59, 68, 78]
 const LERP3 = ['hip', 'hand', 'handR', 'elbow', 'elbowR', 'foot', 'footR', 'knee', 'kneeR']
 const LERP1 = ['pitch', 'bend', 'twist', 'head', 'toe', 'toeR', 'roll']
 // Limbs can be posed two ways. hand and foot say where the end goes, for hands on a bar or feet on the floor.
@@ -274,7 +292,7 @@ export class Rig {
     for (const k in this.maps ?? {}) this.maps[k].dispose()
     this.maps = {}; const worn = this.worn, gloomy = !!this.lines; this.worn = this.lines = null
     const tank = L.topStyle === 1, long = L.topStyle === 2, pants = L.bottomStyle === 1
-    this.torso = new Tube(8, [L.bottom, L.bottom, L.bottom, shirt, shirt, shirt, shirt, L.skin, L.skin], mat)
+    this.torso = new Tube(8, [L.bottom, L.bottom, L.bottom, shirt, shirt, shirt, shirt, L.skin, L.skin], mat, L.skin, TORSO_DOWN)
     const sock = L.skin === GRAY.skin ? '#cdd1d8' : '#f4f2ea'
     const legColors = pants ? [...Array(11).fill(L.bottom), L.accent] : [L.bottom, L.bottom, L.bottom, L.skin, L.skin, L.skin, sock, sock, L.accent, sock, L.accent, sock]
     const arm = tank ? L.skin : shirt
@@ -291,8 +309,8 @@ export class Rig {
       const fit = tank && t < 0.44 ? 0.76 : long && t > 0.44 && t < 1.73 ? 1.12 : 1
       return [t, r * bulge * fit * (L.arms > 0 && t > 1 && t < 1.6 ? 1 + L.arms * 0.18 : 1)]
     })
-    this.legs = [0, 1].map(() => new Tube(6, legColors, mat))
-    this.arms = [0, 1].map(() => new Tube(6, armColors, mat))
+    this.legs = [0, 1].map(() => new Tube(6, legColors, mat, L.skin, LEG.map(([t]) => t * 54)))
+    this.arms = [0, 1].map(() => new Tube(6, armColors, mat, L.skin, ARM.map(([t]) => t * 34)))
     this.head = buildHead(L)
     this.fists = [0, 1].map((s) => this.makeHand(L, s ? -1 : 1))
     this.shoes = [0, 1].map(() => this.makeShoe(L))
@@ -346,6 +364,7 @@ export class Rig {
     }
     const palm = new THREE.Mesh(new THREE.DodecahedronGeometry(0.052, 0), m); palm.scale.set(0.95, 0.85, 1.15); palm.position.z = 0.03
     const thumb = new THREE.Mesh(new THREE.BoxGeometry(0.026, 0.026, 0.06), m); thumb.position.set(-s * 0.045, 0.02, 0.035); thumb.rotation.y = -s * 0.5
+    texture(palm.geometry, 'skin', 128); texture(thumb.geometry, 'skin', 128)
     palm.castShadow = true
     h.add(palm, thumb)
     return h
@@ -355,7 +374,7 @@ export class Rig {
     const box = (w, h, d, x, y, z, c, taper = 1) => {
       const b = new THREE.BoxGeometry(w, h, d); const p = b.attributes.position
       for (let i = 0; i < p.count; i++) if (p.getY(i) > 0 && p.getZ(i) > 0) p.setY(i, p.getY(i) * taper)
-      const m = new THREE.Mesh(b, solid(c)); m.position.set(x, y, z); m.castShadow = true; g.add(m)
+      const m = new THREE.Mesh(texture(b, 'cloth', 128), solid(c)); m.position.set(x, y, z); m.castShadow = true; g.add(m)
     }
     box(0.125, 0.04, 0.3, 0, -0.07, 0.055, '#f4f2ea')
     box(0.115, 0.07, 0.14, 0, -0.02, 0.125, L.accent, 0.1)

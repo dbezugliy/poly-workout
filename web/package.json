@@ -9,6 +9,8 @@
   },
   "dependencies": {
     "@fontsource/chakra-petch": "^6.0.1",
+    "@fontsource/dotgothic16": "^6.0.1",
+    "@fontsource/jetbrains-mono": "^6.0.1",
     "@fontsource/zen-dots": "^6.0.0",
     "three": "^0.188.0"
   },

@@ -6,6 +6,7 @@ import { BY_ID, GROUPS, clipAt, settle } from './exercises.js'
 import { FINISHES } from './finish.js'
 import { Marks, MOODS } from './marks.js'
 import { buildRoom, STATIONS } from './room.js'
+import { setPsx, isPsx, psxScene, mistOf, psxFlag, Blob } from './psx.js'
 import { arrange, support, beside, audience, Guest } from './partners.js'
 
 const FPS = 12          // the lifter moves in steps, like hand-timed animation
@@ -47,6 +48,7 @@ export class Stage {
     this.scene.add(this.room.root)
     this.rig = new Rig(GRAY)
     this.scene.add(this.rig.group)
+    this.blobs = Array.from({ length: 4 }, () => new Blob(this.scene))
     this.angle = 0
     this.t = 0
     this.last = 0
@@ -58,9 +60,9 @@ export class Stage {
     this.cut = this.target.clone()   // the people alone, for the sunset
     this.quadCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1)
     this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
-      uniforms: { map: { value: this.target.texture }, aspect: { value: 1 }, pop: { value: 0 }, dark: { value: 0 }, mask: { value: null }, burn: { value: 0 }, time: { value: 0 }, px: { value: new THREE.Vector2(0.01, 0.01) } },
+      uniforms: { psx: psxFlag, map: { value: this.target.texture }, aspect: { value: 1 }, pop: { value: 0 }, dark: { value: 0 }, mask: { value: null }, burn: { value: 0 }, time: { value: 0 }, px: { value: new THREE.Vector2(0.01, 0.01) } },
       vertexShader: 'varying vec2 v; void main(){ v = uv; gl_Position = vec4(position.xy, 0., 1.); }',
-      fragmentShader: `uniform sampler2D map, mask; uniform float aspect, pop, dark, burn, time; uniform vec2 px; varying vec2 v;
+      fragmentShader: `uniform sampler2D map, mask; uniform float aspect, pop, dark, burn, time, psx; uniform vec2 px; varying vec2 v;
         vec3 hot(vec2 u){ vec3 c = texture2D(map, u).rgb; return c * smoothstep(.62, 1., max(c.r, max(c.g, c.b))); }
         float rnd(vec2 q){ return fract(sin(dot(q, vec2(12.9898, 78.233))) * 43758.5453); }
         float noise(vec2 q){ vec2 i = floor(q), f = fract(q); f = f * f * (3. - 2. * f); return mix(mix(rnd(i), rnd(i + vec2(1., 0.)), f.x), mix(rnd(i + vec2(0., 1.)), rnd(i + 1.), f.x), f.y); }
@@ -94,7 +96,16 @@ export class Stage {
           c += vec3(.5, .42, .24) * smoothstep(.72, .95, fine * .55 + wide * .5) * (.12 + sun * .22);
           return pow(clamp(c, 0., 1.), vec3(2.2));
         }
+        // The console had no such tricks: a shaded sky, a sun, and the people tinted to match.
+        vec3 plainSunset(vec2 u){
+          vec2 g = gl_FragCoord.xy; float d = mod(floor(g.x) + floor(g.y), 2.) * .5 / 31.;
+          vec3 c = u.y > .36 ? mix(vec3(.93, .42, .16), vec3(.99, .82, .38), smoothstep(.36, 1., u.y)) : mix(vec3(.35, .09, .08), vec3(.62, .24, .12), u.y / .36);
+          vec2 s = (u - vec2(.78, .84)) * vec2(aspect, 1.); if (dot(s, s) < .0035) c = vec3(1., .95, .75);
+          vec4 who = texture2D(mask, u); if (who.a > .5) c = min(vec3(1.), who.rgb * vec3(1.15, .84, .62));
+          return floor((c + d) * 31.) / 31.;
+        }
         void main(){
+          if (psx > .5) { vec2 u = (v - .5) * (1. - .07 * pop) + .5; gl_FragColor = vec4(burn > .5 ? plainSunset(u) : texture2D(map, u).rgb, 1.); return; }
           vec2 p = (v - .5) * 2.; vec2 q = p * vec2(min(aspect,1.), min(1./aspect,1.));
           float r = dot(q, q);
           p *= (1. + (.24 + pop * .5) * r) / (1.24 + pop * .5);
@@ -185,8 +196,12 @@ export class Stage {
   night(on) {
     this.quad.material.uniforms.dark.value = on ? 1 : 0; this.room.night(on)
     this.sun.color.set(on ? '#a9b2ff' : '#ffdc9e'); this.sky.color.set(on ? '#c3ccff' : '#e3e8ff'); this.sky.groundColor.set(on ? '#6a62a8' : '#7d6a8c')
-    this.scene.fog.color.set(on ? '#7f7fc8' : '#d8b98c')
+    this.scene.fog.color.set(on ? '#7f7fc8' : '#d8b98c'); this.dark = on; this.air()
   }
+  /** PlayStation 1 drawing on or off. */
+  psx(on) { setPsx(on); this.gl.shadowMap.enabled = !on; this.room.air.dust.visible = !on; this.w = 0; this.air(); this.step(true) }
+  /** What shows where there is no wall. Drawn as it is in the old look, so the numbers go in untouched. */
+  air() { if (isPsx()) this.scene.background.setRGB(...mistOf(this.dark ? 'night' : 'day'), THREE.LinearSRGBColorSpace); else this.scene.background.set('#18a0ff') }
   /** Friends to show in the gym, as { id, look }. Takes effect with the next idle or play; true when something changed. */
   invite(list) {
     list = list.slice(0, 2)
@@ -292,7 +307,8 @@ export class Stage {
     const w = this.canvas.clientWidth, h = this.canvas.clientHeight
     if (!w || !h || (w === this.w && h === this.h)) return
     this.w = w; this.h = h
-    const W = Math.round(w * PIXEL), H = Math.round(h * PIXEL)
+    const k = isPsx() ? 240 / Math.min(w, h) : PIXEL, W = Math.round(w * k), H = Math.round(h * k)   // 240 lines, like most of its games
+    this.W = W; this.H = H
     this.gl.setPixelRatio(1); this.gl.setSize(W, H, false)
     this.target.setSize(W, H); this.cut.setSize(W, H)
     this.quad.material.uniforms.px.value.set(1 / W, 1 / H)
@@ -328,6 +344,8 @@ export class Stage {
     this.sun.position.set(this.focus.x + 1.6, 4.4, this.focus.z + 1.9); this.sun.target.position.set(this.focus.x, 0.4, this.focus.z)
     this.popT = Math.max(0, (this.popT ?? 0) - dt * 3)
     this.quad.material.uniforms.pop.value = this.popT * this.popT
+    if (isPsx()) psxScene(this.dark ? 'night' : 'day', this.W, this.H)
+    ;[this.rig, this.mate?.rig, ...this.guests.map((g) => g.rig).filter((r) => r !== this.mate?.rig)].concat(Array(4)).slice(0, 4).forEach((r, i) => this.blobs[i].under(r))
     this.gl.setRenderTarget(this.target); this.gl.render(this.scene, this.cam)
     if (this.bag) {
       const sky = this.scene.background, u = this.quad.material.uniforms

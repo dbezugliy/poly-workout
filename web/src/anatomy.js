@@ -23,12 +23,13 @@ const PARTS = [
   ['calves', [0.128, 0.35, -0.035], [0.036, 0.115, 0.042]], ['calves', [0.085, 0.36, -0.035], [0.034, 0.1, 0.04]],
 ]
 
-export function muscleFigure(id) {
+const RED = ['#f0230f', '#ff9c8a', '#eef0f4', '#9aa3b4'], GRAYS = ['#ffffff', '#8a8a8a', '#3a3a3a', '#262626']
+export function muscleFigure(id, plain) {
   const [main, help] = muscles(id), g = new THREE.Group()
   const mats = {}
   const mat = (c) => (mats[c] ??= new THREE.MeshLambertMaterial({ color: c, flatShading: true }))
   for (const [m, c, r, lean = 0] of PARTS) for (const s of c[0] ? [1, -1] : [1]) {
-    const color = !m ? '#9aa3b4' : main.includes(m) ? '#f0230f' : help.includes(m) ? '#ff9c8a' : '#eef0f4'
+    const color = (plain ? GRAYS : RED)[!m ? 3 : main.includes(m) ? 0 : help.includes(m) ? 1 : 2]
     const mesh = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 1), mat(color))
     mesh.position.copy(V(c[0] * s, c[1], c[2])); mesh.scale.set(...r); mesh.rotation.z = lean * s
     g.add(mesh)

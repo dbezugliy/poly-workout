@@ -1,12 +1,13 @@
 // Equipment the lifter touches. Shared by the little ticket loops and the full room.
 import * as THREE from 'three'
 import { stance } from './exercises.js'
+import { texture, guess } from './psx.js'
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z)
 const X = V(1), UP = V(0, 1), cache = {}
 const mat = (c) => (cache[c] ??= new THREE.MeshLambertMaterial({ color: c, flatShading: true }))
-const box = (w, h, d, c) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(c)); m.castShadow = true; return m }
-const cyl = (r, h, c, n = 8, r2 = r) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r2, r, h, n), mat(c)); m.castShadow = true; return m }
+const box = (w, h, d, c) => { const m = new THREE.Mesh(texture(new THREE.BoxGeometry(w, h, d), c === PAD || c === '#343745' ? 'pad' : guess(c), 96), mat(c)); m.castShadow = true; return m }
+const cyl = (r, h, c, n = 8, r2 = r) => { const m = new THREE.Mesh(texture(new THREE.CylinderGeometry(r2, r, h, n), guess(c), 96), mat(c)); m.castShadow = true; return m }
 const at = (m, x, y, z, rx = 0, ry = 0, rz = 0) => { m.position.set(x, y, z); m.rotation.set(rx, ry, rz); return m }
 const group = (...m) => { const g = new THREE.Group(); if (m.length) g.add(...m); return g }
 

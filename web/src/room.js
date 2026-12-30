@@ -3,15 +3,17 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { flat } from './rig.js'
 import { bench } from './gear.js'
+import { texture, guess, isPsx, psxFlag } from './psx.js'
 
 const W = 13, D = 9.5, H = 2.72, TOP = 3.0
 const PI = Math.PI
 
 class Build {
-  constructor() { this.parts = [] }
+  /** made: what everything here is made of, when its color does not say it. */
+  constructor(made) { this.parts = []; this.made = made }
   put(g, color, x, y, z, rx = 0, ry = 0, rz = 0, shade = 0.12) {
     g = g.index ? g.toNonIndexed() : g
-    g.deleteAttribute('uv')
+    g.deleteAttribute('uv'); texture(g, this.made ?? guess(color))
     g.applyMatrix4(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(rx, ry, rz)).setPosition(x, y, z))
     const n = g.attributes.position.count, col = new Float32Array(n * 3), c = new THREE.Color(color)
     g.computeBoundingBox()
@@ -89,9 +91,10 @@ export function buildRoom() {
   moon.position.set(2.58, 1.88, 0.045)
 
   // ---- floor: painted concrete, black rubber in the gym corner
-  const f = new Build()
+  const f = new Build('concrete')
   for (let i = 0; i < 6; i++) for (let j = 0; j < 4; j++) f.box(W / 6 - 0.012, 0.1, D / 4 - 0.012, (i + j) % 2 ? '#b9c3cf' : '#c3ccd6', (i + 0.5) * W / 6, -0.05, (j + 0.5) * D / 4, 0, 0, 0, 0)
   f.box(W, 0.02, D, '#8a94a3', W / 2, -0.09, D / 2)
+  f.made = 'rubber'
   for (let i = 0; i < 4; i++) for (let j = 0; j < 5; j++) f.box(1.18, 0.02, 1.18, (i + j) % 2 ? '#2d303d' : '#292c38', 0.75 + i * 1.19, 0.008, 0.72 + j * 1.19, 0, 0, 0, 0)
   // three mats, long side towards the projector
   f.box(0.72, 0.02, 1.95, '#6e7487', 6.15, 0.012, 3.75).box(0.72, 0.025, 1.95, '#4fdcc6', 7.05, 0.014, 3.75).box(0.72, 0.02, 1.95, '#4a4452', 7.95, 0.012, 3.75)
@@ -103,7 +106,7 @@ export function buildRoom() {
   }
   const plane = (w, h, x, y, z, ry, c) => {
     const p = new THREE.PlaneGeometry(w, h, Math.ceil(w / 1.6), 2)
-    const b = new Build().put(p, c, x, y, z, 0, ry, 0, 0.22)
+    const b = new Build('plaster').put(p, c, x, y, z, 0, ry, 0, 0.22)
     return b.mesh(single, false)
   }
 
@@ -184,7 +187,9 @@ export function buildRoom() {
     g.add(plane(o0, TOP, o0 / 2, TOP / 2, D, PI, '#8f98a3'), plane(W - o1, TOP, (W + o1) / 2, TOP / 2, D, PI, '#d8c6a4'), plane(o1 - o0, TOP - top, (o0 + o1) / 2, (TOP + top) / 2, D, PI, '#7a3a2c'))
     const b = new Build()
     // cinder block side
+    b.made = 'block'
     for (let r = 0; r < 12; r++) for (let i = 0; i < 6; i++) b.box(0.47, 0.205, 0.02, ['#8d97a3', '#98a2ae', '#848e9a'][(r * 2 + i) % 3], 0.25 + i * 0.5 + (r % 2 ? -0.1 : 0), 0.12 + r * 0.222, D, 0, 0, 0, 0)
+    b.made = null
     // water heater and the two furnaces with their ducts
     b.cyl(0.27, 1.35, '#cfd5da', 1.0, 0.75, D - 0.4, 0, 0, 0, 10).cyl(0.05, 1.0, '#aab2bd', 1.0, 1.9, D - 0.4, 0, 0, 0, 7).box(0.2, 0.3, 0.02, '#f7f5ee', 1.0, 0.9, D - 0.68)
     for (const x of [1.62, 2.42]) {
@@ -288,7 +293,7 @@ export function buildRoom() {
     for (let i = 0; i < 14; i++) { g.rotate(PI / 7); g.beginPath(); g.moveTo(0, 0); g.lineTo(300, -10); g.lineTo(300, 14); g.fill() }
     g.restore()
     g.textAlign = 'center'; g.fillStyle = '#fff'; g.strokeStyle = '#1b1e2e'; g.lineWidth = 6; g.lineJoin = 'round'
-    const fit = (t, size, y) => { do { g.font = `${size}px "Zen Dots", sans-serif`; size-- } while (g.measureText(t).width > 232 && size > 8); g.strokeText(t, 128, y); g.fillText(t, 128, y) }
+    const fit = (t, size, y) => { do { g.font = `${size}px ${isPsx() ? '"DotGothic16"' : '"Zen Dots"'}, sans-serif`; size-- } while (g.measureText(t).width > 232 && size > 8); g.strokeText(t, 128, y); g.fillText(t, 128, y) }
     fit(title.toUpperCase(), 34, 72); fit(sub, 22, 112)
     g.fillStyle = '#1b1e2e'; g.fillRect(0, 0, 256, 4); g.fillRect(0, 140, 256, 4); g.fillRect(0, 0, 4, 144); g.fillRect(252, 0, 4, 144)
     screenTex.needsUpdate = true
@@ -324,9 +329,9 @@ function atmosphere() {
   // Beams thin out close to the camera, so passing through one never washes out the picture.
   const light = ([pos, col], near, far) => {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('glow', new THREE.Float32BufferAttribute(col, 1))
-    const m = new THREE.ShaderMaterial({ side: THREE.DoubleSide, ...add, uniforms: { hue, power: { value: 1 }, range: { value: new THREE.Vector2(near, far) } },
+    const m = new THREE.ShaderMaterial({ side: THREE.DoubleSide, ...add, uniforms: { hue, psx: psxFlag, power: { value: 1 }, range: { value: new THREE.Vector2(near, far) } },
       vertexShader: 'attribute float glow; varying float c; varying vec3 p; void main(){ c = glow; vec4 q = modelViewMatrix * vec4(position, 1.); p = q.xyz; gl_Position = projectionMatrix * q; }',
-      fragmentShader: 'uniform float power; uniform vec3 hue; uniform vec2 range; varying float c; varying vec3 p; void main(){ gl_FragColor = vec4(hue * c * power * smoothstep(range.x, range.y, length(p)), 1.); }' })
+      fragmentShader: 'uniform float power, psx; uniform vec3 hue; uniform vec2 range; varying float c; varying vec3 p; void main(){ gl_FragColor = vec4(hue * c * power * smoothstep(range.x, range.y, length(p)), 1.); if (psx > .5) { vec3 k = pow(hue, vec3(.45)) * c * power * smoothstep(range.x, range.y, length(p)) * .8; ivec2 q = ivec2(gl_FragCoord.xy) & 1; gl_FragColor = vec4(floor(k * 31. + (q.x == q.y ? .75 : .25)) / 31., 1.); } }' })
     group.add(new THREE.Mesh(g, m)); return m.uniforms.power
   }
   const beam = light(beams, 1.6, 5), patch = light(floor, 0, 0.5)
@@ -335,7 +340,7 @@ function atmosphere() {
   // A speck right in front of the camera stays a speck.
   dust.material.onBeforeCompile = (m) => { m.vertexShader = m.vertexShader.replace('#include <logdepthbuf_vertex>', 'gl_PointSize = min(gl_PointSize, 3.);\n#include <logdepthbuf_vertex>') }
   dust.frustumCulled = false; group.add(dust)
-  return { group, dim(k) { beam.value = k; patch.value = 0.35 + k * 0.65 }, night(on) { hue.value.set(on ? '#8a86ff' : '#ffbf57'); dust.material.color.set(on ? '#c9d2ff' : '#ffe2a0') }, drift(t, focus) {
+  return { group, dust, dim(k) { beam.value = k; patch.value = 0.35 + k * 0.65 }, night(on) { hue.value.set(on ? '#8a86ff' : '#ffbf57'); dust.material.color.set(on ? '#c9d2ff' : '#ffe2a0') }, drift(t, focus) {
     // The cloud follows the camera's subject, but each speck keeps its place in the room and wraps round at the edges.
     const base = [focus.x - S[0] / 2, 0.05, focus.z - S[2] / 2]
     for (let i = 0; i < N; i++) {

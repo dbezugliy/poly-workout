@@ -1,6 +1,11 @@
 import '@fontsource/zen-dots/latin-400.css'
 import '@fontsource/chakra-petch/latin-600.css'
+import '@fontsource/dotgothic16/latin-400.css'
+import '@fontsource/jetbrains-mono/latin-400.css'
+import '@fontsource/jetbrains-mono/latin-600.css'
 import './style.css'
+import './psx.css'
+import './plain.css'
 import * as S from './store.js'
 import { EXERCISES, BY_ID, GROUPS, sectionOf, MUSCLES, muscles, typesOf } from './exercises.js'
 import { loadDare, dareReady, findDare, addDare, dareUrl, FOCUS, TYPE, LEVEL, GEAR } from './dare.js'
@@ -8,8 +13,8 @@ import { pickFinish, FINISHES, FINISH_NAMES } from './finish.js'
 import { GRAY, HAIR, TOPS, BOTTOMS, SIZES, SHAPES, EYES, MOUTHS, GLASSES, toHsl, fromHsl, skinAt, skinPos, safeLook } from './rig-look.js'
 import { Link, newCode, cleanCode, showCode } from './buddy.js'
 import { Stage } from './stage.js'
-import { STAND_IN, mountTickets, tickTickets, setTicketLook, dropBig } from './tickets.js'
-import { wipe, burst, thump, buzz } from './motion.js'
+import { STAND_IN, mountTickets, tickTickets, setTicketLook, setTicketStyle, dropBig } from './tickets.js'
+import { wipe, burst, thump, buzz, quiet, setMotionStyle } from './motion.js'
 
 const $ = (s, r = document) => r.querySelector(s)
 const ui = $('#ui'), over = $('#over'), tabs = $('#tabs')
@@ -18,11 +23,13 @@ const esc = (t) => String(t).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 const state = S.load()
 const me = () => state.profiles.find((p) => p.id === state.active)
 const save = () => S.save(state)
+/** 'poly', 'psx' or 'plain'. The plain one has no characters outside the tickets, and is always dark. */
+const look = () => (['psx', 'plain'].includes(state.theme) ? state.theme : 'poly'), plain = () => look() === 'plain'
 const secName = sectionOf
 const rear = (id) => 'm:' + id
 const g = (id) => GROUPS[BY_ID[id].group].color
 const lift = (id) => BY_ID[id].dare ? '<span class="badge dareb">D</span>' : `<canvas data-ex="${id}" style="--g:${g(id)}"></canvas>`
-const gem = (l) => `<svg class="gem" viewBox="0 0 34 36" aria-hidden="true"><path fill="${l.style ? l.hair : l.skin}" d="M17 0 32 9 26 16H5L2 9z"/><path fill="${l.skin}" d="M5 12h22l-3 9-7 6-8-6z"/><path fill="${l.top}" stroke="#1b1e2e" stroke-width=".6" d="M4 26l9-3 4 4 5-4 8 4 1 10H2z"/><path fill="${l.accent}" d="M14 29h6l-3 5z"/></svg>`
+const gem = (l, name = '') => plain() ? `<b class="gem">${esc([...name][0] ?? '')}</b>` : `<svg class="gem" viewBox="0 0 34 36" aria-hidden="true"><path fill="${l.style ? l.hair : l.skin}" d="M17 0 32 9 26 16H5L2 9z"/><path fill="${l.skin}" d="M5 12h22l-3 9-7 6-8-6z"/><path fill="${l.top}" stroke="#1b1e2e" stroke-width=".6" d="M4 26l9-3 4 4 5-4 8 4 1 10H2z"/><path fill="${l.accent}" d="M14 29h6l-3 5z"/></svg>`
 const icon = {
   gym: '<svg viewBox="0 0 24 24"><path d="M1 9l3-1v8l-3-1zM5 5l4-1v16l-4-1zM10 10h4v4h-4zM15 4l4 1v14l-4 1zM20 8l3 1v6l-3 1z"/></svg>',
   weights: '<svg viewBox="0 0 24 24"><path d="M2 14l5-2v10H2zM9 8l5-2v16H9zM16 3l6-2v21h-6z"/></svg>',
@@ -35,6 +42,7 @@ const icon = {
   tick: '<svg viewBox="0 0 24 24"><path d="M2 13l4-4 4 4L19 3l3 4-12 14z"/></svg>',
   moon: '<svg viewBox="0 0 24 24"><path d="M13 1L5 5 2 12l3 7 8 4 8-3 2-5-6 1-5-3-2-6z"/></svg>',
   sun: '<svg viewBox="0 0 24 24"><path d="M12 6l5 2 2 5-3 4-5 1-5-3 0-5zM11 0h3v4h-3zM11 20h3v4h-3zM0 11h4v3H0zM21 11h3v3h-3zM3 5l2-2 3 3-2 2zM17 18l2-2 3 3-2 2zM18 5l2-2 2 2-3 3z"/></svg>',
+  brush: '<svg viewBox="0 0 24 24"><path d="M20 1l3 3-9 12-5-5zM8 12l4 4-2 5-8 2 2-3 0-5z"/></svg>',
   pen: '<svg viewBox="0 0 24 24"><path d="M17 1l6 6-3 3-6-6zM12 6l6 6L8 22l-7 1 1-7z"/></svg>',
   back: '<svg width="22" height="22" viewBox="0 0 24 24"><path d="M15 2l5 4-7 6 7 6-5 4L3 12z"/></svg>',
 }
@@ -47,7 +55,7 @@ const screens = {
   home() {
     const p = me(), days = S.byDay(p), now = new Date(), d = p.draft
     const week = Array.from({ length: 7 }, (_, i) => { const x = new Date(now.getFullYear(), now.getMonth(), now.getDate() - now.getDay() + i, 12); return `<div class="${days[S.dayKey(x)] ? 'hit' : ''} ${i === now.getDay() ? 'today' : ''}">${'SMTWTFS'[i]}</div>` }).join('')
-    return `<div class="screen in"><div class="top"><button class="who bud night" role="switch" aria-checked="${!!state.dark}" aria-label="Dark mode" data-do="dark">${state.dark ? icon.sun : icon.moon}</button><button class="who mid" data-do="go:crew">${gem(p.char)}${esc(p.name)}</button>${buddyButton()}</div><div class="space"></div>
+    return `<div class="screen in"><div class="top"><div class="corner">${plain() ? '' : `<button class="who bud night" role="switch" aria-checked="${!!state.dark}" aria-label="Dark mode" data-do="dark">${state.dark ? icon.sun : icon.moon}</button>`}<button class="who bud night" aria-label="Themes" data-do="themes">${icon.brush}</button></div><button class="who mid" data-do="go:crew">${gem(p.char, p.name)}${esc(p.name)}</button>${buddyButton()}</div><div class="space"></div>
       <div id="bud">${buddyStrip()}</div>
       <div class="week" aria-label="This week">${week}</div>
       ${d ? `<button class="btn big sun wide" data-do="resume"><span class="bob">Resume workout</span></button><button class="btn small ink wide" style="margin-top:8px" data-do="ask-discard">Discard it</button>`
@@ -108,8 +116,8 @@ const screens = {
   },
   crew() {
     return `<div class="screen"><h1 class="logo">Who's<br><b>lifting?</b></h1><div class="space"></div><div class="stagger">
-      ${state.profiles.map((p, i) => `<div class="card row ${p.id === state.active ? 'me' : ''}" style="--n:${i};margin-bottom:8px;padding:9px 12px"><button class="row grow" style="text-align:left;min-height:46px" data-do="be:${p.id}">${gem(p.char)}<span class="grow"><b style="font-size:18px">${esc(p.name)}</b><br>${Object.keys(S.byDay(p)).length} workout days</span></button><button class="btn small paper" data-do="edit:${p.id}">Edit</button></div>`).join('')}</div>
-      <button class="btn sky wide" data-do="new-person">Add a person</button><button class="btn small paper wide" style="margin-top:8px" data-do="go:gallery">Celebrations ${unlocked().length} of ${Object.keys(FINISHES).length}</button></div>`
+      ${state.profiles.map((p, i) => `<div class="card row ${p.id === state.active ? 'me' : ''}" style="--n:${i};margin-bottom:8px;padding:9px 12px"><button class="row grow" style="text-align:left;min-height:46px" data-do="be:${p.id}">${gem(p.char, p.name)}<span class="grow"><b style="font-size:18px">${esc(p.name)}</b><br>${Object.keys(S.byDay(p)).length} workout days</span></button><button class="btn small paper" data-do="edit:${p.id}">Edit</button></div>`).join('')}</div>
+      <button class="btn sky wide" data-do="new-person">Add a person</button>${plain() ? '' : `<button class="btn small paper wide" style="margin-top:8px" data-do="go:gallery">Celebrations ${unlocked().length} of ${Object.keys(FINISHES).length}</button>`}</div>`
   },
   gallery() {
     const box = (k) => me().seen[k] ? `<button class="won" data-do="replay:${k}"><canvas data-ex="f:${k}" aria-hidden="true"></canvas><b>${FINISH_NAMES[k]}</b></button>` : '<div class="won no" role="img" aria-label="Not unlocked yet"><i class="num">?</i></div>'
@@ -124,7 +132,7 @@ const screens = {
     const f = form, back = state.profiles.length > 0
     return `<div class="screen" style="padding-bottom:0"><div class="row">${back ? `<button class="btn back paper" data-do="go:crew" aria-label="Back">${icon.back}</button>` : ''}<h1 class="logo grow" style="font-size:24px">${f.id ? 'Edit' : 'New'} <b>lifter</b></h1></div><div class="space"></div>
       <div class="panel"><label for="name">Name</label><input id="name" data-in="name" maxlength="14" autocomplete="off" value="${esc(f.name)}" placeholder="Your name">
-      <button class="btn wide" style="margin-top:14px" data-do="creator">${f.id ? 'Change character' : 'Create character'}</button>
+      ${plain() ? (f.id ? '' : '<button class="btn wide" style="margin-top:14px" data-do="save-person">Create profile</button>') : `<button class="btn wide" style="margin-top:14px" data-do="creator">${f.id ? 'Change character' : 'Create character'}</button>`}
       ${f.id ? '<button class="btn small sky wide" style="margin-top:8px" data-do="save-person">Save</button>' : ''}${f.id && state.profiles.length > 1 ? `<button class="link" data-do="ask-remove:${f.id}">Delete this person</button>` : ''}</div></div>`
   },
   creator() {
@@ -161,7 +169,7 @@ function mixed(f) {
 }
 let lookDue = false
 /** Rebuilds the model at most once a frame, so sliders stay smooth. */
-function relook() { if (lookDue) return; lookDue = true; requestAnimationFrame(() => { lookDue = false; if (form) stage.setLook(form.char) }) }
+function relook() { if (plain() || lookDue) return; lookDue = true; requestAnimationFrame(() => { lookDue = false; if (form) stage.setLook(form.char) }) }
 const aim = () => stage.look(part === 'head' || part === 'face' || part === 'hair' ? 'face' : 'body')
 
 // ---------------------------------------------------------------- pieces
@@ -219,7 +227,8 @@ function stick(id, from) {
   const bar = $('#stickers'); bar.insertAdjacentHTML('beforeend', sticker(id))
   const el = bar.lastElementChild; mountTickets(el); bar.scrollLeft = bar.scrollWidth
   const land = () => el.animate([{ transform: 'rotate(var(--tilt)) scale(1.35, .7)' }, { transform: 'rotate(var(--tilt)) scale(.85, 1.2)', offset: 0.4 }, { transform: 'rotate(var(--tilt)) scale(1.08, .95)', offset: 0.7 }, { transform: 'rotate(var(--tilt))' }], { duration: 380 })
-  if (!from || matchMedia('(prefers-reduced-motion: reduce)').matches) return land()
+  if (quiet()) return
+  if (!from) return land()
   const a = from.getBoundingClientRect(), b = el.getBoundingClientRect(), pic = $('canvas', from), fly = document.createElement('canvas')
   fly.className = 'fly'; fly.width = pic.width; fly.height = pic.height; fly.getContext('2d').drawImage(pic, 0, 0)
   fly.style.cssText = `--g:${g(id)};left:${a.left}px;top:${a.top}px;width:${a.width}px;height:${a.width}px`
@@ -230,6 +239,7 @@ function stick(id, from) {
 }
 function unstick(id) {
   const el = $(`.sticker[data-id="${id}"]`); if (!el) return
+  if (quiet()) return el.remove()
   el.removeAttribute('data-do'); el.removeAttribute('data-id')
   el.animate([{}, { transform: 'translateY(-14px) scale(1.15)', offset: 0.3 }, { transform: 'translateY(30px) scale(0)', marginRight: '-76px' }], { duration: 260, easing: 'ease-in', fill: 'forwards' })
   setTimeout(() => el.remove(), 260)
@@ -253,7 +263,7 @@ function dayCards(days) {
   const when = new Date(day + 'T12:00').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })
   const list = days[day] ?? []
   if (!list.length) return `<div class="card"><h3>${when}</h3><p style="margin-top:6px">No workout on this day.</p></div>`
-  return list.map((s) => s.run ? `<div class="card"><h3>${when}</h3><div class="item"><span class="badge">${icon.run}</span><div class="grow" style="flex:1">${esc(s.title || s.type)}<br><span>${[miles(s.metres), `${Math.max(1, Math.round((s.end - s.start) / 60000))} min`, pace(s)].filter(Boolean).join(' · ')}</span></div></div><p>${new Date(s.start).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}, from Strava</p></div>` : `<div class="card"><h3>${when}</h3><p style="margin:4px 0 6px">${new Date(s.start).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}, ${Math.max(1, Math.round((s.end - s.start) / 60000))} min</p>${s.items.map((k, i) => `${i === 0 || s.items[i - 1].section !== k.section ? `<p style="color:#4a5870;margin-top:6px">${secName(k.section)?.name ?? ''}</p>` : ''}${itemRow(k, `fix:${s.id}:${i}`)}`).join('')}<button class="link" data-do="ask-drop:${s.id}">Delete this session</button></div>`).join('')
+  return list.map((s) => s.run ? `<div class="card"><h3>${when}</h3><div class="item"><span class="badge">${icon.run}</span><div class="grow" style="flex:1">${esc(s.title || s.type)}<br><span>${[miles(s.metres), `${Math.max(1, Math.round((s.end - s.start) / 60000))} min`, pace(s)].filter(Boolean).join(' · ')}</span></div></div><p>${new Date(s.start).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}, from Strava</p></div>` : `<div class="card"><h3>${when}</h3><p style="margin:4px 0 6px">${new Date(s.start).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}, ${Math.max(1, Math.round((s.end - s.start) / 60000))} min</p>${s.items.map((k, i) => `${i === 0 || s.items[i - 1].section !== k.section ? `<p style="color:var(--soft);margin-top:6px">${secName(k.section)?.name ?? ''}</p>` : ''}${itemRow(k, `fix:${s.id}:${i}`)}`).join('')}<button class="link" data-do="ask-drop:${s.id}">Delete this session</button></div>`).join('')
 }
 function weekRun(days) {
   const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - d.getDay())
@@ -276,33 +286,57 @@ function paint() {
 }
 function show(next) {
   view = next
-  stageOn = next in onStage || next === 'live'
+  stageOn = !plain() && (next in onStage || next === 'live')
+  showing = null
+  if (stageOn) dressStage(next)
+  globalThis.Native?.keepOn(next === 'live')
+  paint(); layLive()
+}
+/** Puts the right people in the gym for a screen. */
+function dressStage(next) {
   stage.lift({ home: 0.11, person: 0.16, creator: 0.24, review: 0.17, replay: 0.02, live: 0.13 }[next] ?? 0.05)
   const pals = ['person', 'creator'].includes(next) ? [] : friends()
   stage.invite(next === 'replay' && !pals.length && FINISHES[replaying].duo ? [{ id: 'stand-in', look: STAND_IN }] : pals)
   if (next in onStage) { stage.setLook(next === 'person' || next === 'creator' ? form.char : me().char); next === 'review' ? stage.idle(showing = pickFinish(me().draft.luck, me().lastFinish, pals.length > 0), me().name, 'Done', me().draft.luck) : next === 'replay' ? stage.idle(replaying, me().name, 'Done') : stage.idle('idle', form && !me() ? 'Gym' : me()?.name); if (next === 'creator') aim() }
   if (next === 'live') { stage.setLook(me().char); playLive() }
-  globalThis.Native?.keepOn(next === 'live')
-  paint(); layLive()
 }
 /** Keeps the current exercise's name in sight, and the lifter in the space between the names and the sets. */
 function layLive() {
   if (view !== 'live') return
+  if (plain()) { const on = $('.combo .on', ui); if (on) on.parentElement.scrollLeft = on.offsetLeft - (on.parentElement.clientWidth - on.offsetWidth) / 2; return }
   const on = $('.combo .on', ui), top = $('.combo', ui) ?? $('#bud', ui), h = ui.clientHeight || innerHeight
   stage.between((top.offsetTop + top.offsetHeight) / h, $('.setbar', ui).offsetTop / h)
   if (on) on.parentElement.scrollLeft = on.offsetLeft - (on.parentElement.clientWidth - on.offsetWidth) / 2
 }
 function playLive() {
+  if (plain()) return
   const L = me().draft.live, k = L.list[L.i]
   // Friends take the other exercises of this section, the next one first.
   stage.play(k.ex, S.amount(k), [...L.list.slice(L.i + 1), ...L.list.slice(0, L.i)].map((x) => x.ex)); tire()
 }
 /** The further into the sets, the harder it looks. */
-function tire() { const L = me().draft?.live; if (!L) return; const q = L.list[L.i].sets; stage.effort(q[L.s]?.fail ? 1 : L.s / Math.max(3, q.length - 1)) }
+function tire() { if (plain()) return; const L = me().draft?.live; if (!L) return; const q = L.list[L.i].sets; stage.effort(q[L.s]?.fail ? 1 : L.s / Math.max(3, q.length - 1)) }
 let from = null
 const colorFor = { home: '#18a0ff', weights: '#f4431f', calendar: '#1fb8a6', crew: '#ffc62b', person: '#ffc62b', creator: '#f4431f', pick: '#18a0ff', setup: '#f4431f', live: '#ffc62b', review: '#1fb8a6', gallery: '#1fb8a6', replay: '#ffc62b' }
-/** Light or dark, for the whole app and the room. */
-function theme() { document.documentElement.toggleAttribute('data-dark', !!state.dark); stage.night(!!state.dark) }
+/** The look and light or dark, for the whole app and the room. */
+function theme() {
+  const root = document.documentElement, dark = !!state.dark || plain()
+  root.dataset.theme = look(); root.toggleAttribute('data-dark', dark)
+  if (look() === 'psx') shades2()
+  setMotionStyle(look()); stage.psx(look() === 'psx'); setTicketStyle(look()); stage.night(dark)
+}
+/** Color blends for windows and buttons, made like that console made them: 15 bit color with a 4 x 4 dither. */
+function shades2() {
+  const D = [-4, 0, -3, 1, 2, -2, 3, -1, -3, 1, -4, 0, 3, -1, 2, -2], root = document.documentElement.style, dark = !!state.dark
+  const strip = (name, rows, top, low) => {
+    const c = document.createElement('canvas'); c.width = 4; c.height = rows
+    const x = c.getContext('2d'), pic = x.createImageData(4, rows), rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)), a = rgb(top), b = rgb(low)
+    for (let y = 0; y < rows; y++) for (let q = 0; q < 4; q++) { const i = (y * 4 + q) * 4; for (let k = 0; k < 3; k++) pic.data[i + k] = Math.min(31, Math.max(0, Math.floor((a[k] + ((b[k] - a[k]) * y) / (rows - 1) + D[(y & 3) * 4 + q]) / 8))) * 8.226; pic.data[i + 3] = 255 }
+    x.putImageData(pic, 0, 0); root.setProperty(`--shade-${name}`, `url(${c.toDataURL()}) 0 0 / 8px 100% repeat-x`)
+  }
+  strip('card', 128, dark ? '#34347c' : '#5068c8', dark ? '#0a0a28' : '#141c5c'); strip('page', 220, dark ? '#101028' : '#28386c', dark ? '#000008' : '#080c24')
+  strip('red', 28, '#e05838', '#70140c'); strip('sun', 28, '#f8d048', '#a86008'); strip('blue', 28, '#5890e8', '#183480'); strip('teal', 28, '#38b8a0', '#0c5048'); strip('gray', 28, '#b0b4c0', '#50545c'); strip('ink', 28, '#585c74', '#1c1c2c')
+}
 const shade = (c) => (state.dark ? '#' + c.match(/\w\w/g).map((x) => Math.round(parseInt(x, 16) * 0.5).toString(16).padStart(2, '0')).join('') : c)
 const go = (next) => { wipe(shade(colorFor[next]), () => show(next), from) }
 /** Redraw without replaying the entrance, keeping the scroll position. */
@@ -460,7 +494,7 @@ function connect() {
 }
 function drawBuddy() { const box = $('#bud', ui); if (box) { box.innerHTML = buddyStrip(); layLive() } if ($('.buddies', over)) buddySheet(true); gather() }
 /** Friends appear, change or leave while you are looking. */
-function gather() { if (!['home', 'crew', 'live'].includes(view) || !stage.invite(friends())) return; if (view === 'live') { const a = stage.angle; playLive(); stage.angle = a; layLive() } else stage.welcome() }
+function gather() { if (plain() || !['home', 'crew', 'live'].includes(view) || !stage.invite(friends())) return; if (view === 'live') { const a = stage.angle; playLive(); stage.angle = a; layLive() } else stage.welcome() }
 const tell = (m) => { const p = me(); return p?.buddy && link ? link.send({ ...m, id: p.id, name: p.name, look: p.char }) : false }
 const tellNow = (list, section, lifting) => tell({ k: 'now', section, lifting, list: list.map((k) => ({ ex: k.ex, n: k.n ?? k.sets.length, reps: k.reps ?? k.sets[0].reps, ...(BY_ID[k.ex].dare ? { dare: BY_ID[k.ex].dare } : {}) })) })
 function buddySheet(quiet) {
@@ -484,7 +518,10 @@ async function copy(text, el) {
   const was = (el.was ??= el.textContent); el.textContent = ok ? 'Copied' : 'Try again'; buzz(15)
   clearTimeout(el.back); el.back = setTimeout(() => (el.textContent = was), 1800)
 }
+const LOOKS = [['poly', 'Low poly', 'Aa'], ['psx', 'PS1', 'Aa'], ['plain', 'Plain', 'Aa']]
 const actions = {
+  themes() { over.innerHTML = `<div class="sheet"><h2>Theme</h2><div class="themes" role="group">${LOOKS.map(([k, name, pic]) => `<button class="${look() === k ? 'on' : ''}" aria-pressed="${look() === k}" data-do="wear:${k}"><i class="t-${k}" aria-hidden="true">${pic}</i>${name}</button>`).join('')}</div><button class="btn wide" data-do="close">Done</button></div>` },
+  wear(k) { if (k === look()) return actions.close(); wipe('#1b1e2e', () => { state.theme = k; save(); theme(); over.innerHTML = ''; show(view) }, from); buzz(20) },
   'copy-code': (_, __, el) => copy(showCode(me().buddy.code), el),
   'copy-link': (id, _, el) => copy(dareUrl(id), el),
   buddy: () => buddySheet(),
@@ -784,7 +821,7 @@ document.addEventListener('click', (e) => {
   if (held || performance.now() - swiped < 350) { held = false; return }
   if (sorting) return settleOrder()
   if (e.target === over) return actions.close()
-  if (['home', 'crew'].includes(view) && !e.target.closest('button, .card, #tabs, #over') && stage.poke(e.clientX, e.clientY)) return buzz(25)
+  if (!plain() && ['home', 'crew'].includes(view) && !e.target.closest('button, .card, #tabs, #over') && stage.poke(e.clientX, e.clientY)) return buzz(25)
   const el = e.target.closest('[data-do]'); if (!el || el.disabled) return
   from = { x: e.clientX || innerWidth / 2, y: e.clientY || innerHeight / 2 }
   const [name, ...args] = el.dataset.do.split(':')
