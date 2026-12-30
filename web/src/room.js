@@ -95,7 +95,7 @@ export function buildRoom() {
   for (let i = 0; i < 4; i++) for (let j = 0; j < 5; j++) f.box(1.18, 0.02, 1.18, (i + j) % 2 ? '#2d303d' : '#292c38', 0.75 + i * 1.19, 0.008, 0.72 + j * 1.19, 0, 0, 0, 0)
   // three mats, long side towards the projector
   f.box(0.72, 0.02, 1.95, '#6e7487', 6.15, 0.012, 3.75).box(0.72, 0.025, 1.95, '#4fdcc6', 7.05, 0.014, 3.75).box(0.72, 0.02, 1.95, '#4a4452', 7.95, 0.012, 3.75)
-  const floor = f.mesh(mat, false); root.add(floor)
+  root.add(f.mesh(mat, false))
 
   // ---- walls. Only their inside is drawn, so the camera can pass behind them.
   const wall = (name, nx, nz, make) => {
@@ -266,7 +266,7 @@ export function buildRoom() {
   // step raiser resting on the floor, exercise ball, ab wheel
   r.cyl(0.09, 0.05, '#22242e', 5.75, 0.09, 2.7, 0, 0, PI / 2, 10).cyl(0.012, 0.26, '#8d95a8', 5.75, 0.09, 2.7, 0, 0, PI / 2, 5)
   r.cyl(0.085, 0.95, '#2a6cf0', 6.85, 0.1, 0.8, 0, 0, PI / 2, 9)
-  const loose = r.mesh(mat); root.add(loose)
+  root.add(r.mesh(mat))
   const bands = b.mesh(mat); root.add(bands)
 
   const machine = smithMachine(); machine.position.set(1.25, 0, 2.2); machine.rotation.y = PI / 2; root.add(machine)
@@ -299,8 +299,7 @@ export function buildRoom() {
   /** Sun or moon behind the windows. */
   const night = (on) => { panes.forEach((m) => m.material.color.set(on ? '#5d6ee0' : '#ffcf3a')); moon.visible = on; air.night(on) }
   night(false)
-  // set: what always stays behind the lifter. props: what may stand in front, so the painted version can split it in two.
-  return { root, set: [floor, ceiling, ...Object.values(walls)], props: [loose, bands, machine, spare], air, night, walls, spare, bands, drawScreen, size: { W, D, H }, cull(cam) {
+  return { root, air, night, walls, spare, bands, drawScreen, size: { W, D, H }, cull(cam) {
     walls.north.visible = cam.z > 0.15; walls.south.visible = cam.z < D - 0.15
     walls.west.visible = cam.x > 0.15; walls.east.visible = cam.x < W - 0.15
   } }

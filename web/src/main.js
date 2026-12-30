@@ -1,7 +1,6 @@
 import '@fontsource/zen-dots/latin-400.css'
 import '@fontsource/chakra-petch/latin-600.css'
 import './style.css'
-import './ink.css'
 import * as S from './store.js'
 import { EXERCISES, BY_ID, GROUPS, sectionOf, MUSCLES, muscles, typesOf } from './exercises.js'
 import { loadDare, dareReady, findDare, addDare, dareUrl, FOCUS, TYPE, LEVEL, GEAR } from './dare.js'
@@ -9,9 +8,8 @@ import { pickFinish, FINISHES, FINISH_NAMES } from './finish.js'
 import { GRAY, HAIR, TOPS, BOTTOMS, SIZES, SHAPES, EYES, MOUTHS, GLASSES, toHsl, fromHsl, skinAt, skinPos, safeLook } from './rig-look.js'
 import { Link, newCode, cleanCode, showCode } from './buddy.js'
 import { Stage } from './stage.js'
-import { STAND_IN, mountTickets, tickTickets, setTicketLook, setTicketStyle, dropBig } from './tickets.js'
-import { fade } from './ink.js'
-import { wipe, setMotionStyle, burst, thump, buzz } from './motion.js'
+import { STAND_IN, mountTickets, tickTickets, setTicketLook, dropBig } from './tickets.js'
+import { wipe, burst, thump, buzz } from './motion.js'
 
 const $ = (s, r = document) => r.querySelector(s)
 const ui = $('#ui'), over = $('#over'), tabs = $('#tabs')
@@ -20,15 +18,11 @@ const esc = (t) => String(t).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 const state = S.load()
 const me = () => state.profiles.find((p) => p.id === state.active)
 const save = () => S.save(state)
-/** Whether the hand-drawn 2D theme is on. */
-const flat = () => state.style === 'ink'
 const secName = sectionOf
 const rear = (id) => 'm:' + id
 const g = (id) => GROUPS[BY_ID[id].group].color
 const lift = (id) => BY_ID[id].dare ? '<span class="badge dareb">D</span>' : `<canvas data-ex="${id}" style="--g:${g(id)}"></canvas>`
-const face2d = (l) => `<canvas class="gem" data-who="${esc(JSON.stringify(l))}"></canvas>`
-const gem = (l) => (flat() ? face2d(l) : poly(l))
-const poly = (l) => `<svg class="gem" viewBox="0 0 34 36" aria-hidden="true"><path fill="${l.style ? l.hair : l.skin}" d="M17 0 32 9 26 16H5L2 9z"/><path fill="${l.skin}" d="M5 12h22l-3 9-7 6-8-6z"/><path fill="${l.top}" stroke="#1b1e2e" stroke-width=".6" d="M4 26l9-3 4 4 5-4 8 4 1 10H2z"/><path fill="${l.accent}" d="M14 29h6l-3 5z"/></svg>`
+const gem = (l) => `<svg class="gem" viewBox="0 0 34 36" aria-hidden="true"><path fill="${l.style ? l.hair : l.skin}" d="M17 0 32 9 26 16H5L2 9z"/><path fill="${l.skin}" d="M5 12h22l-3 9-7 6-8-6z"/><path fill="${l.top}" stroke="#1b1e2e" stroke-width=".6" d="M4 26l9-3 4 4 5-4 8 4 1 10H2z"/><path fill="${l.accent}" d="M14 29h6l-3 5z"/></svg>`
 const icon = {
   gym: '<svg viewBox="0 0 24 24"><path d="M1 9l3-1v8l-3-1zM5 5l4-1v16l-4-1zM10 10h4v4h-4zM15 4l4 1v14l-4 1zM20 8l3 1v6l-3 1z"/></svg>',
   weights: '<svg viewBox="0 0 24 24"><path d="M2 14l5-2v10H2zM9 8l5-2v16H9zM16 3l6-2v21h-6z"/></svg>',
@@ -39,14 +33,13 @@ const icon = {
   buddy: '<svg viewBox="0 0 24 24"><path d="M7 2l4 2 0 5-4 2-4-2 0-5zM17 2l4 2 0 5-4 2-4-2 0-5zM1 22l1-7 5-2 5 3 5-3 5 2 1 7z"/></svg>',
   run: '<svg viewBox="0 0 24 24"><path d="M14 1l4 2-1 4-4 0-1-4zM6 8l6-2 4 3 4 1-1 3-5-1-1 3 4 3-1 6h-3l0-5-5-3-3 5-6 1 0-3 4-1 4-8-2 0-3 3-2-2z"/></svg>',
   tick: '<svg viewBox="0 0 24 24"><path d="M2 13l4-4 4 4L19 3l3 4-12 14z"/></svg>',
-  brush: '<svg viewBox="0 0 24 24"><path d="M20 1l3 3-10 12-5-5zM7 12l5 5-2 5-9 1 2-3 0-4z"/></svg>',
   moon: '<svg viewBox="0 0 24 24"><path d="M13 1L5 5 2 12l3 7 8 4 8-3 2-5-6 1-5-3-2-6z"/></svg>',
   sun: '<svg viewBox="0 0 24 24"><path d="M12 6l5 2 2 5-3 4-5 1-5-3 0-5zM11 0h3v4h-3zM11 20h3v4h-3zM0 11h4v3H0zM21 11h3v3h-3zM3 5l2-2 3 3-2 2zM17 18l2-2 3 3-2 2zM18 5l2-2 2 2-3 3z"/></svg>',
   pen: '<svg viewBox="0 0 24 24"><path d="M17 1l6 6-3 3-6-6zM12 6l6 6L8 22l-7 1 1-7z"/></svg>',
   back: '<svg width="22" height="22" viewBox="0 0 24 24"><path d="M15 2l5 4-7 6 7 6-5 4L3 12z"/></svg>',
 }
 
-const stage = new Stage($('#stage'), $('#page'))
+const stage = new Stage($('#stage'))
 let view = 'home', stageOn = true, filter = 'all', wfilter = 'all', query = '', wquery = '', dare = false, want = { f: [], ty: [], d: [], e: [] }, shown = 40, setup = null, form = null, part = 'head', month = null, day = null, sheet = null, pad = null
 
 // ---------------------------------------------------------------- screens
@@ -54,7 +47,7 @@ const screens = {
   home() {
     const p = me(), days = S.byDay(p), now = new Date(), d = p.draft
     const week = Array.from({ length: 7 }, (_, i) => { const x = new Date(now.getFullYear(), now.getMonth(), now.getDate() - now.getDay() + i, 12); return `<div class="${days[S.dayKey(x)] ? 'hit' : ''} ${i === now.getDay() ? 'today' : ''}">${'SMTWTFS'[i]}</div>` }).join('')
-    return `<div class="screen in"><div class="top"><button class="who bud night" role="switch" aria-checked="${!!state.dark}" aria-label="Dark mode" data-do="dark">${state.dark ? icon.sun : icon.moon}</button><button class="who mid" data-do="go:crew">${gem(p.char)}${esc(p.name)}</button>${buddyButton()}</div><button class="who bud theme" aria-label="Change the theme" data-do="themes">${icon.brush}</button><div class="space"></div>
+    return `<div class="screen in"><div class="top"><button class="who bud night" role="switch" aria-checked="${!!state.dark}" aria-label="Dark mode" data-do="dark">${state.dark ? icon.sun : icon.moon}</button><button class="who mid" data-do="go:crew">${gem(p.char)}${esc(p.name)}</button>${buddyButton()}</div><div class="space"></div>
       <div id="bud">${buddyStrip()}</div>
       <div class="week" aria-label="This week">${week}</div>
       ${d ? `<button class="btn big sun wide" data-do="resume"><span class="bob">Resume workout</span></button><button class="btn small ink wide" style="margin-top:8px" data-do="ask-discard">Discard it</button>`
@@ -307,17 +300,9 @@ function playLive() {
 /** The further into the sets, the harder it looks. */
 function tire() { const L = me().draft?.live; if (!L) return; const q = L.list[L.i].sets; stage.effort(q[L.s]?.fail ? 1 : L.s / Math.max(3, q.length - 1)) }
 let from = null
-const BARS = ['#8a7fe0', '#ff9330', '#e0405a', '#1fb8a6', '#18a0ff', '#ffc62b']
 const colorFor = { home: '#18a0ff', weights: '#f4431f', calendar: '#1fb8a6', crew: '#ffc62b', person: '#ffc62b', creator: '#f4431f', pick: '#18a0ff', setup: '#f4431f', live: '#ffc62b', review: '#1fb8a6', gallery: '#1fb8a6', replay: '#ffc62b' }
-const TINTS = [...Object.values(GROUPS).map((q) => ({ was: q.color, set: (c) => (q.color = c) })), ...BARS.map((was, i) => ({ was, set: (c) => (BARS[i] = c) })), ...Object.entries(colorFor).map(([k, was]) => ({ was, set: (c) => (colorFor[k] = c) }))]
-/** Light or dark, low poly or drawn, for the whole app and the room. */
-function theme() {
-  const on = flat(), root = document.documentElement
-  if (on) document.fonts.load('20px Dela', '\u30c9')
-  root.toggleAttribute('data-ink', on); setMotionStyle(on); setTicketStyle(on); stage.setStyle(on)
-  globalThis.Native?.darkIcons?.(on && !state.dark)
-  for (const x of TINTS) x.set(on ? fade(x.was) : x.was)
-  document.documentElement.toggleAttribute('data-dark', !!state.dark); stage.night(!!state.dark) }
+/** Light or dark, for the whole app and the room. */
+function theme() { document.documentElement.toggleAttribute('data-dark', !!state.dark); stage.night(!!state.dark) }
 const shade = (c) => (state.dark ? '#' + c.match(/\w\w/g).map((x) => Math.round(parseInt(x, 16) * 0.5).toString(16).padStart(2, '0')).join('') : c)
 const go = (next) => { wipe(shade(colorFor[next]), () => show(next), from) }
 /** Redraw without replaying the entrance, keeping the scroll position. */
@@ -362,6 +347,7 @@ function weightSheet(id) {
     ${any ? `<div class="graph"><div class="bars" style="grid-template-columns:repeat(${slots.length},1fr)">${slots.map((s) => `<button data-do="focus:${id}:${s}" aria-label="Open ${SLOT[s]} progress" ${S.current(p, id, s) ? '' : 'disabled'}><div class="set">${state.profiles.map((q, i) => { const v = S.current(q, id, s) ?? 0; return `<i style="--v:${(v / top) * 82};--c:${BARS[i % 6]};--n:${i}"><span>${v || ''}</span></i>` }).join('')}</div><p>${SLOT[s]}</p></button>`).join('')}</div>${state.profiles.length > 1 ? `<div class="legend">${state.profiles.map((q, i) => `<span><i style="--c:${BARS[i % 6]}"></i>${esc(q.name)}</span>`).join('')}</div>` : ''}<p class="open">Tap a bar to see each step up</p></div>` : ''}
     <button class="btn wide" style="margin-top:16px" data-do="close">Done</button></div>`
 }
+const BARS = ['#8a7fe0', '#ff9330', '#e0405a', '#1fb8a6', '#18a0ff', '#ffc62b']
 /** One tall bar, built like the wall chart: a piece is added on top for every improvement. */
 function focusSheet(id, slot, at) {
   const p = me(), slots = S.slotsOf(p, id).filter((s) => S.current(p, id, s))
@@ -503,11 +489,6 @@ const actions = {
   'copy-link': (id, _, el) => copy(dareUrl(id), el),
   buddy: () => buddySheet(),
   dark(el) { wipe(state.dark ? '#ffc62b' : '#0f1220', () => { state.dark = !state.dark; save(); theme(); refresh() }, from); buzz(15) },
-  themes() {
-    const c = me().char, card = (k, name, cls, pic) => `<button class="${(state.style === 'ink') === (k === 'ink') ? 'on' : ''}" data-do="wear:${k}"><span class="${cls}">${pic}</span>${name}</button>`
-    over.innerHTML = `<div class="sheet"><h2>Theme</h2><div class="styles">${card('poly', 'Low poly', 'lp', poly(c))}${card('ink', 'Fooly Cooly', 'fl', face2d(c))}</div><button class="btn wide" data-do="close">Done</button></div>`; mountTickets(over)
-  },
-  wear(k) { if ((k === 'ink') === flat()) return actions.close?.(); wipe(k === 'ink' ? '#c9432f' : '#18a0ff', () => { state.style = k; save(); theme(); over.innerHTML = ''; refresh() }, from); buzz(15) },
   host: () => pair(newCode()),
   enter() { const c = cleanCode($('#code').value); if (!c) { thump($('#code')); toast('Check the code'); return } document.activeElement?.blur(); pair(c) },
   unbuddy() { const old = link; tell({ k: 'bye' }); link = null; me().buddy = null; buds = {}; save(); setTimeout(() => old?.close(), 3000); over.innerHTML = ''; refresh() },

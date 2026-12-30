@@ -46,7 +46,7 @@ function curlBar() {
   return g
 }
 export function bench(angle) {
-  const g = new THREE.Group(), a = (angle * Math.PI) / 180; g.userData.bench = angle
+  const g = new THREE.Group(), a = (angle * Math.PI) / 180
   g.add(at(box(0.28, 0.08, 0.34, PAD), 0, 0.38, 0.2), at(box(0.2, 0.02, 0.26, '#343745'), 0, 0.428, 0.2))
   const back = group(at(box(0.3, 0.08, 0.82, PAD), 0, -0.04, -0.42), at(box(0.22, 0.02, 0.72, '#343745'), 0, 0.006, -0.42))
   back.position.set(0, 0.42, 0); back.rotation.x = a
@@ -145,7 +145,5 @@ export class Gear {
       line.quaternion.setFromUnitVectors(V(0, 1, 0), d.normalize())
     })
   }
-  /** Whether the hands are closed around something. */
-  get gripped() { return !!(this.bar || this.held || this.kb || this.wheel || this.rope || this.ex.gear.hang || this.ex.gear.grip) }
   dispose() { this.group.traverse((o) => o.geometry?.dispose()) }
 }

@@ -2,15 +2,11 @@
 import * as THREE from 'three'
 
 const INK = '#1b1e2e'
-const pen = (g) => {
-  g.lineJoin = 'miter'
-  return (color, pts, line = 2.5) => { g.beginPath(); pts.forEach(([x, y], i) => g[i ? 'lineTo' : 'moveTo'](x, y)); g.closePath(); if (line) { g.strokeStyle = INK; g.lineWidth = line; g.stroke() } g.fillStyle = color; g.fill() }
-}
-/** One mark on a 32 by 32 square. */
-export const drawMark = (g, kind) => DRAW[kind](pen(g))
 function tex(draw) {
   const c = document.createElement('canvas'); c.width = c.height = 32
-  draw(pen(c.getContext('2d')))
+  const g = c.getContext('2d'); g.lineJoin = 'miter'
+  const shape = (color, pts, line = 2.5) => { g.beginPath(); pts.forEach(([x, y], i) => g[i ? 'lineTo' : 'moveTo'](x, y)); g.closePath(); if (line) { g.strokeStyle = INK; g.lineWidth = line; g.stroke() } g.fillStyle = color; g.fill() }
+  draw(shape, g)
   const t = new THREE.CanvasTexture(c); t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; t.colorSpace = THREE.SRGBColorSpace
   return t
 }
@@ -34,7 +30,7 @@ export class Marks {
     if (this.list.length > 24) return
     const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: (made[kind] ??= tex(DRAW[kind])), transparent: true, depthTest: false, depthWrite: false, fog: false, rotation: tilt }))
     s.renderOrder = 20; s.visible = false; this.scene.add(s)
-    this.list.push({ kind, tilt, s, x, y, dx, dy, life, size, at, t: -wait })
+    this.list.push({ s, x, y, dx, dy, life, size, at, t: -wait })
   }
   /** Pops in bigger than it ends up, drifts, and shrinks away. */
   update(dt, head, cam) {

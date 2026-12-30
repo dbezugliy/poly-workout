@@ -228,6 +228,5 @@ export function hair(look, shape, on, patch) {
   if (look.style === 4) tie(0, 0.08, -0.178, 0.032, -0.5)
   if (!bits.length) return ties
   const mesh = new THREE.Mesh(mergeGeometries(bits.map((g) => { const c = new THREE.BufferGeometry(); c.setAttribute('position', g.attributes.position); c.computeVertexNormals(); return c })), new THREE.MeshLambertMaterial({ color: look.hair, flatShading: true, side: THREE.DoubleSide }))
-  let at = 0; mesh.userData.parts = bits.map((g) => { const n = g.attributes.position.count; at += n; return [at - n, n] })   // each lock on its own, for the ink theme
   return [mesh, ...ties]
 }

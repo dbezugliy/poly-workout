@@ -1,4 +1,4 @@
-// The big view. In 3D: room, lifter, slow orbiting camera, chunky pixels and a fisheye lens.
+// The big 3D view: room, lifter, slow orbiting camera, chunky pixels and a fisheye lens.
 import * as THREE from 'three'
 import { Rig, liveliness, GRAY } from './rig.js'
 import { Gear } from './gear.js'
@@ -6,8 +6,6 @@ import { BY_ID, GROUPS, clipAt, settle } from './exercises.js'
 import { FINISHES } from './finish.js'
 import { Marks, MOODS } from './marks.js'
 import { buildRoom, STATIONS } from './room.js'
-import { Ink } from './ink.js'
-import { Painter } from './paint.js'
 import { arrange, support, beside, audience, Guest } from './partners.js'
 
 const FPS = 12          // the lifter moves in steps, like hand-timed animation
@@ -27,8 +25,8 @@ function ring() {
 }
 
 export class Stage {
-  constructor(canvas, page) {
-    this.canvas = canvas; this.page = page; this.cuts = new Map()
+  constructor(canvas) {
+    this.canvas = canvas
     this.gl = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'low-power' })
     this.gl.shadowMap.enabled = true
     this.gl.shadowMap.type = THREE.BasicShadowMap
@@ -119,24 +117,14 @@ export class Stage {
     }))
     this.quadScene = new THREE.Scene(); this.quadScene.add(this.quad)
   }
-  /** Low poly 3D, or everything drawn flat by hand. */
-  setStyle(flat) {
-    if (!!flat === !!this.ink) return
-    this.ink = flat ? new Ink() : null; this.painter ??= flat ? new Painter(this.gl) : null
-    this.canvas.style.visibility = flat ? 'hidden' : ''; this.page.style.display = flat ? 'block' : 'none'
-    this.w = 0; this.recut(); this.tick = null
-  }
-  /** Back to the first shot, with fresh backgrounds. */
-  recut() { this.cuts.clear(); this.shotAge = 0; this.shot = 0; this.trail = new Map() }
-  setLook(look) { this.rig.setLook(look); this.tick = null; this.step(true) }
+  setLook(look) { this.rig.setLook(look); this.step(true) }
   /** Closer views for the character creator. */
   look(at) {
     const face = at === 'face'
     this.focus.y = face ? 1.57 : 0.95; this.span = face ? [0.3, 0.2] : [0.55, 1.06]; this.near = face ? 0.95 : 2.2
-    this.arc = [0, face ? 0.55 : 0.95]; this.lift(face ? 0.24 : 0.2); this.still = true; this.recut()
+    this.arc = [0, face ? 0.55 : 0.95]; this.lift(face ? 0.24 : 0.2)
   }
   place(s) {
-    this.still = false; this.recut()
     this.near = 2.2; this.polar = 75 * Math.PI / 180
     this.rig.dress(); this.mate?.rig.dress(); if (this.ropes) this.ropes.visible = false
     this.mate = null; this.quad.material.uniforms.burn.value = 0
@@ -195,7 +183,6 @@ export class Stage {
   }
   /** Evening in the gym, for the dark theme. */
   night(on) {
-    this.dark = on; this.cuts.clear(); this.tick = null
     this.quad.material.uniforms.dark.value = on ? 1 : 0; this.room.night(on)
     this.sun.color.set(on ? '#a9b2ff' : '#ffdc9e'); this.sky.color.set(on ? '#c3ccff' : '#e3e8ff'); this.sky.groundColor.set(on ? '#6a62a8' : '#7d6a8c')
     this.scene.fog.color.set(on ? '#7f7fc8' : '#d8b98c')
@@ -234,14 +221,13 @@ export class Stage {
     this.effort(0)
     this.step(true)
   }
-  label(sub = '') { this.cuts.clear(); this.tick = null; if (this.ex) this.room.drawScreen(this.ex.name, sub, GROUPS[this.ex.group].color) }
+  label(sub = '') { if (this.ex) this.room.drawScreen(this.ex.name, sub, GROUPS[this.ex.group].color) }
   /** Sets the lasting mood: what floats up around the head, the face, and the blue lines. */
   feel(mood, face = null, gloom = false) { this.marks.clear(); this.mood = MOODS[mood]; this.next = 0.6; this.face = face; this.gloomy = gloom; this.flash = 0; this.rig.express(face); this.rig.gloom(gloom) }
   /** 0 is fresh, 1 is the last set. Sweat and gritted teeth build up. */
   effort(k) { const m = k > 0.6 ? 'strain' : k > 0.25 ? 'work' : null; if (this.level === m && this.mood === MOODS[m]) return; this.level = m; this.feel(m, k > 0.6 ? 'strain' : k > 0.25 ? 'grit' : null) }
   /** A look that passes after a moment. */
   react(kind) {
-    if (kind === 'up') this.hit = 5
     const m = this.marks, down = kind === 'down'
     this.flash = down ? 1.3 : 1
     this.rig.express({ up: 'happy', down: 'worried', hit: 'shock', angry: 'angry' }[kind]); this.rig.gloom(down)
@@ -306,11 +292,6 @@ export class Stage {
     const w = this.canvas.clientWidth, h = this.canvas.clientHeight
     if (!w || !h || (w === this.w && h === this.h)) return
     this.w = w; this.h = h
-    if (this.ink) {
-      const k = Math.min(1.6, devicePixelRatio || 1), W = (this.page.width = Math.round(w * k)), H = (this.page.height = Math.round(h * k))
-      this.cuts.clear(); this.tick = null
-      this.cam.aspect = w / h; this.cam.fov = w < h ? 62 : 50; this.cam.setViewOffset(W, H, 0, Math.round(H * (this.up ?? 0)), W, H); return
-    }
     const W = Math.round(w * PIXEL), H = Math.round(h * PIXEL)
     this.gl.setPixelRatio(1); this.gl.setSize(W, H, false)
     this.target.setSize(W, H); this.cut.setSize(W, H)
@@ -333,7 +314,6 @@ export class Stage {
     if (this.flash > 0 && (this.flash -= dt) <= 0) { this.rig.express(this.face); this.rig.gloom(this.gloomy) }
     if (this.mood && (this.next -= dt) <= 0) { this.mood.go(this.marks); this.next = this.mood.every * (0.8 + Math.random() * 0.4) }
     if (!this.ex && this.clip.hit && was < this.clip.hit && is >= this.clip.hit) for (const [k, size] of [['burst', 0.62], ['spark', 0.24]]) this.marks.add(k, { x: 0, y: 0, dy: 0, life: 0.42, size, at: new THREE.Vector3(this.focus.x, 1.24, this.focus.z) })
-    if (this.ink) return this.draw(dt)
     this.angle += dt * 0.2
     const a = this.arc ? this.arc[0] + Math.sin(this.angle * Math.min(1.2, 1.4 / this.arc[1])) * this.arc[1] : this.angle
     const r = this.distance()
@@ -341,7 +321,7 @@ export class Stage {
     this.cam.position.set(this.focus.x + Math.sin(a) * r * Math.sin(this.polar), Math.min(this.room.size.H - 0.3, y), this.focus.z + Math.cos(a) * r * Math.sin(this.polar))
     this.cam.lookAt(this.focus)
     this.cam.updateMatrixWorld()
-    this.crowd(dt)
+    for (const g of this.guests) if (g.rig !== this.mate?.rig && g.rig.group.parent) g.update(dt, FPS, this.rig.hands, this.cam.position, this.focus)
     this.marks.update(dt, this.rig.head.getWorldPosition(new THREE.Vector3()), this.cam)
     this.room.air.drift(this.age, this.focus)
     this.room.cull(this.cam.position)
@@ -358,82 +338,4 @@ export class Stage {
     }
     this.gl.setRenderTarget(null); this.gl.render(this.quadScene, this.quadCam)
   }
-  crowd(dt) { for (const g of this.guests) if (g.rig !== this.mate?.rig && g.rig.group.parent) g.update(dt, FPS, this.rig.hands, this.cam.position, this.focus) }
-
-  // ---------------------------------------------------------------- the 2D theme
-  /** Camera set-ups for what is going on: [angle, height]. One is held for a while, then it cuts to the next. */
-  shots() {
-    const p = this.polar
-    if (this.still) return [[this.arc[0] + 0.24, p]]
-    if (!this.arc) { const a = this.station.turn + ((this.ex?.az ?? 20) * Math.PI) / 180; return [[a, p], [a + 0.95, p + 0.16], [a - 0.75, p - 0.2]] }
-    const [mid, wide] = this.arc
-    if (!this.ex) return [[mid + wide * 0.18, p + 0.1], [mid - wide * 0.5, p + 0.02], [mid + wide * 0.62, p + 0.14]]
-    return [[mid + wide * 0.36, p + 0.05], [mid - wide * 0.55, p + 0.15], [mid + wide * 0.8, p - 0.14]]
-  }
-  draw(dt) {
-    const HOLD = this.ex ? 7 : 9.5, list = this.shots(), n = Math.floor((this.age ?? 0) * FPS)
-    this.shotAge += dt; if (list.length > 1 && this.shotAge > HOLD) { this.shotAge = 0; this.shot = (this.shot + 1) % list.length; this.tick = null; this.trail = new Map() }
-    if (this.shot >= list.length) this.shot = 0
-    this.held = (this.held ?? 0) + dt
-    if (n === this.tick) return
-    this.popT = Math.max(0, (this.popT ?? 0) - this.held * 3)
-    const gone = this.held; this.held = 0; this.tick = n
-    const { cam } = this, [a, polar] = list[this.shot], r = this.distance(), sp = Math.sin(polar)
-    cam.position.set(this.focus.x + Math.sin(a) * r * sp, Math.max(0.16, Math.min(this.room.size.H - 0.3, this.focus.y + r * Math.cos(polar))), this.focus.z + Math.cos(a) * r * sp)
-    cam.lookAt(this.focus); cam.updateMatrixWorld()
-    this.crowd(gone); this.scene.updateMatrixWorld()
-    this.marks.update(gone, this.rig.head.getWorldPosition(new THREE.Vector3()), cam)
-    const W = this.page.width, H = this.page.height, g = this.page.getContext('2d'), burn = !!this.bag
-    let bg = this.cuts.get(this.shot)
-    if (!bg && !burn) { this.room.cull(cam.position); bg = this.painter.paint(this.room, this.scene, cam, W, H, Math.max(0.6, r - 0.3), this.dark, ['smith', 'cable', 'pullbar'].includes(this.ex?.station)); this.cuts.set(this.shot, bg) }
-    // The whole picture creeps in while a shot is held, and never sits perfectly still in the gate.
-    const pop = this.popT > 0 ? this.popT ** 2 * 0.07 : 0, z = 1 + (this.still ? 0 : 0.045 * Math.min(1, this.shotAge / HOLD)) + pop, wob = Math.min(1, W / 700), jx = ((n * 7) % 3 - 1) * 0.55 * wob, jy = ((n * 5) % 4 - 1.5) * 0.45 * wob
-    const c = this.focus.clone().project(cam), cx = (c.x * 0.5 + 0.5) * W, cy = (0.5 - c.y * 0.5) * H, side = (this.shot % 2 ? -1 : 1) * (this.still ? 0 : 0.008 * W * Math.min(1, this.shotAge / HOLD))
-    g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1
-    g.setTransform(z, 0, 0, z, cx * (1 - z) + jx, cy * (1 - z) + jy)
-    if (burn) this.dusk(g, W, H, n); else g.drawImage(bg.back, side * 0.4, 0)
-    if (this.hit > 0) this.rays(g, W, H, cx, cy, n)
-    const night = this.dark && !burn, tone = burn ? glare : night ? moonlit : null
-    const ink = this.ink; ink.begin(g, cam, W, H, { line: Math.max(1.3, (H / 760) * Math.min(1.5, Math.sqrt(3 / r))), tone, pen: burn ? '#2b0d10' : INK_LINE, sun: burn ? [0.8, -0.55] : undefined })
-    ink.trail = this.ex || !this.still ? this.trail : null; ink.now = this.phase(this.t)
-    const cast = [[this.rig, this.gear]]
-    if (this.mate) cast.push([this.mate.rig, null])
-    for (const f of this.guests) if (f.rig !== this.mate?.rig && f.rig.group.parent && f.see > 0.5) cast.push([f.rig, f.gear, f.bottle])
-    for (const [rig] of cast) ink.ground(rig.points().map((p) => rig.group.localToWorld(p)), 0.03, night ? 0.5 : 0.32)
-    if (this.ropes?.visible) for (const m of this.ropes.children) { const p = m.position; ink.unit(p.clone(), () => ink.solid(m, 0.7)) }
-    const add = ([rig, gear, bottle]) => { if (gear) ink.things(gear.group); if (bottle) ink.unit(bottle.getWorldPosition(new THREE.Vector3()), () => bottle.children.forEach((m) => ink.solid(m, 0.8))); ink.figure(rig, { fists: !!gear?.gripped }) }
-    if (this.bag) ink.unit(this.bag.getWorldPosition(new THREE.Vector3()), () => { for (const m of [...this.bag.children].sort((p, q) => ink.at(q.getWorldPosition(new THREE.Vector3()))[2] - ink.at(p.getWorldPosition(new THREE.Vector3()))[2])) ink.solid(m, 0.8) })
-    if (cast.some(([, q]) => q?.ex.gear.bench || q?.ex.gear.cross)) {
-      // Anyone on a bench is sorted on their own, furthest first.
-      const far = ([rig]) => ink.at(rig.group.position)[2]
-      for (const x of cast.sort((p, q) => (p[0] === this.rig) - (q[0] === this.rig) || far(q) - far(p))) { add(x); ink.flush() }
-    } else { cast.forEach(add); ink.flush() }
-    if (bg?.fore) g.drawImage(bg.fore, side, 0)
-    ink.marks(this.marks.list)
-    if (this.hit > 0) this.hit--
-    g.setTransform(1, 0, 0, 1, 0, 0)
-    // Old film: brighter towards the window, a touch heavier at the edges.
-    if (!burn) { const s = g.createLinearGradient(W, 0, W * 0.2, H * 0.6); s.addColorStop(0, night ? 'rgba(120,130,255,.16)' : 'rgba(255,226,150,.26)'); s.addColorStop(1, 'rgba(255,226,150,0)'); g.fillStyle = s; g.fillRect(0, 0, W, H) }
-    const e = g.createRadialGradient(W / 2, H * 0.45, H * 0.32, W / 2, H * 0.45, H * 0.75); e.addColorStop(0, 'rgba(60,30,30,0)'); e.addColorStop(1, night ? 'rgba(12,10,34,.5)' : 'rgba(70,38,28,.26)'); g.fillStyle = e; g.fillRect(0, 0, W, H)
-  }
-  /** Focus lines rushing at the lifter, for a few drawings. */
-  rays(g, W, H, x, y, n) {
-    g.fillStyle = 'rgba(255,248,230,.6)'; g.fillRect(-W, -H, W * 3, H * 3)
-    g.fillStyle = '#c9432f'; const R = Math.hypot(W, H)
-    for (let i = 0; i < 54; i++) { const a = i * 2.39996 + n, r0 = Math.min(W, H) * (0.42 + ((i * 37 + n * 11) % 23) / 60), b = 0.007 + ((i * 13) % 7) * 0.0035; g.beginPath(); g.moveTo(x + Math.cos(a) * r0, y + Math.sin(a) * r0); g.lineTo(x + Math.cos(a - b) * R, y + Math.sin(a - b) * R); g.lineTo(x + Math.cos(a + b) * R, y + Math.sin(a + b) * R); g.fill() }
-  }
-  /** The evening sky behind the sunset celebration, streaming away from the low sun. */
-  dusk(g, W, H, n) {
-    const sky = g.createLinearGradient(W, 0, 0, H); sky.addColorStop(0, '#fff3c8'); sky.addColorStop(0.3, '#f8cf6a'); sky.addColorStop(0.62, '#ee9b3f'); sky.addColorStop(1, '#c8562b'); g.fillStyle = sky; g.fillRect(-W, -H, W * 3, H * 3)
-    const floor = this.ink && new THREE.Vector3(this.focus.x, 0, this.focus.z - 4).project(this.cam), y = floor ? (0.5 - floor.y * 0.5) * H : H * 0.6
-    g.fillStyle = '#fff9de'; g.beginPath(); g.arc(W * 0.84, H * 0.16, W * 0.13, 0, 7); g.fill()
-    for (let i = 0; i < 46; i++) { const v = (i * 97 + 13) % 101 / 101, q = ((i * 53 + n * 3) % 97) / 97, len = W * (0.35 + v), x = W * (1.5 - q * 2.2), yy = -H * 0.3 + H * 1.7 * ((i * 61) % 89) / 89; g.strokeStyle = i % 3 ? 'rgba(255,244,200,.5)' : 'rgba(196,72,34,.34)'; g.lineWidth = 1 + v * H * 0.006; g.beginPath(); g.moveTo(x, yy); g.lineTo(x - len, yy + len * 0.57); g.stroke() }
-    g.fillStyle = 'rgba(122,38,28,.5)'; g.fillRect(-W, y + H * 0.05, W * 3, H * 2)
-  }
 }
-const INK_LINE = '#241c20'
-const blend = (hex, to, k) => { const p = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)); return '#' + p.map((v, i) => Math.max(0, Math.min(255, Math.round(v * (1 - k) + to[i] * k))).toString(16).padStart(2, '0')).join('') }
-const toned = (fn) => { const seen = new Map(); return (c, shade) => { const k = c + !!shade; let v = seen.get(k); if (!v) { if (seen.size > 800) seen.clear(); seen.set(k, (v = fn(c, shade))) } return v } }
-/** People at night, and people against the setting sun. */
-const moonlit = toned((c) => { const p = [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16) * [0.62, 0.68, 0.92][(i - 1) / 2]); return '#' + p.map((v) => Math.round(v).toString(16).padStart(2, '0')).join('') })
-const glare = toned((c, shade) => (shade ? blend(c, [92, 22, 26], 0.72) : blend(c, [255, 214, 130], 0.42)))

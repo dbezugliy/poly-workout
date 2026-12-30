@@ -13,7 +13,7 @@ const solid = (color) => new THREE.MeshLambertMaterial({ color, flatShading: tru
 
 class Tube {
   constructor(sides, colors, mat) {
-    this.sides = sides; this.colors = colors   // the ink theme draws from these and the rings
+    this.sides = sides
     this.n = colors.length + 1
     const verts = colors.length * sides * 6 + sides * 6
     this.pos = new Float32Array(verts * 3)
@@ -34,7 +34,6 @@ class Tube {
   }
   update(rings) {
     const { sides, grid, pos } = this
-    this.rings = rings
     rings.forEach((r, j) => {
       for (let i = 0; i < sides; i++) {
         const a = ((i + 0.5) / sides) * Math.PI * 2
@@ -303,7 +302,6 @@ export class Rig {
     if (worn) this.express(worn)
     if (gloomy) this.gloom(true)
   }
-  dispose() { this.body.traverse((o) => { o.geometry?.dispose() }) }
   /** Something to wear for a show: 'red' or 'blue' boxing gloves, 'ref' for a referee, or nothing to change back. */
   dress(costume = null) {
     const { costume: was = null, ...own } = this.look
